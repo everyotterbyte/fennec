@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"When I was a child, we spent every summer at my grandparents' house by the lake.\",\"usage\":{\"cost\":0.001,\"seconds\":10}}",
+  "latency" : 0.80210506916046143,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

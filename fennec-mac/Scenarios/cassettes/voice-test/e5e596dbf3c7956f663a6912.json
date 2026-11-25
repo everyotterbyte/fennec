@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The house is at 42 Oak Street.\",\"usage\":{\"cost\":0.00027999999999999998,\"input_tokens\":68,\"output_tokens\":11,\"total_tokens\":79}}",
+  "latency" : 0.67625796794891357,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

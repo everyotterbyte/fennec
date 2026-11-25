@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"of creatures in its much more interesting than I expected.\",\"usage\":{\"cost\":0.00070799999999999997,\"seconds\":14.16}}",
+  "latency" : 6.5628060102462769,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

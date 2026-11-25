@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I feel freedom and hope about the history of bridges and it's much more interesting than I expected\",\"usage\":{\"cost\":0.000865333333333176,\"seconds\":14.16}}",
+  "latency" : 1.1253080368041992,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

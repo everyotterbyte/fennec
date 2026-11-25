@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Glue the shade to the dark blue background.\",\"usage\":{\"cost\":0.00069999999999999999,\"seconds\":7}}",
+  "latency" : 1.2239370346069336,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

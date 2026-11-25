@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thanks so much for dinner last night. It was delicious.\",\"usage\":{\"cost\":0.00064833307399999999,\"seconds\":7.7800000000000002}}",
+  "latency" : 0.21502900123596191,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

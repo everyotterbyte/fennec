@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Did you see the email from Jonathan and Freya?\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 1.2922300100326538,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

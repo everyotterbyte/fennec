@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"On my way.\",\"usage\":{\"cost\":0.00028999988399999998,\"seconds\":3.48}}",
+  "latency" : 0.31102800369262695,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

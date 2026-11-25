@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Elizabeth class in Barcelona.\",\"usage\":{\"cost\":0.00033599999999999998,\"input_tokens\":138,\"output_tokens\":5,\"total_tokens\":143}}",
+  "latency" : 2.1527180671691895,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

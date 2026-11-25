@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Note to self. Buy stamps, return the library books, and call mom\",\"usage\":{\"cost\":0.000838444444444292,\"seconds\":13.720000000000001}}",
+  "latency" : 1.5844880342483521,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

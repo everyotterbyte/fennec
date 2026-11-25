@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" And...  Let him.  That's all good.  I'm out.  History.  Um...  Precious.  And it's...  Much more.  Interesting.  They're not.  Expectable.\",\"usage\":{\"cost\":4.71528e-05,\"seconds\":14.16}}",
+  "latency" : 2.3641049861907959,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

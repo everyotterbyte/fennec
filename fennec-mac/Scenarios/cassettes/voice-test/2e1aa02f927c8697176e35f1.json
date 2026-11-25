@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The birch canoe slid on the smooth planks.\",\"usage\":{\"cost\":0.00038699999999999997,\"seconds\":7.7400000000000002}}",
+  "latency" : 1.0453519821166992,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

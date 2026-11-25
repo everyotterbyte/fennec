@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The juice of lemons makes fine punch.\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 0.24132895469665527,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

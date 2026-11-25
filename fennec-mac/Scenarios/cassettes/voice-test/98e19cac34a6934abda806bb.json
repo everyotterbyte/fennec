@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good. See you time.\",\"usage\":{\"cost\":0.00024800000000000001,\"seconds\":4.96}}",
+  "latency" : 2.8635059595108032,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

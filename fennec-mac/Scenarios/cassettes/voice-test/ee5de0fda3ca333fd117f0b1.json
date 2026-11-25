@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"If the train is delayed again tomorrow, I think I'll start driving to work instead.\",\"usage\":{\"cost\":3.5098200000000002e-05,\"seconds\":10.539999999999999}}",
+  "latency" : 0.71088409423828125,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

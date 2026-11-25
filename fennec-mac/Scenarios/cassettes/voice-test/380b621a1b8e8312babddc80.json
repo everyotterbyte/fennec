@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" The coffee shined and the office is broken again.\",\"usage\":{\"cost\":0.000111111111111,\"seconds\":10}}",
+  "latency" : 0.2555840015411377,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

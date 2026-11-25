@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Avant, 50% of everyone said yes.\",\"usage\":{\"cost\":0.00037599999999999998,\"seconds\":7.5199999999999996}}",
+  "latency" : 4.4374520778656006,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

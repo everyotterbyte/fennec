@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"What time does the pharmacy close today?\",\"usage\":{\"cost\":0.00065333307200000001,\"seconds\":7.8399999999999999}}",
+  "latency" : 0.3933180570602417,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

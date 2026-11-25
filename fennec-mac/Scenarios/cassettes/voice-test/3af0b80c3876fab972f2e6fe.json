@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My friend, Elizabeth lives in Barcelona.\",\"usage\":{\"cost\":1.82484e-05,\"seconds\":5.4800000000000004}}",
+  "latency" : 0.6212770938873291,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I want some cereal, some toast, some bread, and milk.\",\"usage\":{\"cost\":0.00066399999999999999,\"input_tokens\":248,\"output_tokens\":14,\"total_tokens\":262}}",
+  "latency" : 3.416579008102417,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

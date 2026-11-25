@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thanks so much for the last sight. It was delicious.\",\"usage\":{\"cost\":0.000129666926,\"seconds\":7.7800000000000002}}",
+  "latency" : 2.1407430171966553,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

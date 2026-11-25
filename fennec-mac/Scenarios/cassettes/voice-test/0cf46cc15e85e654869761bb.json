@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Do you want to pass dinner on Thursday?\",\"usage\":{\"cost\":0.00059999999999999995,\"seconds\":6}}",
+  "latency" : 0.91727197170257568,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

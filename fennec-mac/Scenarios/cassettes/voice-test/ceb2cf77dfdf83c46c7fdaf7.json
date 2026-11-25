@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said, \\\"I'll see you at high noon.\\\"\",\"usage\":{\"cost\":0.00042000000000000002,\"input_tokens\":132,\"output_tokens\":13,\"total_tokens\":145}}",
+  "latency" : 2.4098199605941772,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

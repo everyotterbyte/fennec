@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Fennec works</title>
+<link rel="stylesheet" href="ds/tokens.css">
+<link rel="stylesheet" href="ds/bundle.css">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--color-textBackground, #fff);
+    color: var(--color-label);
+    font-family: var(--font-system);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  #fx-root { position: fixed; inset: 0; display: grid; place-items: center; }
+  .fit { position: relative; }
+  .stage {
+    position: absolute; left: 0; top: 0; width: 880px; height: 720px;
+    transform-origin: 0 0; overflow: hidden;
+    background: var(--color-windowBackground);
+  }
+  /* In the 880 × 720 setup window the stage is the window. Opened in a bigger browser window it is drawn as a card. */
+  .framed .stage { border-radius: var(--radius-window); box-shadow: var(--shadow-window), 0 0 0 1px var(--color-separator); }
+  .scene { position: absolute; inset: 0; animation: sceneIn .2s ease-out both; }
+  /* Going Back shows a slide finished, at once. Replay plays it. */
+  .still .r, .still .h .ln > span, .still .pop, .still .photo.zoom { animation: none; }
+  .still .fade, .still .heard, .still .miss, .still .same, .still .rank-row, .still .rank-fill, .still .rank-val, .still .rank-pick { transition: none; }
+  @keyframes sceneIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Type: big and bold, nothing small. */
+  .h {
+    margin: 0; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02;
+    font-size: 64px; color: var(--color-label);
+  }
+  .h .ln { display: block; overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em; }
+  .h .ln > span { display: block; animation: lineUp .8s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d, 0ms); }
+  @keyframes lineUp { from { transform: translateY(108%); } to { transform: none; } }
+  .eyebrow { margin: 0 0 8px; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; color: var(--color-accent); }
+  .amber { color: var(--color-accent); }
+  .say { margin: 0; text-wrap: balance; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; color: var(--color-label); }
+
+  .r { animation: rise .7s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d, 0ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .fade { transition: opacity .35s ease-out, transform .5s cubic-bezier(.16, 1, .3, 1); }
+  .off { opacity: 0; transform: translateY(12px); }
+  .abs { position: absolute; }
+
+  /* Photos */
+  .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .photo.zoom { animation: settle 2.6s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes settle { from { transform: scale(1.09); } to { transform: none; } }
+  .on-dark .h, .on-dark .say { color: #fff; }
+  .on-dark .amber, .on-dark .eyebrow { color: var(--amber-300); }
+  .on-sand .h { color: var(--amber-950); }
+
+  /* Navigation: bottom right, always. Worded buttons, big targets. */
+  .nav { position: absolute; right: 32px; bottom: 28px; display: flex; gap: 10px; z-index: 5; }
+  .nav button {
+    height: 56px; padding: 0 22px; border-radius: 28px; border: 0; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    font: inherit; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
+    background: var(--color-controlBackground); color: var(--color-label);
+    box-shadow: inset 0 0 0 1px var(--color-separator), var(--shadow-card);
+    transition: transform .16s ease-out;
+  }
+  .nav button:active { transform: scale(.97); }
+  .nav .fwd { background: var(--color-accent); color: var(--color-onAccent); box-shadow: var(--shadow-card); }
+  [data-tone="dark"] .nav button { background: #fff; color: #000000d9; }
+  /* Amber-400, the dark appearance accent: amber-300 read as an unavailable button. */
+  [data-tone="dark"] .nav .fwd { background: var(--amber-400); color: var(--amber-950); }
+  /* Unavailable: the label dims, not the whole button, so its focus ring stays full strength. */
+  .nav button[aria-disabled="true"] { color: color-mix(in srgb, var(--color-label) 38%, transparent); cursor: default; box-shadow: inset 0 0 0 1px var(--color-separator); }
+  [data-tone="dark"] .nav button[aria-disabled="true"] { color: #00000061; }
+  .nav button[aria-disabled="true"]:active { transform: none; }
+  .nav button:focus-visible { outline: 3px solid var(--color-label); outline-offset: 3px; }
+  [data-tone="dark"] .nav button:focus-visible { outline-color: #fff; }
+  .nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  @media (hover: hover) and (pointer: fine) { .nav button:not([aria-disabled="true"]):hover { transform: scale(1.04); } .nav button:not([aria-disabled="true"]):active { transform: scale(.97); } }
+  [data-tone="dark"] .host-note { color: #fff; }
+  .host-note { position: absolute; right: 32px; bottom: 96px; margin: 0; font-size: 20px; font-weight: 600; color: var(--color-label); z-index: 5; }
+
+  /* Progress: hollow dots ahead, filled dots behind, so it never relies on colour alone. */
+  .dots { position: absolute; left: 56px; bottom: 50px; display: flex; gap: 6px; z-index: 5; --dot: var(--color-label); --dot-on: var(--color-accent); }
+  .dots i { display: block; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--dot); opacity: .62; }
+  .dots i.on { background: var(--dot-on); border-color: var(--dot-on); opacity: 1; }
+  [data-tone="dark"] .dots { --dot: #fff; --dot-on: var(--amber-300); }
+
+  .z { zoom: 1.5; }
+  .z .fn-model-chip-value { color: var(--color-label); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .eg { display: inline-block; font-size: 18px; line-height: 1; font-weight: 600; padding: 7px 14px; border-radius: 999px; color: var(--color-label); box-shadow: inset 0 0 0 1.5px var(--color-label); white-space: nowrap; }
+
+  /* 1 Hero */
+  .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, #120a04 0%, #120a04 14%, #120a04cc 42%, #120a0400 74%), linear-gradient(0deg, #120a04b3 0%, #120a0400 30%); }
+  .lockup { position: absolute; left: 40px; top: 28px; display: flex; align-items: flex-end; }
+  .lockup .ruby { position: relative; z-index: 1; display: grid; }
+  .wordmark { font-size: 76px; line-height: 1; font-weight: 800; letter-spacing: -0.035em; color: var(--amber-300); margin-left: -58px; position: relative; top: 6px; }
+
+  /* 2 Who */
+  .band { position: absolute; left: 0; right: 0; top: 0; background: var(--color-textBackground); box-shadow: 0 1px 0 var(--color-separator); }
+  .tags { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .tag { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; padding: 10px 20px; border-radius: 999px; background: var(--color-accentSoft); color: var(--color-label); }
+
+  /* 3 Models */
+  .rows { position: absolute; left: 56px; right: 56px; top: 334px; display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: center; height: 44px; }
+  .row.said { font-size: 25px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+  .heard { font-size: 25px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; transition: opacity .4s ease-out, transform .5s cubic-bezier(.16, 1, .3, 1); }
+  .miss { text-decoration: underline wavy transparent 2px; text-underline-offset: 5px; transition: text-decoration-color .4s, color .4s; }
+  .marked .miss { text-decoration-color: var(--color-danger); color: var(--color-danger); }
+  /* The word every model got wrong: a different mark from the one-off misses. */
+  .same { border-radius: 3px; margin: 0 2px; box-shadow: 0 0 0 1px transparent, 0 0 0 3px transparent; transition: background .4s, box-shadow .4s; }
+  .shared .same { background: var(--color-accentSoft); box-shadow: 0 0 0 1px var(--color-accentSoft), 0 0 0 3px var(--color-accent); }
+
+  /* 4 Combine */
+  .heards4 { position: absolute; left: 56px; right: 56px; top: 196px; display: grid; gap: 2px; }
+  .heards4 .heard { font-size: 23px; line-height: 30px; }
+  .panel-slot { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+  .panel-slot > * { zoom: 1.2; width: 640px; }
+  .pop { animation: pop .22s cubic-bezier(.16, 1, .3, 1) both; transform-origin: 50% 0; }
+  @keyframes pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+  .pressed .fn-button--primary { transform: scale(.94); }
+  .panel-slot button { transition: transform .14s ease-out; }
+  .checks { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  .check { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+  .check .fn-glyph { width: 30px; height: 30px; }
+
+  /* 6 Learn */
+  .sand-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, #f6e7d2e6 0%, #f6e7d200 40%), linear-gradient(0deg, #1c1208eb 0%, #1c1208b8 32%, #1c120800 60%); }
+  .data-card { position: absolute; left: 56px; top: 212px; width: 600px; box-sizing: border-box; padding: 18px 24px 10px; border-radius: 24px; background: #fff; color: #000000d9; box-shadow: 0 18px 50px #3b2b1a59; }
+  .data-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 22px; font-weight: 700; padding-bottom: 10px; }
+  .data-head span:last-child { font-variant-numeric: tabular-nums; }
+  .data-row { display: flex; align-items: center; gap: 14px; height: 52px; font-size: 24px; font-weight: 500; border-top: 1px solid #0000001a; }
+  .data-row .wave { flex: none; width: 44px; height: 22px; stroke: var(--amber-700); stroke-width: 3; stroke-linecap: round; }
+  .data-row .fn-glyph { margin-left: auto; width: 24px; height: 24px; }
+
+  /* 7 Key */
+  .key-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, #120a04eb 0%, #120a0499 42%, #120a0400 72%), linear-gradient(0deg, #120a0480 0%, #120a0400 30%); }
+  .keyfield { position: absolute; left: 56px; top: 408px; }
+
+  /* 9 Rank */
+  .rank { position: absolute; left: 56px; right: 56px; top: 212px; height: 270px; }
+  .rank-row { position: absolute; left: 0; right: 0; height: 50px; display: grid; grid-template-columns: 250px 1fr 64px 124px; gap: 16px; align-items: center; transition: transform .9s cubic-bezier(.5, 0, .2, 1); }
+  .rank-name { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  .rank-track { height: 16px; border-radius: 8px; background: var(--color-separator); overflow: hidden; }
+  .rank-fill { height: 100%; border-radius: 8px; background: var(--color-accent); transition: transform 1s cubic-bezier(.16, 1, .3, 1); }
+  .rank-val { font-size: 24px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; transition: opacity .4s; }
+  .rank-pick { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; transition: opacity .4s; }
+  .rank-pick .fn-glyph { width: 24px; height: 24px; }
+
+  /* 10 Train */
+  .steps3 { position: absolute; left: 56px; right: 56px; top: 232px; margin: 0; padding: 0; list-style: none; }
+  .step3 { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 20px; min-height: 88px; border-top: 1px solid var(--color-separator); }
+  .num { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 800; background: var(--color-accent); color: var(--color-onAccent); font-variant-numeric: tabular-nums; }
+  .step3 p { margin: 0; text-wrap: balance; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.14; }
+
+  
+  /* Reduce Motion: the steps still happen, since the sequence is the explanation, but nothing travels. Things fade or change in place. */
+  @media (prefers-reduced-motion: reduce) {
+    .r, .h .ln > span, .pop { animation: fadeIn .3s ease-out both; animation-delay: var(--d, 0ms); }
+    .scene, .photo.zoom { animation: none; }
+    .fade, .heard { transition: opacity .3s ease-out; }
+    .off { transform: none; }
+    .rank-row, .rank-fill, .nav button, .panel-slot button { transition: none; }
+    .fn-model-chip svg, .fn-model-chip svg * { animation: none !important; }
+    .pressed .fn-button--primary, .nav button:hover, .nav button:active { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="fx-root"></div>
+
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="ds/bundle.js"></script>
+<script>
+(function () {
+  'use strict';
+  var h = React.createElement, useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
+  var F = window.Fennec;
+  var reduceMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduced = reduceMq.matches;
+  /* True while a slide is being shown finished (after Back): no timeline, no entrances. */
+  var still = false;
+
+  /* Theme: an explicit data-theme on the html element wins, else the system settings (appearance and Increase Contrast). The tokens switch on data-theme. */
+  var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+  var contrastMq = window.matchMedia('(prefers-contrast: more)');
+  function applyTheme() {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (!t) t = (darkMq.matches ? 'dark' : 'light') + (contrastMq.matches ? '-ic' : '');
+    document.body.setAttribute('data-theme', t);
+  }
+  applyTheme();
+  darkMq.addEventListener('change', applyTheme);
+  contrastMq.addEventListener('change', applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* A scene's own timeline: step n is reached at times[n-1] ms. It plays once and holds its end state; Replay runs it again. */
+  function useSteps(times) {
+    var s = useState(still ? times.length : 0), n = s[0], setN = s[1];
+    useEffect(function () {
+      if (n) return undefined;
+      var ids = times.map(function (t, i) { return setTimeout(function () { setN(i + 1); }, t); });
+      return function () { ids.forEach(clearTimeout); };
+    }, []);
+    return n;
+  }
+
+  /* Slow speech with long pauses, for the waveform: two phrases, then it rests. Reduce Motion shows it at rest. */
+  function speechLevel(t) {
+    var phase = t % 62;
+    var on = phase > 6 && phase < 40 && (phase % 11) > 1;
+    return on ? 0.22 + 0.62 * Math.abs(Math.sin(t * 0.9) * Math.cos(t * 0.37)) : 0;
+  }
+  var SPEECH_START = 6, SPEECH_END = 124;
+  function useSpeech() {
+    var s = useState(function () {
+      var levels = [];
+      if (reduced || still) for (var i = 1; i <= SPEECH_END; i++) levels.push(speechLevel(i));
+      return { levels: levels, speaking: false };
+    }), state = s[0], set = s[1];
+    useEffect(function () {
+      if (state.levels.length) return undefined;
+      var t = SPEECH_START, levels = [];
+      var id = setInterval(function () {
+        t += 1;
+        var phase = t % 62;
+        levels = levels.concat(speechLevel(t)).slice(-140);
+        set({ levels: levels, speaking: t < SPEECH_END && phase > 6 && phase < 40 });
+        if (t >= SPEECH_END) clearInterval(id);
+      }, 70);
+      return function () { clearInterval(id); };
+    }, []);
+    return state;
+  }
+
+  /* Ruby breathes and blinks for ten seconds, then rests, so nothing on a slide moves for long. */
+  function useAwake() {
+    var s = useState(true), awake = s[0], set = s[1];
+    useEffect(function () { var id = setTimeout(function () { set(false); }, 10000); return function () { clearTimeout(id); }; }, []);
+    return awake;
+  }
+
+  function Ruby(props) { return h(F.RubyPortrait, Object.assign({ artwork: 'seated', animate: useAwake() }, props)); }
+  function Head(props) {
+    var base = props.delay || 0, out = [];
+    props.lines.forEach(function (ln, i) {
+      if (i) out.push(' ');
+      out.push(h('span', { className: 'ln', key: i }, h('span', { style: { '--d': (base + i * 110) + 'ms' } }, ln)));
+    });
+    return h('div', { className: 'abs', style: { left: props.left || 56, top: props.top == null ? 44 : props.top, right: props.right } },
+      props.eyebrow ? h('p', { className: 'eyebrow r', style: d(base) }, props.eyebrow) : null,
+      h('h1', { className: 'h', style: { fontSize: props.size } }, out));
+  }
+  /* A mock-up of the app, not a control: out of the Tab order and hidden from assistive technology. The scene's description says what it shows. */
+  function Demo(props) {
+    return h('div', { className: props.className, style: props.style, inert: '', 'aria-hidden': true }, props.children);
+  }
+  /* What a picture shows, for screen readers, placed where it belongs in the reading order. */
+  function Sr(props) { return h('p', { className: 'sr' }, props.children); }
+  function d(ms) { return { '--d': ms + 'ms' }; }
+  function cx() { return Array.prototype.filter.call(arguments, Boolean).join(' '); }
+  function Eg(props) { return h('span', { className: 'eg' }, props.children || 'Example'); }
+
+  var HEARD = [
+    { name: 'Universal-3.5 Pro', value: '1.8 s', parts: ["Let’s meet for lunch on fry up at ten"] },
+    { name: 'Voxtral Small', value: '2.3 s', parts: ["Let’s meet for ", ['launch'], ' on fry up at ten'] },
+    { name: 'Scribe v2', value: '2.9 s', parts: ["Let’s meet for lunch on fry up at ", ['tan']] }
+  ];
+  function heardText(parts) {
+    var out = [];
+    parts.forEach(function (p, i) {
+      if (typeof p !== 'string') { out.push(h('span', { className: 'miss', key: i }, p[0])); return; }
+      if (p.indexOf('fry up') < 0) { out.push(p); return; }
+      var bits = p.split('fry up');
+      out.push(bits[0], h('span', { className: 'same', key: 'f' + i }, 'fry up'), bits[1]);
+    });
+    return out;
+  }
+  var PANEL_ACTIONS = [h(F.Button, { key: 'c', keyCap: 'Esc' }, 'Cancel'), h(F.Button, { key: 'p', kind: 'primary', keyCap: '↩' }, 'Paste')];
+
+  /* 1 */
+  function Hero() {
+    var n = useSteps([900]);
+    return h('div', { className: 'on-dark', style: { position: 'absolute', inset: 0, background: '#120a04' } },
+      h('img', { className: 'photo zoom', src: 'img/podcast-mic.jpg', alt: '', style: { left: 272, objectPosition: '100% 50%', transformOrigin: '60% 50%' } }),
+      h('div', { className: 'hero-scrim' }),
+      h('div', { className: 'lockup r', style: d(100) },
+        h('span', { className: 'ruby' }, h(Ruby, { artwork: 'seated', size: 176, state: n ? 'listening' : 'waiting', alt: '' })),
+        h('span', { className: 'wordmark' }, 'Fennec')),
+      h(Head, { delay: 250, top: 248, size: 72,
+        lines: ['Dictation that’s', 'deliberately', 'overkill,', h('span', { className: 'amber' }, 'so it hears you.')] }));
+  }
+
+  /* 2 */
+  function Who() {
+    var sp = useSpeech();
+    return h('div', null,
+      h('div', { className: 'band', 'aria-hidden': true, style: { height: 240 } },
+        h('div', { className: 'abs r', style: Object.assign({ left: 56, top: 32, display: 'flex', alignItems: 'center', gap: 24 }, d(100)) },
+          h(Ruby, { artwork: 'seated', size: 176, state: 'listening', alt: '' }),
+          h('div', { style: { zoom: 1.12 } }, h(F.Waveform, { width: 508, levels: sp.levels, label: 'Slow speech with long pauses' })))),
+      h(Head, { delay: 200, top: 280,
+        lines: ['Built for voices', h('span', null, 'other apps ', h('span', { className: 'amber' }, 'get wrong.'))] }),
+      h('ul', { className: 'tags abs', style: { left: 56, right: 56, top: 446 } },
+        ['Disabilities', 'Speech impairments', 'Heavy accents'].map(function (t, i) {
+          return h('li', { className: 'tag r', key: t, style: d(700 + i * 140) }, t);
+        })),
+      h('p', { className: 'say abs r', style: Object.assign({ left: 56, top: 530 }, d(1300)) }, 'And anyone who needs every word right.'));
+  }
+
+  /* 3 */
+  function Models() {
+    var n = useSteps([600, 1300, 1800, 2300, 3000, 4200]);
+    var done = Math.max(0, n - 1);
+    return h('div', null,
+      h('div', { className: 'abs', style: { left: 0, right: 0, top: 0, height: 170, overflow: 'hidden', background: '#120a04' } },
+        h('img', { className: 'photo zoom', src: 'img/podcast-mics.jpg', alt: '', style: { objectPosition: '50% 36%' } })),
+      h(Head, { delay: 150, top: 188, size: 60, lines: ['Several models listen.'] }),
+      h('p', { className: cx('h abs fade amber', n < 3 && 'off'), style: { left: 56, top: 250, fontSize: 60 } }, 'Each hears it differently.'),
+      h(Sr, null, 'In this example you say “Let’s meet for lunch on Friday at ten”, and three models transcribe it. Universal-3.5 Pro hears “lunch on fry up at ten”. Voxtral Small also hears “launch” for “lunch”. Scribe v2 also hears “tan” for “ten”.'),
+      h('div', { className: cx('rows', n >= 5 && 'marked', n >= 6 && 'shared'), 'aria-hidden': true },
+        h('div', { className: 'row said r', style: d(250) }, h('span', null, 'You say'), h('span', null, '“Let’s meet for lunch on Friday at ten”')),
+        HEARD.map(function (m, i) {
+          var st = n < 1 ? 'waiting' : i < done ? 'done' : 'running';
+          return h('div', { className: 'row r', key: m.name, style: d(350 + i * 90) },
+            h('div', { className: 'z', style: { width: 220 } },
+              h(F.ModelChip, { state: st, name: m.name, value: st === 'done' ? m.value : undefined })),
+            h('div', { className: cx('heard', st !== 'done' && 'off') }, heardText(m.parts)));
+        })),
+      h('div', { className: 'abs', style: { left: 56, right: 56, top: 564, display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        h('p', { className: cx('say fade', n < 6 && 'off'), style: { fontSize: 26 } }, 'And all three heard “fry up”.'),
+        h('span', { className: 'r', style: d(700) }, h(Eg, null, 'Example models and timings'))));
+  }
+
+  /* 4 */
+  function Combine() {
+    var n = useSteps([900, 1900, 3100, 3800, 4600]);
+    var state = n < 2 ? 'plain' : n < 3 ? 'previewing' : 'replaced';
+    return h('div', null,
+      h(Head, { delay: 100, lines: ['A fast, cheap AI model', 'combines them.'], size: 60 }),
+      h(Sr, null, 'The three versions from before are shown, each with “fry up”. The AI model writes: “Let’s meet for lunch on Friday at ten”.'),
+      h('div', { className: 'heards4 marked shared', 'aria-hidden': true },
+        HEARD.map(function (m, i) {
+          return h('div', { className: 'heard r', key: i, style: d(250 + i * 70) }, heardText(m.parts));
+        })),
+      n >= 1 ? h(Demo, { className: 'panel-slot pop', style: { top: 316 } },
+        h(F.DictationPanel, { actions: PANEL_ACTIONS },
+          h(F.SuggestionField, { state: state, textSize: 'xl', before: "Let’s meet for lunch on ", heard: 'fry up', replacement: 'Friday', after: ' at ten' }))) : null,
+      h('p', { className: cx('say abs fade', n < 4 && 'off'), style: { left: 56, right: 56, top: 508, fontSize: 28 } },
+        'It changes a word only when the sentence shows you said it.'),
+      h('p', { className: cx('h abs fade', n < 5 && 'off'), style: { left: 56, right: 56, top: 550, fontSize: 44 } },
+        'What you said, ', h('span', { className: 'amber' }, 'not what reads well.')));
+  }
+
+  /* 5 */
+  function Correct() {
+    var n = useSteps([1000, 2100, 3200, 3550, 3900, 4500]);
+    var state = n < 1 ? 'plain' : n < 2 ? 'selected' : 'replaced';
+    return h('div', null,
+      h(Head, { delay: 100, lines: ['You correct it.', h('span', { className: 'amber' }, 'Your text is the truth.')] }),
+      h(Sr, null, 'In this example, Fennec writes “Call Doctor Hail back tomorrow”. You change “Hail”, spelled H-A-I-L, to the doctor’s name, “Hale”, spelled H-A-L-E, and paste.'),
+      h(Demo, { className: cx('panel-slot r', n === 3 && 'pressed'), style: Object.assign({ top: 210 }, d(350)) },
+        h(F.DictationPanel, { actions: PANEL_ACTIONS },
+          h(F.SuggestionField, { state: state, textSize: 'xl', caret: n < 1, before: 'Call Doctor ', heard: 'Hail', replacement: 'Hale', after: ' back tomorrow' }))),
+      h('p', { className: cx('say abs fade', n < 2 && 'off'), style: { left: 56, right: 56, top: 406, fontSize: 28 } },
+        'Fennec wrote “Hail”. Only you know it’s Hale.'),
+      h('ul', { className: 'checks abs', style: { left: 56, top: 466 } },
+        h('li', { className: cx('check fade', n < 5 && 'off') }, h(F.Glyph, { kind: 'done' }), 'Pasted into your app'),
+        h('li', { className: cx('check fade', n < 6 && 'off') }, h(F.Glyph, { kind: 'done' }), 'Kept for your models to learn from')));
+  }
+
+  /* 6 */
+  function Learn() {
+    var n = useSteps([800, 1600, 2400, 3300]);
+    var saved = Math.min(3, n);
+    var pairs = ['Let’s meet for lunch on Friday at ten', 'Call Doctor Hale back tomorrow', 'Pick up the prescription at four'];
+    return h('div', { className: 'on-sand' },
+      h('img', { className: 'photo zoom', src: 'img/dunes.jpg', alt: '', style: { objectPosition: '30% 70%' } }),
+      h('div', { className: 'sand-scrim' }),
+      h(Head, { delay: 100, lines: ['Your corrected words', 'become training data.'] }),
+      h(Sr, null, 'Each recording is saved with its final text. For example: “Let’s meet for lunch on Friday at ten”, “Call Doctor Hale back tomorrow”, “Pick up the prescription at four”.'),
+      h('div', { className: 'data-card r', 'data-theme': 'light', 'aria-hidden': true, style: d(350) },
+        h('div', { className: 'data-head' }, h('span', null, 'Your voice, your words'), h('span', null, saved + ' saved')),
+        pairs.map(function (t, i) {
+          return h('div', { className: cx('data-row fade', n <= i && 'off'), key: i },
+            h('svg', { className: 'wave', viewBox: '0 0 44 22', 'aria-hidden': true },
+              [6, 14, 22, 30, 38].map(function (x, k) { var a = [4, 8, 5, 9, 3][(k + i) % 5]; return h('line', { key: k, x1: x, x2: x, y1: 11 - a, y2: 11 + a }); })),
+            t, h(F.Glyph, { kind: 'done' }));
+        })),
+      h('p', { className: cx('say abs fade', n < 4 && 'off'), style: { left: 56, right: 56, top: 474, color: '#fff' } },
+        'With enough of them, you can train a speech model on your voice. Optional, and done outside the app.'));
+  }
+
+  /* 7 */
+  function Key() {
+    var full = 'sk-or-v1-9f2c41d8a71e';
+    var s = useState(still ? full.length : 0), k = s[0], setK = s[1];
+    useEffect(function () {
+      if (k) return undefined;
+      var id, start = setTimeout(function () {
+        if (reduced) { setK(full.length); return; }
+        id = setInterval(function () { setK(function (x) { if (x >= full.length) { clearInterval(id); return x; } return x + 1; }); }, 55);
+      }, 900);
+      return function () { clearTimeout(start); clearInterval(id); };
+    }, []);
+    var ok = k >= full.length;
+    return h('div', { className: 'on-dark' },
+      h('img', { className: 'photo zoom', src: 'img/dusk.jpg', alt: '', style: { objectPosition: '50% 50%', transformOrigin: '70% 50%' } }),
+      h('div', { className: 'key-scrim' }),
+      h(Head, { delay: 100, size: 72, eyebrow: 'Setup, step 1 of 3', lines: ['One key.'] }),
+      h('p', { className: 'say abs r', style: Object.assign({ left: 56, top: 188, width: 520, fontSize: 32 }, d(450)) },
+        'An OpenRouter key reaches the speech models and the AI that combines them.'),
+      h('p', { className: 'say abs r', style: Object.assign({ left: 56, top: 318, width: 520, fontSize: 24, fontWeight: 600 }, d(600)) },
+        'OpenRouter is a paid service: one account for many AI models.'),
+      h(Sr, null, 'The picture shows a key being entered, and Fennec confirming that it works.'),
+      h(Demo, { className: 'keyfield r', style: d(700) },
+        h('div', { 'data-theme': 'dark', style: { zoom: 1.7 } },
+          h(F.TextField, { value: full.slice(0, k), placeholder: 'sk-or-v1-…', monospaced: true, width: 250, state: ok ? 'default' : 'focused', label: 'OpenRouter key' })),
+        h('div', { className: cx('check fade', !ok && 'off'), style: { marginTop: 22, color: '#fff' } }, h(F.Glyph, { kind: 'done' }), 'Key works')));
+  }
+
+  /* 8 */
+  function TestSet() {
+    var sp = useSpeech();
+    return h('div', null,
+      h(Head, { delay: 100, size: 60, eyebrow: 'Setup, step 2 of 3 · Recommended', lines: ['Take the voice test.'] }),
+      h(Sr, null, 'The picture shows a phrase to read: “Do you want to grab dinner on Thursday?”'),
+      h('div', { className: 'abs r', 'aria-hidden': true, style: Object.assign({ left: 56, top: 170, display: 'flex', alignItems: 'center', gap: 20 }, d(300)) },
+        h(Ruby, { artwork: 'seated', size: 132, state: 'listening', alt: '' }),
+        h('div', { style: { zoom: 1.12 } }, h(F.Waveform, { width: 530, levels: sp.levels, label: 'Your voice, reading the phrase' }))),
+      h(Demo, { className: 'abs r', style: Object.assign({ left: 56, right: 56, top: 326 }, d(450)) },
+        h('div', { style: { zoom: 1.18 } },
+          h(F.PhraseCard, { phrase: 'Do you want to grab dinner on Thursday?' }))),
+      h('p', { className: 'say abs r', style: Object.assign({ left: 56, right: 56, top: 478, fontSize: 30 }, d(900)) },
+        'You read short phrases aloud, and Fennec runs each one on every speech model.'));
+  }
+
+  /* 9 */
+  var RANK = [
+    { name: 'Universal-3.5 Pro', v: 0.88, to: 2 },
+    { name: 'Nova-3', v: 0.58, to: 4 },
+    { name: 'MAI-Transcribe 2', v: 0.71, to: 3 },
+    { name: 'Voxtral Small', v: 0.94, to: 0 },
+    { name: 'Scribe v2', v: 0.91, to: 1 }
+  ];
+  function Rank() {
+    var n = useSteps([700, 2100, 3200]);
+    return h('div', null,
+      h(Head, { delay: 100, size: 60, eyebrow: 'Setup, step 2 of 3 · Recommended', lines: ['Fennec finds your models.'] }),
+      h(Sr, null, 'An example result, showing five of the models tested, by the words each heard right. Voxtral Small 94%, chosen. Scribe v2 91%, chosen. Universal-3.5 Pro 88%, chosen. MAI-Transcribe 2 71%, not chosen. Nova-3 58%, not chosen.'),
+      h('div', { className: 'abs r', 'aria-hidden': true, style: Object.assign({ left: 56, right: 56, top: 166, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }, d(250)) },
+        h('span', { style: { fontSize: 22, fontWeight: 700 } }, 'Words each model heard right'), h(Eg, null, 'Example: 5 of the models tested')),
+      h('div', { className: 'rank r', 'aria-hidden': true, style: d(300) },
+        RANK.map(function (m, i) {
+          var slot = n >= 2 ? m.to : i;
+          return h('div', { className: 'rank-row', key: m.name, style: { transform: 'translateY(' + slot * 54 + 'px)' } },
+            h('div', { className: 'rank-name' }, m.name),
+            h('div', { className: 'rank-track', 'aria-hidden': true }, h('div', { className: 'rank-fill', style: { transform: 'translateX(' + ((n >= 1 ? m.v : 0) - 1) * 100 + '%)', transitionDelay: i * 90 + 'ms' } })),
+            h('div', { className: 'rank-val', style: { opacity: n >= 1 ? 1 : 0, transitionDelay: (i * 90 + 400) + 'ms' } }, Math.round(m.v * 100) + '%'),
+            h('div', { className: 'rank-pick', style: { opacity: n >= 3 && m.to < 3 ? 1 : 0 }, }, h(F.Glyph, { kind: 'done' }), 'Chosen'));
+        })),
+      h('p', { className: cx('say abs fade', n < 3 && 'off'), style: { left: 56, right: 56, top: 498, fontSize: 28 } },
+        'Which models hear you best is often a surprise. Testing is how you find out.'));
+  }
+
+  /* 10 */
+  function Train() {
+    var n = useSteps([700, 1500, 2300, 3300]);
+    var steps = [
+      'Record training speech, or just keep dictating.',
+      'Fennec exports your dictations. A command‑line tool (CLI) trains your model.',
+      'Fennec imports the model file.'
+    ];
+    return h('div', null,
+      h(Head, { delay: 100, size: 60, eyebrow: 'Setup, step 3 of 3 · Optional', lines: ['More speech, to train', 'your own model.'] }),
+      h('ol', { className: 'steps3' }, steps.map(function (s, i) {
+        return h('li', { className: cx('step3 fade', n <= i && 'off'), key: i },
+          h('span', { className: 'num', 'aria-hidden': true }, i + 1), h('p', null, s));
+      })),
+      h('p', { className: cx('say abs fade', n < 4 && 'off'), style: { left: 56, right: 56, top: 520, fontSize: 28 } },
+        'Not the default: real dictations train it best.'));
+  }
+
+  /* 11: the hero again, to close. */
+  function End() {
+    return h('div', { className: 'on-dark', style: { position: 'absolute', inset: 0, background: '#120a04' } },
+      h('img', { className: 'photo zoom', src: 'img/podcast-mic.jpg', alt: '', style: { left: 272, objectPosition: '100% 50%', transformOrigin: '60% 50%' } }),
+      h('div', { className: 'hero-scrim' }),
+      h('div', { className: 'lockup r', style: d(100) },
+        h('span', { className: 'ruby' }, h(Ruby, { artwork: 'seated', size: 176, state: 'listening', alt: '' })),
+        h('span', { className: 'wordmark' }, 'Fennec')),
+      h(Head, { delay: 250, top: 270, size: 62, lines: ['Your words.', h('span', { className: 'amber' }, 'As you said them.')] }),
+      h('p', { className: 'say abs r', style: Object.assign({ left: 56, top: 428, fontSize: 32 }, d(700)) }, 'Next: your OpenRouter key.'));
+  }
+
+  var SCENES = [
+    { c: Hero, tone: 'dark', bg: '#120a04' }, { c: Who }, { c: Models }, { c: Combine }, { c: Correct },
+    { c: Learn, tone: 'dark', bg: '#b98a56' }, { c: Key, tone: 'dark', bg: '#120a04' }, { c: TestSet }, { c: Rank }, { c: Train }, { c: End, tone: 'dark', bg: '#120a04' }
+  ];
+
+  var ICONS = { back: 'M17 6l-8 8 8 8', fwd: 'M11 6l8 8-8 8' };
+  function Icon(props) {
+    return h('svg', { viewBox: '0 0 28 28', 'aria-hidden': true },
+      props.kind === 'replay'
+        ? [h('path', { key: 1, d: 'M22 14a8 8 0 1 1-2.6-5.9' }), h('path', { key: 2, d: 'M20 3.5v5h-5' })]
+        : h('path', { d: ICONS[props.kind] }));
+  }
+
+  function App() {
+    var s = useState({ cur: 0, run: 0 }), st = s[0], set = s[1];
+    /* The live region has to exist before its first content, or the first slide is never read out. */
+    var rd = useState(false), ready = rd[0], setReady = rd[1];
+    var sc = useState(1), scale = sc[0], setScale = sc[1];
+    var fr = useState(false), framed = fr[0], setFramed = fr[1];
+    var nt = useState(false), note = nt[0], setNote = nt[1];
+    var fwdRef = useRef(null);
+    var last = SCENES.length - 1;
+    function go(i, play) {
+      set(function (p) {
+        var to = Math.max(0, Math.min(last, i));
+        return to === p.cur ? p : { cur: to, run: p.run + 1, still: to < p.cur && !play };
+      });
+    }
+    function replay() { set(function (p) { return { cur: p.cur, run: p.run + 1 }; }); }
+    /* The last button hands over to Setup. The host window listens for this event and cancels it; on its own, the page says what would happen. */
+    function finish() {
+      var handled = !window.dispatchEvent(new CustomEvent('fennec:explainer-done', { cancelable: true }));
+      if (!handled) setNote(true);
+    }
+    var goRef = useRef(null); goRef.current = { go: go, cur: st.cur };
+    useEffect(function () {
+      function fit() { setScale(Math.min(1, window.innerWidth / 880, window.innerHeight / 720)); setFramed(window.innerWidth >= 896 && window.innerHeight >= 736); }
+      function key(e) {
+        /* A held key acts once: a slow release must not run through the slides. */
+        if (e.repeat) { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); return; }
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') goRef.current.go(goRef.current.cur + 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goRef.current.go(goRef.current.cur - 1);
+        else if (e.key === 'Home') goRef.current.go(0);
+        else if (e.key === 'End') goRef.current.go(last);
+      }
+      /* Reduce Motion can change while the explainer is open: restart the scene under the new setting. */
+      function motion() { reduced = reduceMq.matches; replay(); }
+      fit(); setReady(true);
+      if (fwdRef.current) fwdRef.current.focus({ preventScroll: true });
+      window.addEventListener('resize', fit); window.addEventListener('keydown', key); reduceMq.addEventListener('change', motion);
+      return function () { window.removeEventListener('resize', fit); window.removeEventListener('keydown', key); reduceMq.removeEventListener('change', motion); };
+    }, []);
+    useEffect(function () { setNote(false); }, [st.cur]);
+
+    var scene = SCENES[st.cur], first = st.cur === 0, end = st.cur === last;
+    still = !!st.still;
+    return h('div', { className: cx('fit', framed && 'framed'), style: { width: 880 * scale, height: 720 * scale } },
+      h('main', { className: 'stage', style: { transform: 'scale(' + scale + ')', background: scene.bg }, 'data-tone': scene.tone || 'auto' },
+        /* The slide is its own live region: a new slide is read out once, in order, and browsing finds the same text. Pictures are hidden and described in words. */
+        h('div', { 'aria-live': 'polite', 'aria-atomic': true },
+          ready && h('div', { className: cx('scene', st.still && 'still'), key: 'c' + st.run, role: 'group', 'aria-roledescription': 'slide',
+            'aria-label': 'How Fennec works, ' + (st.cur + 1) + ' of ' + SCENES.length },
+            h('p', { className: 'sr' }, 'Slide ' + (st.cur + 1) + ' of ' + SCENES.length + '.'), h(scene.c))),
+        h('div', { className: 'nav', role: 'group', 'aria-label': 'Slides' },
+          end
+            ? h('button', { type: 'button', onClick: function () { go(0, true); fwdRef.current.focus(); } }, h(Icon, { kind: 'replay' }), 'Start over')
+            : h('button', { type: 'button', 'aria-label': 'Replay this slide', onClick: replay }, h(Icon, { kind: 'replay' }), 'Replay'),
+          h('button', { type: 'button', 'aria-disabled': first ? 'true' : undefined, onClick: function () { go(st.cur - 1); } }, h(Icon, { kind: 'back' }), 'Back'),
+          end
+            ? h('button', { type: 'button', className: 'fwd', ref: fwdRef, onClick: finish }, 'Set up Fennec', h(Icon, { kind: 'fwd' }))
+            : h('button', { type: 'button', className: 'fwd', ref: fwdRef, onClick: function () { go(st.cur + 1); } }, 'Continue', h(Icon, { kind: 'fwd' }))),
+        h('p', { className: 'host-note', role: 'status' }, note ? 'In Fennec, Setup opens here.' : ''),
+        h('div', { className: 'dots', 'aria-hidden': true }, SCENES.map(function (x, i) {
+          return h('i', { key: i, className: i <= st.cur ? 'on' : '' });
+        }))));
+  }
+
+  ReactDOM.createRoot(document.getElementById('fx-root')).render(h(App));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It costs twenty dollars and twenty cents plus tax.\",\"usage\":{\"cost\":0.00020049999999999999,\"seconds\":8.0199999999999996}}",
+  "latency" : 0.44032096862792969,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

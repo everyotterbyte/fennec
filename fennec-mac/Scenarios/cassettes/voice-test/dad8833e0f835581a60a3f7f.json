@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My flight leaves on March 14th.\",\"usage\":{\"cost\":0.00016666666666666666,\"seconds\":6}}",
+  "latency" : 0.3468480110168457,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

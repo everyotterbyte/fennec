@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It costs $24.00 in light of the sense plus tax.\",\"usage\":{\"cost\":0.00040000000000000002,\"input_tokens\":5,\"output_tokens\":17,\"seconds\":8,\"total_tokens\":397}}",
+  "latency" : 0.50982999801635742,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

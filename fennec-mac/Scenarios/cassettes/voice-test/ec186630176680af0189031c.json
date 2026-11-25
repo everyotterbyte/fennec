@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We need eggs, butter, flour, and sugar.\",\"usage\":{\"cost\":9.7000193999999997e-05,\"seconds\":5.8200000000000003}}",
+  "latency" : 0.48355603218078613,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

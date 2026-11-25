@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Do you want to pass dinner on Thursday?\",\"usage\":{\"cost\":9.6333526e-05,\"seconds\":5.7800000000000002}}",
+  "latency" : 0.53046000003814697,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Clano, things, thank, the while, I think.\",\"usage\":{\"cost\":8.8000175999999999e-05,\"seconds\":5.2800000000000002}}",
+  "latency" : 0.66529703140258789,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good then.\",\"usage\":{\"cost\":0.00018249999999999999,\"input_tokens\":49,\"output_tokens\":6,\"total_tokens\":55}}",
+  "latency" : 0.66570401191711426,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

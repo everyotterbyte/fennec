@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's not perfect. It's good enough for now.\",\"usage\":{\"cost\":5.3699999999999997e-05,\"seconds\":7.1600000000000001}}",
+  "latency" : 0.63207697868347168,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

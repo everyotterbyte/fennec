@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Fries, is often served in round bowls.\",\"usage\":{\"cost\":5.5050000000000003e-05,\"seconds\":7.3399999999999999}}",
+  "latency" : 0.68437099456787109,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

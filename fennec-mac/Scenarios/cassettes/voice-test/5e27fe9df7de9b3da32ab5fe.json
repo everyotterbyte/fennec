@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [whisper] On my way.\",\"usage\":{\"cost\":0.00040000000000000002,\"seconds\":4}}",
+  "latency" : 0.2534250020980835,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

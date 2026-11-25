@@ -1,0 +1,451 @@
+/* Glyph */
+.fn-glyph { display: inline-block; flex: none; width: 16px; height: 16px; overflow: visible; vertical-align: middle; }
+.fn-glyph-line { fill: none; stroke: var(--color-secondaryLabel); }
+.fn-glyph-round { stroke-linecap: round; stroke-linejoin: round; }
+.fn-glyph-accent-line { fill: none; stroke: var(--color-accent); }
+.fn-glyph-accent { fill: var(--color-accent); }
+.fn-glyph-secondary { fill: var(--color-secondaryLabel); }
+.fn-glyph-success { fill: var(--color-success); }
+.fn-glyph-danger { fill: var(--color-danger); }
+.fn-glyph-warning { fill: var(--color-warning); }
+.fn-glyph-mark { fill: none; stroke: var(--color-controlBackground); stroke-linecap: round; stroke-linejoin: round; }
+.fn-glyph-mark-fill { fill: var(--color-controlBackground); }
+
+/* KeyCap */
+.fn-key-cap {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box;
+  height: 16px; padding: 0 var(--space-4);
+  border-radius: var(--radius-keyCap); box-shadow: inset 0 0 0 1px var(--color-secondaryLabel);
+  font-family: var(--font-system); font-size: var(--font-size-11); font-weight: var(--font-weight-medium);
+  line-height: 1; letter-spacing: 0; color: var(--color-secondaryLabel); white-space: nowrap;
+}
+.fn-key-cap--on-accent { box-shadow: inset 0 0 0 1px var(--color-onAccent); color: var(--color-onAccent); opacity: 0.8; }
+
+/* Button */
+.fn-button {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-8);
+  box-sizing: border-box; height: 28px; margin: 0; padding: 0 var(--space-12);
+  border: none; border-radius: var(--radius-chip);
+  font-family: var(--font-system); font-size: var(--font-size-13); font-weight: var(--font-weight-regular);
+  line-height: 1.23; letter-spacing: 0; white-space: nowrap; cursor: pointer;
+  background: var(--color-controlBackground); color: var(--color-label);
+  box-shadow: inset 0 0 0 1px var(--color-separator);
+}
+.fn-button-label { display: block; }
+.fn-button--primary { background: var(--color-accent); color: var(--color-onAccent); box-shadow: none; }
+.fn-button--destructive { color: var(--color-danger); }
+.fn-button:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fn-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* StatusLine */
+.fn-status-line { display: inline-flex; align-items: center; gap: var(--space-4); font-family: var(--font-system); }
+.fn-status-line-word { font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23; color: var(--color-label); }
+
+/* ModelChip */
+.fn-model-chip {
+  position: relative; display: flex; align-items: center; gap: var(--space-8); box-sizing: border-box;
+  width: 100%; min-width: 0; height: 32px; padding: 0 var(--space-12);
+  border-radius: var(--radius-chip); background: var(--color-controlBackground);
+  box-shadow: inset 0 0 0 1px var(--color-separator); font-family: var(--font-system);
+}
+.fn-model-chip--waiting { box-shadow: none; }
+.fn-model-chip--failed { box-shadow: inset 0 0 0 1px var(--color-danger); }
+.fn-model-chip-dash { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fn-model-chip-dash rect { width: calc(100% - 1px); height: calc(100% - 1px); fill: none; stroke: var(--color-secondaryLabel); stroke-width: 1; stroke-dasharray: 3 3; }
+.fn-model-chip-name-tag { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-8); min-width: 0; }
+.fn-model-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23; color: var(--color-label); }
+.fn-model-chip-tag { flex: none; font-size: var(--font-size-11); font-weight: var(--font-weight-regular); line-height: 1.27; color: var(--color-secondaryLabel); }
+.fn-model-chip-value { flex: none; white-space: nowrap; font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23; color: var(--color-secondaryLabel); font-variant-numeric: tabular-nums; }
+.fn-model-chip--failed .fn-model-chip-value { color: var(--color-label); }
+
+/* ProgressBar */
+.fn-progress-bar { display: flex; flex-direction: column; gap: var(--space-8); width: 100%; font-family: var(--font-system); }
+.fn-progress-bar-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.fn-progress-bar-label { font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23; color: var(--color-label); }
+.fn-progress-bar-count { font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23; color: var(--color-secondaryLabel); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fn-progress-bar-track { position: relative; height: 6px; border-radius: var(--radius-keyCap); background: var(--color-separator); overflow: hidden; }
+.fn-progress-bar-fill { height: 100%; border-radius: var(--radius-keyCap); background: var(--color-accent); }
+
+/* Step */
+.fn-step { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); font-family: var(--font-system); }
+.fn-step-marker {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box;
+  width: 20px; height: 20px; border-radius: 50%;
+}
+.fn-step-number { font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); line-height: 1; font-variant-numeric: tabular-nums; }
+.fn-step-check { display: block; }
+.fn-step-check path { fill: none; stroke: var(--color-onAccent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.fn-step-label { font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23; white-space: nowrap; }
+.fn-step--done .fn-step-marker { background: var(--color-accent); }
+.fn-step--done .fn-step-label { color: var(--color-label); }
+.fn-step--current .fn-step-marker { box-shadow: inset 0 0 0 1.5px var(--color-accent); color: var(--color-accent); }
+.fn-step--current .fn-step-label { color: var(--color-label); font-weight: var(--font-weight-semibold); }
+.fn-step--upcoming .fn-step-marker { box-shadow: inset 0 0 0 1px var(--color-secondaryLabel); color: var(--color-secondaryLabel); }
+.fn-step--upcoming .fn-step-label { color: var(--color-secondaryLabel); }
+.fn-step-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* StepIndicator */
+.fn-step-indicator { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-24); margin: 0; padding: 0; list-style: none; }
+.fn-step-indicator-item { display: flex; margin: 0; padding: 0; }
+
+/* StickyNote */
+.fn-sticky-note {
+  display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box; width: 240px; margin: 0;
+  padding: var(--space-12); background: #fff2cc; box-shadow: inset 0 0 0 1px #d6b656;
+  font-family: var(--font-system); color: var(--alpha-black-85);
+}
+.fn-sticky-note-heading { margin: 0; font-size: var(--font-size-13); font-weight: var(--font-weight-semibold); line-height: 1.23; }
+.fn-sticky-note-note { margin: 0; font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.3; }
+
+/* MenuBarIcon */
+.fn-menu-bar-icon { display: inline-block; flex: none; width: 22px; height: 16px; overflow: visible; color: var(--color-label); vertical-align: middle; }
+.fn-menu-bar-icon-stroke { stroke-width: 1.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+/* Waveform */
+.fn-waveform { display: block; flex: none; overflow: visible; }
+.fn-waveform line { stroke: var(--color-accent); stroke-width: 3; stroke-linecap: round; }
+
+/* RubyPortrait */
+.fn-ruby-portrait { flex: none; display: flex; align-items: center; justify-content: center; }
+/* Scale evenly, never stretch or crop: Ruby fits the slot. Ears may swing past its edges (waiting), so nothing clips. */
+.fn-ruby-portrait svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fn-ruby-portrait img { display: block; max-width: 100%; max-height: 100%; width: auto; height: 100%; object-fit: contain; }
+
+/* SuggestionField */
+.fn-suggestion-field {
+  box-sizing: border-box; width: 100%; padding: var(--space-12) 14px;
+  background: var(--color-textBackground); color: var(--color-label);
+  border-radius: var(--radius-textField); white-space: pre-wrap; overflow-wrap: anywhere; outline: none;
+}
+.fn-suggestion-field:focus-visible { box-shadow: 0 0 0 3px var(--color-accent); }
+/* Replaced words: accentSoft with a 2 pt accent underline until the next edit. */
+.fn-suggestion-field-replaced {
+  display: inline-block; background: var(--color-accentSoft);
+  border-bottom: 2px solid var(--color-accent);
+}
+/* Previewing a highlighted choice: heard words struck in the secondary colour, new words on accentSoft. */
+.fn-suggestion-field-heard { color: var(--color-secondaryLabel); text-decoration: line-through; }
+.fn-suggestion-field-preview { display: inline-block; background: var(--color-accentSoft); text-decoration: none; }
+/* Selected words: the system selection behind the words being said again. */
+.fn-suggestion-field-selected { background: var(--color-selectedTextBackground); }
+/* A static insertion point after the text, for mock-ups (the app uses the system's). */
+.fn-suggestion-field-caret { display: inline-block; width: 2px; height: 1.18em; margin-left: 1px; vertical-align: -0.22em; background: var(--color-label); }
+
+/* ChoiceRow */
+.fn-choice-row {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  display: flex; align-items: center; gap: var(--space-12); width: 100%; min-height: 40px;
+  padding: 0 var(--space-12); margin: 0; border: 0; border-radius: var(--radius-row);
+  background: transparent; color: var(--color-label); font-family: var(--font-system);
+  text-align: left; cursor: default; outline: none;
+}
+.fn-choice-row.is-highlighted { background: var(--color-accentSoft); }
+.fn-choice-row:focus-visible { box-shadow: inset 0 0 0 2px var(--color-accent); }
+/* The 3 pt accent bar on the leading edge marks the highlighted choice. */
+.fn-choice-row-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--color-accent); display: none; }
+.fn-choice-row.is-highlighted .fn-choice-row-bar { display: block; }
+.fn-choice-row-key { flex: none; display: flex; }
+.fn-choice-row-text { flex: 1 1 auto; min-width: 0; color: var(--color-label); }
+.fn-choice-row-sources { flex: none; color: var(--color-secondaryLabel); }
+
+/* OptionCard */
+.fn-option-card {
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-8);
+  width: 400px; padding: var(--space-16); border-radius: var(--radius-textField);
+  background: var(--color-controlBackground); color: var(--color-label);
+  box-shadow: inset 0 0 0 1px var(--color-separator); font-family: var(--font-system); cursor: default;
+}
+.fn-option-card.is-selected { box-shadow: inset 0 0 0 2px var(--color-accent); }
+.fn-option-card:has(.fn-option-card-input:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.fn-option-card-title-row { display: flex; align-items: center; gap: var(--space-8); min-height: 20px; }
+.fn-option-card-input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.fn-option-card-radio {
+  flex: none; box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--color-controlBackground); box-shadow: inset 0 0 0 1px var(--color-secondaryLabel);
+  display: flex; align-items: center; justify-content: center;
+}
+.fn-option-card.is-selected .fn-option-card-radio { background: var(--color-accent); box-shadow: none; }
+.fn-option-card.is-selected .fn-option-card-radio::after {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-onAccent);
+}
+.fn-option-card-title {
+  flex: 1 1 auto; min-width: 0; font-size: var(--font-size-15); font-weight: var(--font-weight-semibold); line-height: 20px;
+}
+.fn-option-card-recommended {
+  flex: none; display: flex; align-items: center; gap: var(--space-4);
+  font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); line-height: 14px; color: var(--color-label);
+}
+.fn-option-card-description { color: var(--color-secondaryLabel); }
+
+/* ModelTableHeader */
+/* Shared by ModelTableHeader and ModelTableRow: one set of columns, 816 pt wide. */
+.fn-model-table-header, .fn-model-table-row {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; padding: 0 var(--space-12); font-family: var(--font-system); color: var(--color-label);
+}
+.fn-model-table-header { height: 28px; }
+.fn-model-table-header::after, .fn-model-table-row::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--color-separator);
+}
+.fn-model-table-header .fn-model-table-col {
+  font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); line-height: 1.27; color: var(--color-secondaryLabel);
+}
+.fn-model-table-col { flex: none; min-width: 0; }
+.fn-model-table-col.is-check { width: 16px; height: 16px; display: flex; }
+.fn-model-table-col.is-name { flex: 1 1 0; }
+.fn-model-table-col.is-lab, .fn-model-table-col.is-rec { width: 110px; }
+.fn-model-table-col.is-rec { display: flex; align-items: center; }
+.fn-model-table-col.is-wer { width: 104px; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); }
+.fn-model-table-col.is-latency { width: 64px; text-align: right; }
+.fn-model-table-col.is-price { width: 80px; text-align: right; }
+.fn-model-table-bar-column { flex: none; width: 40px; height: 5px; display: flex; }
+.fn-model-table-sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ModelTableRow */
+/* Columns and the divider are shared with ModelTableHeader (its stylesheet). */
+.fn-model-table-row { height: 36px; }
+.fn-model-table-row .is-lab { color: var(--color-secondaryLabel); }
+.fn-model-table-row .is-name, .fn-model-table-row .is-lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-model-table-num { font-variant-numeric: tabular-nums; }
+.fn-model-table-bar { display: block; height: 5px; background: var(--color-accent); }
+.fn-model-table-recommended {
+  display: flex; align-items: center; gap: var(--space-4);
+  font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); line-height: 14px; color: var(--color-label); white-space: nowrap;
+}
+.fn-model-table-checkbox {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: none;
+  width: 16px; height: 16px; margin: 0; border-radius: var(--radius-keyCap);
+  background: var(--color-controlBackground); box-shadow: inset 0 0 0 1px var(--color-secondaryLabel);
+  display: grid; place-content: center;
+}
+.fn-model-table-checkbox:checked { background: var(--color-accent); box-shadow: none; }
+.fn-model-table-checkbox:checked::after {
+  content: ""; width: 16px; height: 16px;
+  background: var(--color-onAccent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2L6.8 11L12 5.2' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2L6.8 11L12 5.2' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+}
+.fn-model-table-checkbox:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* ModelTableGroup */
+/* A lab's heading row between ModelTableRows; the checkbox is the model table's own (ModelTableRow's stylesheet). */
+.fn-model-table-group {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; height: 32px; padding: 0 var(--space-12); border-radius: 6px;
+  /* Black at 4%, which has no token yet. */
+  background: rgba(0, 0, 0, 0.04); font-family: var(--font-system); color: var(--color-label);
+}
+.fn-model-table-group-label { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
+.fn-model-table-group-lab { font-size: var(--font-size-13); font-weight: var(--font-weight-semibold); line-height: 16px; white-space: nowrap; }
+.fn-model-table-group-count {
+  font-size: var(--font-size-11); line-height: 14px; color: var(--color-secondaryLabel); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fn-model-table-group-spacer { flex: 1 1 0; }
+.fn-model-table-group-toggle { flex: none; display: flex; }
+.fn-model-table-group-disclosure {
+  margin: 0; padding: 0; border: 0; background: none; font-family: var(--font-system);
+  font-size: var(--font-size-13); line-height: 16px; color: var(--color-secondaryLabel); cursor: pointer;
+}
+.fn-model-table-group-disclosure:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
+/* Some of the lab's models checked: the accent box with a dash. */
+.fn-model-table-checkbox:indeterminate { background: var(--color-accent); box-shadow: none; }
+.fn-model-table-checkbox:indeterminate::after {
+  content: ""; width: 8px; height: 2px; border-radius: 1px; background: var(--color-onAccent); -webkit-mask: none; mask: none;
+}
+
+/* TodoItem */
+.fn-todo-item {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; min-height: 60px; padding: 0 var(--space-16); border-radius: var(--radius-row);
+  background: var(--color-controlBackground); box-shadow: inset 0 0 0 1px var(--color-separator);
+  font-family: var(--font-system); color: var(--color-label);
+}
+.fn-todo-item > svg, .fn-todo-item > .fn-glyph { flex: none; }
+.fn-todo-item-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.fn-todo-item-title { font-size: var(--font-size-13); font-weight: var(--font-weight-semibold); line-height: 1.23; }
+.fn-todo-item-detail { color: var(--color-secondaryLabel); }
+.fn-todo-item-status { flex: none; color: var(--color-label); font-variant-numeric: tabular-nums; }
+/* Locked: title and status word drop to the secondary colour; the status word says what unlocks it. */
+.fn-todo-item.is-locked .fn-todo-item-title, .fn-todo-item.is-locked .fn-todo-item-status { color: var(--color-secondaryLabel); }
+
+/* DictationPanel */
+/* The floating panel, drawn opaque as with Reduce Transparency. */
+.fn-dictation-panel {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-12);
+  width: 680px; padding: var(--space-16); border-radius: var(--radius-panel);
+  background: var(--color-windowBackground); color: var(--color-label);
+  box-shadow: inset 0 0 0 1px var(--color-separator), var(--shadow-panel);
+  font-family: var(--font-system);
+}
+.fn-dictation-panel-content { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
+.fn-dictation-panel-footer { display: flex; align-items: center; min-height: 28px; }
+.fn-dictation-panel-leading { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-8); }
+.fn-dictation-panel-actions { flex: none; display: flex; align-items: center; gap: var(--space-8); }
+
+/* WizardWindow */
+.fn-wizard-window {
+  box-sizing: border-box; display: flex; flex-direction: column; width: 880px; height: 720px; overflow: hidden;
+  border-radius: var(--radius-window); background: var(--color-windowBackground); color: var(--color-label);
+  box-shadow: inset 0 0 0 1px var(--color-separator), var(--shadow-window); font-family: var(--font-system);
+}
+.fn-wizard-window-title-bar { position: relative; flex: none; height: 32px; display: flex; align-items: center; justify-content: center; }
+.fn-wizard-window-lights { position: absolute; left: 12px; top: 10px; display: flex; gap: var(--space-8); }
+/* The system's traffic lights: drawn as macOS draws them, not themed. */
+.fn-wizard-window-lights span { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.fn-wizard-window-lights .is-close { background: #ff5f57; }
+.fn-wizard-window-lights .is-minimise { background: #febc2e; }
+.fn-wizard-window-lights .is-zoom { background: #28c840; }
+.fn-wizard-window-title { font-size: var(--font-size-13); font-weight: var(--font-weight-semibold); line-height: 1.23; }
+.fn-wizard-window-header {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-16);
+  padding: var(--space-8) var(--space-32) var(--space-24);
+}
+.fn-wizard-window-title-group { display: flex; flex-direction: column; gap: var(--space-4); }
+.fn-wizard-window-heading {
+  margin: 0; font-size: var(--font-size-22); font-weight: var(--font-weight-semibold); line-height: 28px; color: var(--color-label);
+}
+.fn-wizard-window-subtitle { margin: 0; color: var(--color-secondaryLabel); }
+.fn-wizard-window-content {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--space-32) var(--space-24);
+}
+/* Below a subtitle the content starts one step lower. */
+.fn-wizard-window-content.has-subtitle { padding-top: var(--space-8);
+}
+.fn-wizard-window-footer {
+  position: relative; flex: none; display: flex; align-items: center; padding: var(--space-16) var(--space-32);
+}
+.fn-wizard-window-footer::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--color-separator); }
+.fn-wizard-window-spacer { flex: 1 1 auto; }
+.fn-wizard-window-actions { display: flex; align-items: center; gap: var(--space-8); }
+
+/* TextField */
+/* A single-line macOS text field: 28 pt tall, 6 pt corners, opaque text background. */
+.fn-text-field {
+  box-sizing: border-box; width: 480px; height: 28px; margin: 0; padding: 0 var(--space-8);
+  border: 0; border-radius: 6px; outline: none;
+  background: var(--color-textBackground); color: var(--color-label);
+  box-shadow: inset 0 0 0 1px var(--color-separator);
+  font-family: var(--font-system); font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23;
+}
+.fn-text-field.is-mono { font-family: var(--font-mono); }
+.fn-text-field::placeholder { color: var(--color-secondaryLabel); opacity: 1; }
+/* Focused: a 3 pt accent ring outside the field. */
+.fn-text-field--focused, .fn-text-field:focus-visible { box-shadow: 0 0 0 3px var(--color-accent); }
+/* Invalid: the border turns danger; the reason goes in a StatusLine below. */
+.fn-text-field--invalid { box-shadow: inset 0 0 0 1px var(--color-danger); }
+
+/* DetailsCard */
+/* Label–value rows on an opaque card: a 136 pt label column, the value fills the rest. */
+.fn-details-card {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-8); width: 100%; margin: 0;
+  padding: var(--space-16); border-radius: var(--radius-chip); background: var(--color-textBackground);
+  font-family: var(--font-system); font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23;
+}
+.fn-details-card-row { display: flex; align-items: flex-start; gap: var(--space-16); }
+.fn-details-card-label { flex: none; width: 136px; margin: 0; color: var(--color-secondaryLabel); }
+.fn-details-card-value { flex: 1 1 0; min-width: 0; margin: 0; color: var(--color-label); overflow-wrap: anywhere; }
+
+/* CodeBlock */
+/* Commands to run in Terminal: a header with the shell and Copy, then one line per command or comment. */
+.fn-code-block {
+  box-sizing: border-box; display: flex; flex-direction: column; width: 100%; margin: 0; overflow: hidden;
+  border-radius: var(--radius-chip); background: var(--color-textBackground);
+  box-shadow: inset 0 0 0 1px var(--color-separator); font-family: var(--font-system);
+}
+/* The header tint has no token yet: black 4 % in light, white 6 % in dark. */
+.fn-code-block-header {
+  display: flex; align-items: center; gap: var(--space-8); height: 36px; padding: 0 var(--space-8) 0 var(--space-16);
+  background: rgba(0, 0, 0, 0.04);
+}
+[data-theme="dark"] .fn-code-block-header, [data-theme="dark-ic"] .fn-code-block-header { background: rgba(255, 255, 255, 0.06); }
+.fn-code-block-title { font-size: var(--font-size-11); line-height: 1.27; color: var(--color-secondaryLabel); white-space: nowrap; }
+.fn-code-block-spacer { flex: 1 1 auto; }
+.fn-code-block-code {
+  display: flex; flex-direction: column; margin: 0; padding: var(--space-12) var(--space-16);
+  font-family: var(--font-mono); font-size: var(--font-size-11); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.fn-code-block-line { display: block; font: inherit; color: var(--color-label); }
+.fn-code-block-line.is-comment { color: var(--color-secondaryLabel); }
+
+/* InfoCard */
+/* A small fact: a semibold title over one or two meta lines. Several share a row and split it evenly. */
+.fn-info-card {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4); width: 100%; min-width: 0;
+  padding: var(--space-12) var(--space-16); border-radius: var(--radius-chip); background: var(--color-textBackground);
+  font-family: var(--font-system);
+}
+.fn-info-card-title { font-size: var(--font-size-13); font-weight: var(--font-weight-semibold); line-height: 1.23; color: var(--color-label); }
+.fn-info-card-body { font-size: var(--font-size-11); font-weight: var(--font-weight-regular); line-height: 1.27; color: var(--color-secondaryLabel); overflow-wrap: anywhere; }
+
+/* PhraseCard */
+/* The phrase or sentence to read aloud while recording a set: opaque, never on glass. */
+.fn-phrase-card {
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-12);
+  width: 100%; padding: 28px var(--space-32); border-radius: var(--radius-textField);
+  background: var(--color-textBackground); box-shadow: inset 0 0 0 1px var(--color-separator);
+  font-family: var(--font-system); color: var(--color-label);
+}
+.fn-phrase-card p { margin: 0; }
+.fn-phrase-card-category { font-size: var(--font-size-11); line-height: 1.27; color: var(--color-secondaryLabel); }
+.fn-phrase-card-phrase { align-self: stretch; font-size: var(--font-size-32); line-height: 1.35; font-weight: var(--font-weight-regular); color: var(--color-label); }
+.fn-phrase-card-hint { align-self: stretch; font-size: var(--font-size-13); line-height: 1.23; color: var(--color-secondaryLabel); }
+
+/* PopUpButton */
+/* The macOS pop-up button: the chosen value and up/down chevrons. */
+.fn-pop-up-button {
+  display: inline-flex; flex: none; align-items: center; gap: var(--space-8);
+  box-sizing: border-box; height: 24px; margin: 0; padding: var(--space-4) var(--space-8) var(--space-4) 10px;
+  border: none; border-radius: 6px; cursor: pointer; white-space: nowrap;
+  background: var(--color-controlBackground); color: var(--color-label);
+  box-shadow: inset 0 0 0 1px var(--color-separator), 0 1px 2px 0 rgba(0, 0, 0, 0.08);
+  font-family: var(--font-system); font-size: var(--font-size-13); font-weight: var(--font-weight-regular); line-height: 1.23;
+}
+.fn-pop-up-button-value { display: block; }
+.fn-pop-up-button-chevrons { display: block; font-size: var(--font-size-11); line-height: 1.27; color: var(--color-secondaryLabel); }
+.fn-pop-up-button:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fn-pop-up-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* RadioTableHeader */
+/* Shared by RadioTableHeader and RadioTableRow: radio, name, recommended and value columns, 816 pt wide. */
+.fn-radio-table-header, .fn-radio-table-row {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; padding: 0 var(--space-16); font-family: var(--font-system); color: var(--color-label);
+}
+.fn-radio-table-header { height: 20px; }
+.fn-radio-table-header [role="columnheader"] { font-size: var(--font-size-11); line-height: 14px; color: var(--color-secondaryLabel); }
+.fn-radio-table-radio { flex: none; width: 16px; height: 16px; display: flex; }
+.fn-radio-table-name { flex: 1 1 0; min-width: 0; }
+.fn-radio-table-value { flex: none; text-align: right; }
+.fn-radio-table-sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* RadioTableRow */
+/* Columns are shared with RadioTableHeader (its stylesheet). */
+.fn-radio-table-row {
+  height: 56px; border-radius: var(--radius-row); background: var(--color-controlBackground); cursor: default;
+}
+.fn-radio-table-row.is-selected { box-shadow: inset 0 0 0 2px var(--color-accent); }
+.fn-radio-table-row .fn-radio-table-name { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.fn-radio-table-title { font-size: var(--font-size-15); font-weight: var(--font-weight-semibold); line-height: 20px; white-space: nowrap; }
+.fn-radio-table-note {
+  max-width: 100%; font-size: var(--font-size-11); line-height: 14px; color: var(--color-secondaryLabel);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fn-radio-table-rec { flex: none; width: 112px; display: flex; align-items: center; }
+.fn-radio-table-recommended {
+  display: flex; align-items: center; gap: var(--space-4);
+  font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); line-height: 14px; color: var(--color-label); white-space: nowrap;
+}
+.fn-radio-table-row .fn-radio-table-value { font-size: var(--font-size-13); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fn-radio-table-input {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: none;
+  width: 16px; height: 16px; margin: 0; border-radius: 50%;
+  background: var(--color-controlBackground); box-shadow: inset 0 0 0 1px var(--color-secondaryLabel);
+  display: grid; place-content: center;
+}
+.fn-radio-table-input:checked { background: var(--color-accent); box-shadow: none; }
+.fn-radio-table-input:checked::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-onAccent); }
+.fn-radio-table-input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

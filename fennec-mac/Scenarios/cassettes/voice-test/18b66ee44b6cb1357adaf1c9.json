@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We watched a really good movie last night.\",\"usage\":{\"cost\":0.00043716666666686999,\"seconds\":6.0999999999999996}}",
+  "latency" : 0.3180999755859375,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

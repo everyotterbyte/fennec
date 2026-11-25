@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My sister is coming to visit father Wigginton.\",\"usage\":{\"cost\":2.7036269999999999e-05,\"seconds\":8.1189999999999998}}",
+  "latency" : 0.72672998905181885,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

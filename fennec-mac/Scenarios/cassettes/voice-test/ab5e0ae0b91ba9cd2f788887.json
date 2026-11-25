@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The coffee machine at the office is broken again.\",\"usage\":{\"cost\":0.00046666639999999999,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":8,\"total_tokens\":391}}",
+  "latency" : 0.54904401302337646,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

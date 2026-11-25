@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good. See you then.\",\"usage\":{\"cost\":8.2666831999999993e-05,\"seconds\":4.96}}",
+  "latency" : 0.60769104957580566,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"No worries. We'll get rescheduled for next week\",\"usage\":{\"cost\":0.000480333333333246,\"seconds\":7.8600000000000003}}",
+  "latency" : 0.9313730001449585,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

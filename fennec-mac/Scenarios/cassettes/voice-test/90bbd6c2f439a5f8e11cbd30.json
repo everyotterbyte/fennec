@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's meet outside the Museum of Modern Art.\",\"usage\":{\"cost\":0.00060000030000000005,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":9,\"total_tokens\":391}}",
+  "latency" : 1.9711800813674927,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

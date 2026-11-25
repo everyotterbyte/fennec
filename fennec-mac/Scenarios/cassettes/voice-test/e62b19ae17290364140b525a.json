@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We're flying from Chicago to San Francisco next month.\",\"usage\":{\"cost\":0.00041100000000000002,\"seconds\":8.2200000000000006}}",
+  "latency" : 1.005715012550354,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

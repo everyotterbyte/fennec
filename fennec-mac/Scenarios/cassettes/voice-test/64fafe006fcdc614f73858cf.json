@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"When did you last see spare phone charger?\",\"usage\":{\"cost\":0.0002875,\"input_tokens\":71,\"output_tokens\":11,\"total_tokens\":82}}",
+  "latency" : 0.89052200317382812,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

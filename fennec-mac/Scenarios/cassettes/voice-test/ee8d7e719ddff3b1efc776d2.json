@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"See appointments. He says three thirty on Tuesday\",\"usage\":{\"cost\":0.00042166666666659,\"seconds\":6.9000000000000004}}",
+  "latency" : 0.70334994792938232,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Science, San Francisco, San San Francisco next month.\",\"usage\":{\"cost\":0.00054600000000000004,\"input_tokens\":207,\"output_tokens\":11,\"total_tokens\":218}}",
+  "latency" : 2.2438690662384033,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

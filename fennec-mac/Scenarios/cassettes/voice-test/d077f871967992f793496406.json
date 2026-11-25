@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The weather was lovely this morning, so we walked to the park.\",\"usage\":{\"cost\":0.00057399999999999997,\"input_tokens\":203,\"output_tokens\":14,\"total_tokens\":217}}",
+  "latency" : 2.343095064163208,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

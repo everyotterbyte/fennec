@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Can you pick up the kids from school today? I'm stuck at work.\",\"usage\":{\"cost\":0.00072499971000000002,\"seconds\":8.6999999999999993}}",
+  "latency" : 0.17615008354187012,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

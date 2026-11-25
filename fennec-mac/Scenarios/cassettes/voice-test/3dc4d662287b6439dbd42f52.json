@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need to watch the plants before I leave.\",\"usage\":{\"cost\":2.4708599999999999e-05,\"seconds\":7.4199999999999999}}",
+  "latency" : 0.77146005630493164,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

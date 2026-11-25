@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" I'M GOING TO GO TO THE BED.  Hi.  Hold on a second.  I know.  Sam.  That's...  shoes  From...  Amazon.\",\"usage\":{\"cost\":6.0000000000000002e-05,\"seconds\":8}}",
+  "latency" : 0.67566800117492676,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The doctor said I should get more sleep, drink more water, and go for a walk every day.\",\"usage\":{\"cost\":8.7299999999999994e-05,\"seconds\":11.640000000000001}}",
+  "latency" : 34.438532948493958,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

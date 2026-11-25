@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need to\",\"usage\":{\"cost\":2.4708599999999999e-05,\"seconds\":7.4199999999999999}}",
+  "latency" : 1.2059210538864136,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

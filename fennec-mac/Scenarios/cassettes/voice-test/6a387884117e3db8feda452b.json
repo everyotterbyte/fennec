@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Do you want to?  The grass  Jenna  on  Thursday.\",\"usage\":{\"cost\":4.3350000000000003e-05,\"seconds\":5.7800000000000002}}",
+  "latency" : 1.0009009838104248,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

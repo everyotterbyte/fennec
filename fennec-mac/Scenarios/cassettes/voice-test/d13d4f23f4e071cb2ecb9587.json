@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" I'm out.  Say it.  percent  - Yes.  Say son  Seth.  Yes.\",\"usage\":{\"cost\":2.4975000000000001e-05,\"seconds\":7.5}}",
+  "latency" : 0.683479905128479,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Her room is number 214 on the second floor.\",\"usage\":{\"cost\":0.00040499999999999998,\"input_tokens\":110,\"output_tokens\":13,\"total_tokens\":123}}",
+  "latency" : 0.73674201965332031,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

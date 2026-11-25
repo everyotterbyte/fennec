@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My sister is coming to visit for the weekend.\",\"usage\":{\"cost\":0.002400000000003,\"seconds\":9}}",
+  "latency" : 2.4506970643997192,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

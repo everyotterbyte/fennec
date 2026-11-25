@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My sister is coming to visit for the weekend.\",\"usage\":{\"cost\":0.00032249999999999998,\"input_tokens\":81,\"output_tokens\":12,\"total_tokens\":93}}",
+  "latency" : 0.78001809120178223,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

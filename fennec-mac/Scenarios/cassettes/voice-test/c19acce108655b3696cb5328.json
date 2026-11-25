@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I found CC for said as they all said yes.\",\"usage\":{\"cost\":0.00051000000000000004,\"input_tokens\":189,\"output_tokens\":11,\"total_tokens\":200}}",
+  "latency" : 2.2224680185317993,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

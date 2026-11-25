@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Since, since, hot chicken soup is a rare dish.\",\"usage\":{\"cost\":0.002400000000003,\"seconds\":9}}",
+  "latency" : 2.3902300596237183,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

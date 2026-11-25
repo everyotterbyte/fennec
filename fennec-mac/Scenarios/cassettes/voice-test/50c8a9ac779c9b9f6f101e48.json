@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thoughts about silence, sleep, sorry.\",\"usage\":{\"cost\":1.7782200000000001e-05,\"seconds\":5.3399999999999999}}",
+  "latency" : 0.54102003574371338,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

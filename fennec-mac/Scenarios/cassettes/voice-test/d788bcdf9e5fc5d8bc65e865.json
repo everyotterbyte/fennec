@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So for, so, most, my, appointments, to, Wednesday.\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 0.29466402530670166,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

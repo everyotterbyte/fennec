@@ -1,0 +1,8 @@
+{
+  "body" : "{\"data\":{\"effective_budget\":{\"budget_id\":null,\"guardrail_id\":null,\"include_byok\":false,\"limit_usd\":10,\"remaining_usd\":7.6737833349999995,\"reset_interval\":\"monthly\",\"resets_at\":\"2026-12-01T00:00:00.000Z\",\"scope\":\"key_limit\",\"spend_usd\":2.326216665},\"limit_remaining\":7.6737833349999995}}",
+  "latency" : 0.33825302124023438,
+  "method" : "GET",
+  "model" : "",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/key"
+}

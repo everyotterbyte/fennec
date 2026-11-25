@@ -1,0 +1,92 @@
+import XCTest
+
+/// Dictating after Setup, then the Fennec window: Setup's quick path (Pick your models), Home, each dictation from the
+/// menu bar through listening, transcribing, review and Paste, one cancelled while
+/// listening, then Dictations, Models and Settings with what the dictations left there.
+@MainActor
+final class DictationScenario: Scenario {
+    /// The Fennec window and the dictation panel.
+    private lazy var window = app.windows["Fennec"]
+    private lazy var panel = app.dialogs["Fennec dictation"]
+
+    func testDictation() throws {
+        let dictations = Int(environment["FENNEC_PHRASES"] ?? "") ?? 3
+        launch()
+        pickModels()
+        step("your-model")
+        app.buttons["Continue"].click()
+        XCTAssert(app.buttons["Finish"].waitForExistence(timeout: 10))
+        step("setup-done")
+        app.buttons["Finish"].click()
+
+        // A test run never pastes and copies to its own clipboard; Fennec's window is in front for the screenshots.
+        menu("Open Fennec")
+        XCTAssert(window.waitForExistence(timeout: 10), "Open Fennec didn't open the Fennec window.")
+        step("home", of: window)
+
+        for dictation in 1...dictations {
+            try dictate("dictation-\(dictation)", walk: dictation == 1)
+            if dictation == 1 { try cancelWhileListening() }
+        }
+
+        window.click()
+        window.typeKey("1", modifierFlags: .command)
+        step("home-after", of: window)
+        window.typeKey("2", modifierFlags: .command)
+        XCTAssert(text("Dictations").waitForExistence(timeout: 5))
+        step("dictations", of: window)
+        XCTAssert(text("Copied").exists, "Dictations shows no copied dictation.")
+        text("Copied").click()
+        step("dictation-detail", of: window)
+        let edit = window.buttons["Edit the text"]
+        if edit.waitForExistence(timeout: 5) {
+            edit.click()
+            step("dictation-editing", of: window)
+            window.typeKey(.escape, modifierFlags: [])
+        }
+        window.typeKey("3", modifierFlags: .command)
+        XCTAssert(text("Then combined into one text").waitForExistence(timeout: 10), "Models has no combining row.")
+        step("models", of: window)
+        app.radioButtons["Chart"].click()
+        step("models-chart", of: window)
+        app.radioButtons["Table"].click()
+        window.typeKey("4", modifierFlags: .command)
+        XCTAssert(text("Dictating").waitForExistence(timeout: 5))
+        step("settings", of: window)
+        window.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -2_000)
+        step("settings-end", of: window)
+    }
+
+    /// One dictation: Start Dictation from the menu, the take heard, Done, the models' chips, review (and what each model
+    /// heard when walked) and Paste.
+    private func dictate(_ name: String, walk: Bool) throws {
+        menu("Start Dictation")
+        XCTAssert(text("Listening").waitForExistence(timeout: 15), "\(name) never started listening.")
+        try listen("\(name)-listening", of: panel)
+        panel.buttons["Done"].click()
+        if text("Transcribing").waitForExistence(timeout: 5) { step("\(name)-transcribing", of: panel) }
+        let paste = panel.buttons["Paste"]
+        XCTAssert(paste.waitForExistence(timeout: 120), "\(name) never reached review.")
+        step("\(name)-review", of: panel)
+        if walk {
+            panel.typeKey("e", modifierFlags: .command)
+            step("\(name)-what-each-model-heard", of: panel)
+            panel.typeKey("e", modifierFlags: .command)
+        }
+        paste.click()
+        XCTAssert(panel.buttons["Close"].waitForExistence(timeout: 5), "\(name) wasn't copied.")
+        step("\(name)-copied", of: panel)
+        panel.buttons["Close"].click()
+        XCTAssert(panel.waitForNonExistence(timeout: 10), "The panel stayed open after \(name).")
+    }
+    /// A dictation cancelled while listening: Esc closes the panel and Dictations keeps the recording.
+    private func cancelWhileListening() throws {
+        menu("Start Dictation")
+        XCTAssert(text("Listening").waitForExistence(timeout: 15), "The dictation to cancel never started listening.")
+        _ = try nextTake()
+        Thread.sleep(forTimeInterval: 1.5)
+        step("cancel-listening", of: panel)
+        panel.buttons["Cancel"].click()
+        XCTAssert(panel.waitForNonExistence(timeout: 10), "Cancel didn't close the panel.")
+    }
+}

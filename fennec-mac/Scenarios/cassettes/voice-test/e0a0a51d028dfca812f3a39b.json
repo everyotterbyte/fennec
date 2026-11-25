@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The choice of flavors makes fine fudge.\",\"usage\":{\"cost\":0.00027999999999999998,\"input_tokens\":72,\"output_tokens\":10,\"total_tokens\":82}}",
+  "latency" : 0.80821800231933594,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

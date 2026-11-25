@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Where did you put the spare phone charger?\",\"usage\":{\"cost\":5.325e-05,\"seconds\":7.0999999999999996}}",
+  "latency" : 24.230347990989685,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

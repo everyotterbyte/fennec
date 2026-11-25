@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She saw she leaves. She checks the windows are closed and the back door is locked.\",\"usage\":{\"cost\":0.00085999999999999998,\"input_tokens\":322,\"output_tokens\":18,\"total_tokens\":340}}",
+  "latency" : 2.7561399936676025,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"on my way\",\"usage\":{\"cost\":6.7500000000000001e-05,\"input_tokens\":34,\"output_tokens\":5,\"total_tokens\":39}}",
+  "latency" : 0.7840430736541748,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

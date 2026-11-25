@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I, come to the first star, the second, some friend, and most.\",\"usage\":{\"cost\":3.2900400000000001e-05,\"seconds\":9.8800000000000008}}",
+  "latency" : 1.2877249717712402,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

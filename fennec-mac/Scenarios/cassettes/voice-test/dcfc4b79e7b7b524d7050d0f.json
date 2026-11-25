@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's not perfect. It's good enough for now\",\"usage\":{\"cost\":0.000513133333333572,\"seconds\":7.1600000000000001}}",
+  "latency" : 0.90420103073120117,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

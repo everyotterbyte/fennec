@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's face outside.\",\"usage\":{\"cost\":3.14352e-05,\"seconds\":9.4399999999999995}}",
+  "latency" : 1.4920769929885864,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

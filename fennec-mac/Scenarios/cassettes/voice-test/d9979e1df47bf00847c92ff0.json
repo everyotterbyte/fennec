@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The science from Chicago to San Francisco next month.\",\"usage\":{\"cost\":0.00016249999999999999,\"input_tokens\":82,\"output_tokens\":12,\"total_tokens\":94}}",
+  "latency" : 0.67305302619934082,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

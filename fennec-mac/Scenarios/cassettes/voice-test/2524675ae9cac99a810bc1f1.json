@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's easy to tell the depth of a well.\",\"usage\":{\"cost\":0.00029750000000000002,\"input_tokens\":71,\"output_tokens\":12,\"total_tokens\":83}}",
+  "latency" : 0.65124702453613281,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

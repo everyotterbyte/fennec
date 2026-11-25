@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" These days, a chicken leg is a rare dish.\",\"usage\":{\"cost\":0.00030833333333300003,\"seconds\":10}}",
+  "latency" : 0.27831995487213135,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

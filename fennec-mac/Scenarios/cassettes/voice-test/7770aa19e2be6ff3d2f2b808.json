@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said, \\\"I'll see you in 5 minutes.\\\"\",\"usage\":{\"cost\":0.001600000000002,\"seconds\":6}}",
+  "latency" : 2.0846580266952515,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

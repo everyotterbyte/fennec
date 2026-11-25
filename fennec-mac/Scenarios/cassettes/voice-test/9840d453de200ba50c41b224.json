@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's meet outside the museum of modern art.\",\"usage\":{\"cost\":0.001,\"seconds\":10}}",
+  "latency" : 0.334617018699646,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

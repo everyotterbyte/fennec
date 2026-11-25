@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Thank you.  my friend.  Elizabeth.  Please.  And...  Marcelino.\",\"usage\":{\"cost\":4.1100000000000003e-05,\"seconds\":5.4800000000000004}}",
+  "latency" : 1.7619529962539673,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

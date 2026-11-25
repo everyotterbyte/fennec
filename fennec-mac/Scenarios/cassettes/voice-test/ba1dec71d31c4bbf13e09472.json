@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"These days, a chicken leg is a rare dish.\",\"usage\":{\"cost\":0.00041100000000000002,\"seconds\":8.2200000000000006}}",
+  "latency" : 1.1093540191650391,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

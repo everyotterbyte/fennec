@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Do you want to have dinner on Thursday?\",\"usage\":{\"cost\":4.3350000000000003e-05,\"seconds\":5.7800000000000002}}",
+  "latency" : 0.76566898822784424,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

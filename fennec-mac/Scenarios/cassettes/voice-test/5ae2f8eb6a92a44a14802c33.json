@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She has a first name. I hope she has a wonderful day.\",\"usage\":{\"cost\":0.00029999999999999997,\"input_tokens\":5,\"output_tokens\":15,\"seconds\":6,\"total_tokens\":395}}",
+  "latency" : 0.63136589527130127,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

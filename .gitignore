@@ -1,0 +1,14 @@
+.DS_Store
+# Prototypes, scenario runs and anything else that stays on this Mac; clear it when a piece of work is done.
+/local-wip/
+.claude/worktrees/
+# fennec-mac
+.build/
+.swiftpm/
+# fennec-trainer
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+/fennec-trainer/models/

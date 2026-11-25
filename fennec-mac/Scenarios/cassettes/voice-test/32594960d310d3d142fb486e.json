@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"How long does it take to boil an egg?\",\"usage\":{\"cost\":0.00016666666666666666,\"seconds\":6}}",
+  "latency" : 0.35029506683349609,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

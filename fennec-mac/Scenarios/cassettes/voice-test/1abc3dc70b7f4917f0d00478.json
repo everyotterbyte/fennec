@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The cloth sheet and office is broken again.\",\"usage\":{\"cost\":6.0000000000000002e-05,\"seconds\":8}}",
+  "latency" : 38.322209000587463,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

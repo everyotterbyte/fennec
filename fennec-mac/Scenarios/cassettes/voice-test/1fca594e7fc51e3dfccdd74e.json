@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's face outside the museum of modern art.\",\"usage\":{\"cost\":3.14352e-05,\"seconds\":9.4399999999999995}}",
+  "latency" : 0.51982402801513672,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" So that was...  A child.  We spent  Every summer.  That's fine.  Crescent.  Close.  Sorry.  The legs.\",\"usage\":{\"cost\":7.0199999999999999e-05,\"seconds\":9.3599999999999994}}",
+  "latency" : 0.64160001277923584,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

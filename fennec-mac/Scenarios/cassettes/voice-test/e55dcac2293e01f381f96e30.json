@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We watched a really good movie last night.\",\"usage\":{\"cost\":0.00019444444444444443,\"seconds\":7}}",
+  "latency" : 0.488319993019104,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She was born in 1987 in a small town.\",\"usage\":{\"cost\":0.000744999702,\"seconds\":8.9399999999999995}}",
+  "latency" : 0.31124508380889893,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

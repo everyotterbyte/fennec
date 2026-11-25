@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The avoidance. He says, three, thirty-one Tuesday.\",\"usage\":{\"cost\":0.00052499999999999997,\"seconds\":7}}",
+  "latency" : 0.66188704967498779,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

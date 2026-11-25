@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" *kiss*  Teachers?  Um...  Clarence.  Thanks.  Fine.  Mind you.\",\"usage\":{\"cost\":5.4150000000000002e-05,\"seconds\":7.2199999999999998}}",
+  "latency" : 1.2328929901123047,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

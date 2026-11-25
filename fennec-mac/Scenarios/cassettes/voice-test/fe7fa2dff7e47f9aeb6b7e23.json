@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"flower and sugar.\",\"usage\":{\"cost\":0.000292,\"seconds\":5.8399999999999999}}",
+  "latency" : 3.6114870309829712,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

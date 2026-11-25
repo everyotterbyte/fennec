@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I'm going to the grocery store to pick up some bread and milk.\",\"usage\":{\"cost\":0.00040499999999999998,\"input_tokens\":98,\"output_tokens\":16,\"total_tokens\":114}}",
+  "latency" : 0.66950905323028564,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Teachers have pleasures, makes fun fun.\",\"usage\":{\"cost\":0.00036099999999999999,\"seconds\":7.2199999999999998}}",
+  "latency" : 1.0126850605010986,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

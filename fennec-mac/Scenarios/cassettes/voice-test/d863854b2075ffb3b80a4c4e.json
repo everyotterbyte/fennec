@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Let's...  - Cheese.  outside  Hmm.  Museum.  Huh?  Modern.  Hold.\",\"usage\":{\"cost\":7.08e-05,\"seconds\":9.4399999999999995}}",
+  "latency" : 1.4913079738616943,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

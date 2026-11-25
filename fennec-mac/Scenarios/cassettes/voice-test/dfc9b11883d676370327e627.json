@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She has something. I hope she has a wonderful day.\",\"usage\":{\"cost\":0.000164,\"seconds\":6.5599999999999996}}",
+  "latency" : 0.78323900699615479,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

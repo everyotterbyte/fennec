@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Our room is number two one four on the second floor.\",\"usage\":{\"cost\":0.00089999999999999998,\"seconds\":12}}",
+  "latency" : 0.86018502712249756,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

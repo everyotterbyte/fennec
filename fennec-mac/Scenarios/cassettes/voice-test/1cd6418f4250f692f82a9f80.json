@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It costs $24.00 USD plus tax.\",\"usage\":{\"cost\":0.00089999999999999998,\"seconds\":9}}",
+  "latency" : 0.98875689506530762,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

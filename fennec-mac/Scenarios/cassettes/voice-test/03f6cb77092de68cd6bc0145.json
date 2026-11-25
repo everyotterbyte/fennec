@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"This is a chicken leg.\",\"usage\":{\"cost\":0.00028499999999999999,\"input_tokens\":82,\"output_tokens\":8,\"total_tokens\":90}}",
+  "latency" : 0.7994539737701416,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

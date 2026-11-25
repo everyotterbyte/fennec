@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Blue, the shade to the dark blue background.\",\"usage\":{\"cost\":4.8749999999999999e-05,\"seconds\":6.5}}",
+  "latency" : 0.78287100791931152,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

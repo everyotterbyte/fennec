@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Thank you.  I'm so...  The restaurant.  was  Susan.  The wind was friendly.  Hello.  came out quickly.\",\"usage\":{\"cost\":8.4300000000000003e-05,\"seconds\":11.24}}",
+  "latency" : 1.5677269697189331,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

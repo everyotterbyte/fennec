@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I ordered a new pair of shoes from Amazon.\",\"usage\":{\"cost\":0.00057333333333359996,\"seconds\":8}}",
+  "latency" : 0.89599609375,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

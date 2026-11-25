@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Yes.  The train.  Yes.  The lights.  Okay.  Tomorrow.  I think.  I was not.  Jurassic.  Like...  Instead.\",\"usage\":{\"cost\":7.9049999999999997e-05,\"seconds\":10.539999999999999}}",
+  "latency" : 0.79681110382080078,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

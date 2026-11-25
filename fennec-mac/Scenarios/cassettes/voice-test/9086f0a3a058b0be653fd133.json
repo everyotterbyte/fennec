@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Once, are you sure that's the right address?\",\"usage\":{\"cost\":0.0018666666666690001,\"seconds\":7}}",
+  "latency" : 2.2603219747543335,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

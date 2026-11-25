@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"for next week.\",\"usage\":{\"cost\":0.00039599999999999998,\"seconds\":7.9199999999999999}}",
+  "latency" : 3.5991870164871216,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

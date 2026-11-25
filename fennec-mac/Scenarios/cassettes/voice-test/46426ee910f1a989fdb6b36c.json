@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Shows, one, and, such, as, seven, in a, small, town.\",\"usage\":{\"cost\":0.00089999999999999998,\"seconds\":9}}",
+  "latency" : 0.29013705253601074,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

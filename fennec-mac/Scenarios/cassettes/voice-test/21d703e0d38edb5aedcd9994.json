@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We watched a really good movie last night.\",\"usage\":{\"cost\":4.5750000000000001e-05,\"seconds\":6.0999999999999996}}",
+  "latency" : 0.53999602794647217,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

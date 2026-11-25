@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"noted self: my stubs returned to lovely books and call mom.\",\"usage\":{\"cost\":0.00025625000000000002,\"input_tokens\":137,\"output_tokens\":17,\"total_tokens\":154}}",
+  "latency" : 0.78821206092834473,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

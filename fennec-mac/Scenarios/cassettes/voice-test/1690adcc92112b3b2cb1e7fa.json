@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We're flying from Chicago to San Francisco next month.\",\"usage\":{\"cost\":0.00025000000000000001,\"seconds\":9}}",
+  "latency" : 0.42825090885162354,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

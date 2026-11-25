@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The appointment is at 3:30 on Tuesday.\",\"usage\":{\"cost\":0.00040000019999999998,\"input_tokens\":5,\"output_tokens\":13,\"seconds\":6,\"total_tokens\":393}}",
+  "latency" : 0.75076508522033691,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

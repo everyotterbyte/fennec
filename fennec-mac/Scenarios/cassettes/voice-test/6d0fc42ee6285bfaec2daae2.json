@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I ordered a new pair of shoes from Amazon.\",\"usage\":{\"cost\":0.0021333333333360001,\"seconds\":8}}",
+  "latency" : 2.4218789339065552,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

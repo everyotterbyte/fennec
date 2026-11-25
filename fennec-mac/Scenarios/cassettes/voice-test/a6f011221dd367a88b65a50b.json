@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The doctor said I should get more sleep, drink more water, and go for a walk every day.\",\"usage\":{\"cost\":0.0011999999999999999,\"seconds\":12}}",
+  "latency" : 0.3177109956741333,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

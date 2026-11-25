@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Can you pick up the kids from school today? I'm stuck at work.\",\"usage\":{\"cost\":0.00046666639999999999,\"input_tokens\":5,\"output_tokens\":17,\"seconds\":8,\"total_tokens\":397}}",
+  "latency" : 0.51588106155395508,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

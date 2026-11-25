@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"If the train is delayed again tomorrow, I think I start driving to work instead.\",\"usage\":{\"cost\":0.0011000000000000001,\"seconds\":11}}",
+  "latency" : 1.1462689638137817,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

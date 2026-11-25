@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" - The first.  Yes, I will.  42  Oh.  Straight.\",\"usage\":{\"cost\":5.1449999999999997e-05,\"seconds\":6.8600000000000003}}",
+  "latency" : 2.0837719440460205,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

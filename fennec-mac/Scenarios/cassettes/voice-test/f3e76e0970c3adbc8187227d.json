@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My flight lives on much butter.\",\"usage\":{\"cost\":0.00010875,\"input_tokens\":51,\"output_tokens\":9,\"total_tokens\":60}}",
+  "latency" : 0.87011396884918213,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I've been reading a book about the history of bridges, and it's much more interesting than I expected.\",\"usage\":{\"cost\":0.00081666620000000003,\"input_tokens\":5,\"output_tokens\":23,\"seconds\":14,\"total_tokens\":403}}",
+  "latency" : 0.61650800704956055,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

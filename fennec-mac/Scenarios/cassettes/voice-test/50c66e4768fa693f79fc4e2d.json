@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I hope because I wonder.\",\"usage\":{\"cost\":2.1844800000000001e-05,\"seconds\":6.5599999999999996}}",
+  "latency" : 1.1294339895248413,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

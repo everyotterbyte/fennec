@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Did you see the email from Jonathan and Priya?\",\"usage\":{\"cost\":0.00060999975599999997,\"seconds\":7.3200000000000003}}",
+  "latency" : 0.27580499649047852,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

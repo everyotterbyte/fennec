@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I ordered a new pair of shoes from Amazon.\",\"usage\":{\"cost\":6.0000000000000002e-05,\"seconds\":8}}",
+  "latency" : 0.78878700733184814,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

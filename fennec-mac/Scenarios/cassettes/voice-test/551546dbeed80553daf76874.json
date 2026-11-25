@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"No worries. We can reschedule for next week.\",\"usage\":{\"cost\":5.8950000000000003e-05,\"seconds\":7.8600000000000003}}",
+  "latency" : 0.58950698375701904,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

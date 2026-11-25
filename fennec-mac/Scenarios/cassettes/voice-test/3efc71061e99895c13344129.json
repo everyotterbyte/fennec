@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She says, \\\"I'll see them by noon.\\\"\",\"usage\":{\"cost\":0.00059999999999999995,\"seconds\":6}}",
+  "latency" : 0.33918094635009766,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

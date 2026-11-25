@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Note to self, buy stamps, return the lovely books, and call mom.\",\"usage\":{\"cost\":0.0014,\"seconds\":14}}",
+  "latency" : 1.1303750276565552,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

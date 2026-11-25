@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thank you. Say the email from Jonathan and Freya.\",\"usage\":{\"cost\":0.000183,\"seconds\":7.3200000000000003}}",
+  "latency" : 0.6006540060043335,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [whisper] Before you leave, please make sure the windows are closed and the back door is locked.\",\"usage\":{\"cost\":0.0012999999999999999,\"seconds\":13}}",
+  "latency" : 0.33230400085449219,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

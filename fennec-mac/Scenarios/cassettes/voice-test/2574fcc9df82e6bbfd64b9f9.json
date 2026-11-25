@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It costs $24.96 + tax.\",\"usage\":{\"cost\":0.00053600000000000002,\"input_tokens\":202,\"output_tokens\":11,\"total_tokens\":213}}",
+  "latency" : 3.0104999542236328,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

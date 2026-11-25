@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's easy to tell the depth of a well.\",\"usage\":{\"cost\":0.000357,\"seconds\":7.1399999999999997}}",
+  "latency" : 0.97748005390167236,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

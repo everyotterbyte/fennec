@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thank you, Sir David, from Jordan and Pierre.\",\"usage\":{\"cost\":2.4375600000000001e-05,\"seconds\":7.3200000000000003}}",
+  "latency" : 0.41191494464874268,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

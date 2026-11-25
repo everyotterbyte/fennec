@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The coffee machine is broken again.\",\"usage\":{\"cost\":0.00029,\"input_tokens\":80,\"output_tokens\":9,\"total_tokens\":89}}",
+  "latency" : 0.74307096004486084,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

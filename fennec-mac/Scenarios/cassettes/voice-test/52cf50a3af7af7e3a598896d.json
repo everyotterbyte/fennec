@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"About 50% of people said yes\",\"usage\":{\"cost\":0.00045833333333325,\"seconds\":7.5}}",
+  "latency" : 0.70643699169158936,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

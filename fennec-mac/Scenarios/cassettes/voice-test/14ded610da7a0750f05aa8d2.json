@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Doctor Patel moved my appointment to Wednesday.\",\"usage\":{\"cost\":0.00036400000000000001,\"seconds\":7.2800000000000002}}",
+  "latency" : 0.91766095161437988,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

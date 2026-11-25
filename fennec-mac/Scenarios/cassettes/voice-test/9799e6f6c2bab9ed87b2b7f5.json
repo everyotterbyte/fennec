@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Frank about ten minutes late sorry\",\"usage\":{\"cost\":0.000326333333333274,\"seconds\":5.3399999999999999}}",
+  "latency" : 0.91266191005706787,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

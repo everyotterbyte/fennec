@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The house is at forty two home street\",\"usage\":{\"cost\":0.000491633333333562,\"seconds\":6.8600000000000003}}",
+  "latency" : 0.42755293846130371,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

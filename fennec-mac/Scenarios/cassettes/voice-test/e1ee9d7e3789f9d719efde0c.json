@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" *click*  No.  So...  Shit.  - Side ground.\",\"usage\":{\"cost\":4.8749999999999999e-05,\"seconds\":6.5}}",
+  "latency" : 3.3013279438018799,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

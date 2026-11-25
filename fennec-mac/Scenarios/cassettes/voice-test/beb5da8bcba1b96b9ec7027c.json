@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Some other was lovely this morning, so I looked to the photos.\",\"usage\":{\"cost\":2.68398e-05,\"seconds\":8.0600000000000005}}",
+  "latency" : 1.2994669675827026,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

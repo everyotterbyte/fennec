@@ -1,0 +1,75 @@
+WEBVTT
+
+NOTE Fennec in-app explainer, verbatim captions. Conformed from vo-alignment.json (george, elevenlabs/eleven-v4)
+
+1
+00:00:00.140 --> 00:00:03.490 line:-3 align:center
+Fennec is a dictation app that is deliberately overkill.
+
+2
+00:00:03.940 --> 00:00:08.310 line:-3 align:center
+It's for people who have tried and given up on dictation as a productivity boost.
+
+3
+00:00:08.820 --> 00:00:13.990 line:-3 align:center
+If you have a disability that affects your speech, a speech impairment, or a strong accent…
+
+4
+00:00:14.420 --> 00:00:18.050 line:-3 align:center
+or if dictation gets so much wrong that it's easier to type:
+
+5
+00:00:18.500 --> 00:00:20.930 line:-3 align:center
+Fennec has already helped people like you.
+
+6
+00:00:21.680 --> 00:00:23.950 line:-3 align:center
+First, you read some phrases aloud.
+
+7
+00:00:24.400 --> 00:00:27.550 line:-3 align:center
+Fennec tests them on dozens of speech-to-text models
+
+8
+00:00:27.740 --> 00:00:30.130 line:-3 align:center
+and finds the few that understand you best.
+
+9
+00:00:30.500 --> 00:00:32.890 line:-3 align:center
+Not the most popular ones. Yours.
+
+10
+00:00:33.440 --> 00:00:38.010 line:-3 align:center
+Then, every time you dictate, your words go to several of those models at once.
+
+11
+00:00:38.520 --> 00:00:42.850 line:-3 align:center
+Each makes different mistakes, so a small, fast, cheap AI
+
+12
+00:00:42.980 --> 00:00:45.690 line:-3 align:center
+compares their answers and writes the best version.
+
+13
+00:00:46.240 --> 00:00:50.210 line:-3 align:center
+You fix anything it got wrong, and the text lands wherever you're typing.
+
+14
+00:00:50.780 --> 00:00:55.950 line:-3 align:center
+Every recording and correction stays on your Mac: your voice, and what you meant to say.
+
+15
+00:00:56.540 --> 00:01:01.230 line:-3 align:center
+Over time, that can train a speech model of your own, one that learned from you.
+
+16
+00:01:01.900 --> 00:01:05.190 line:-3 align:center
+Next, a few quick questions, then your voice test.
+
+17
+00:01:05.580 --> 00:01:10.190 line:-3 align:center
+The better Fennec knows your voice, the better it gets, and it keeps learning.
+
+18
+00:01:10.540 --> 00:01:12.370 line:-3 align:center
+The time you put in pays off.

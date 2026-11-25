@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Where did you put the spare phone charger?\",\"usage\":{\"cost\":0.00035500000000000001,\"seconds\":7.0999999999999996}}",
+  "latency" : 0.94746696949005127,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

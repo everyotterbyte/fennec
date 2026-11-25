@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"On my way.\",\"usage\":{\"cost\":5.8000115999999998e-05,\"seconds\":3.48}}",
+  "latency" : 0.46638906002044678,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

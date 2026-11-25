@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I songs to the source, some friends and news.\",\"usage\":{\"cost\":0.00075000000000000002,\"seconds\":10}}",
+  "latency" : 0.6071319580078125,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

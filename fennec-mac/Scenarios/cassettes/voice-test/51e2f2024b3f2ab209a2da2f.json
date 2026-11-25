@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The weather was lovely this morning, so we walked to the park.\",\"usage\":{\"cost\":0.00067166639800000005,\"seconds\":8.0600000000000005}}",
+  "latency" : 0.1696699857711792,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

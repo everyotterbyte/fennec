@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Happy birthday. I hope you have a wonderful day.\",\"usage\":{\"cost\":0.00069999999999999999,\"seconds\":7}}",
+  "latency" : 1.3326129913330078,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

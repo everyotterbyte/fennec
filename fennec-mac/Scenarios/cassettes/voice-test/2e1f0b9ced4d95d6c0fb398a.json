@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Five about ten minutes late sorry\",\"usage\":{\"cost\":0.000382700000000178,\"seconds\":5.3399999999999999}}",
+  "latency" : 0.96686303615570068,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

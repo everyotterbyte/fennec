@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I ordered a new pair of shoes from Amazon\",\"usage\":{\"cost\":0.00048888888888879995,\"seconds\":8}}",
+  "latency" : 0.83378994464874268,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

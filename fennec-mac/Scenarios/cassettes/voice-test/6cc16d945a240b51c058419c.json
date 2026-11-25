@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"This, this, a chicken leg, is a rare dish.\",\"usage\":{\"cost\":6.1649999999999994e-05,\"seconds\":8.2200000000000006}}",
+  "latency" : 20.857435941696167,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

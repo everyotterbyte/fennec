@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Today, I'm stuck at work.\",\"usage\":{\"cost\":0.00043600000000000003,\"seconds\":8.7200000000000006}}",
+  "latency" : 3.2722780704498291,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

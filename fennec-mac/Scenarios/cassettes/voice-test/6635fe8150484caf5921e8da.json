@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's meet outside the museum of modern art.\",\"usage\":{\"cost\":0.000786666352,\"seconds\":9.4399999999999995}}",
+  "latency" : 0.3367539644241333,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

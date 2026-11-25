@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's face outside the museum of modern earth\",\"usage\":{\"cost\":0.000676533333333648,\"seconds\":9.4399999999999995}}",
+  "latency" : 0.93761098384857178,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

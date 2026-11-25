@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need eggs, butter, flour and sugar.\",\"usage\":{\"cost\":0.0001325,\"input_tokens\":58,\"output_tokens\":12,\"total_tokens\":70}}",
+  "latency" : 0.70276200771331787,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

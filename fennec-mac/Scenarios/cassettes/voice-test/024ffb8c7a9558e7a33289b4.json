@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Although the restaurant was busy, the waiter was friendly and the food came out quickly.\",\"usage\":{\"cost\":0.00093666629199999998,\"seconds\":11.24}}",
+  "latency" : 0.30795407295227051,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

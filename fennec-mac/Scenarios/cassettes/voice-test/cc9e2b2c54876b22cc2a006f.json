@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My friend, Elizabeth, lives in Barcelona.\",\"usage\":{\"cost\":0.00059999999999999995,\"seconds\":6}}",
+  "latency" : 0.23746597766876221,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

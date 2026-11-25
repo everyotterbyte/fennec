@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Since then,  She lives.  Please.  Function.  Someone's lost.  Huh.  Just  And...  The book.  So...  Yes.  No.\",\"usage\":{\"cost\":4.2690600000000001e-05,\"seconds\":12.82}}",
+  "latency" : 0.92084097862243652,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

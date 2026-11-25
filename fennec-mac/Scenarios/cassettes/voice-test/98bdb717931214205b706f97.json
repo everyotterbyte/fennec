@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Hour from is number 214 on the second floor.\",\"usage\":{\"cost\":0.00018400036799999999,\"seconds\":11.039999999999999}}",
+  "latency" : 0.68023598194122314,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

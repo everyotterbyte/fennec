@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Wait, are you sure that's the right address?\",\"usage\":{\"cost\":0.00034099999999999999,\"seconds\":6.8200000000000003}}",
+  "latency" : 1.0990610122680664,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

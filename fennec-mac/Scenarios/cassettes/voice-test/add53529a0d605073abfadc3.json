@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said, \\\"How is Caesar fine now?\\\"\",\"usage\":{\"cost\":0.00025000000000000001,\"input_tokens\":52,\"output_tokens\":12,\"total_tokens\":64}}",
+  "latency" : 0.990852952003479,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

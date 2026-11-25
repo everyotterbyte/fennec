@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The long said more sleep drink more water and go for a walk every day。\",\"usage\":{\"cost\":0.00058399999999999999,\"seconds\":11.68}}",
+  "latency" : 5.5628529787063599,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She was born in 1987 in a small town.\",\"usage\":{\"cost\":0.00089999999999999998,\"seconds\":9}}",
+  "latency" : 1.3143190145492554,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

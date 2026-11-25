@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So I watched I really but movie last night.\",\"usage\":{\"cost\":0.00030800000000000001,\"seconds\":6.1600000000000001}}",
+  "latency" : 3.4303328990936279,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

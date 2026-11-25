@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" sounds good same thing\",\"usage\":{\"cost\":0.000111111111111,\"seconds\":10}}",
+  "latency" : 0.22051191329956055,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

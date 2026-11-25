@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The house is at 42 Hong Street.\",\"usage\":{\"cost\":0.00034299999999999999,\"seconds\":6.8600000000000003}}",
+  "latency" : 1.0046669244766235,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

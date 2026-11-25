@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Daniel, Samuel, from Jonathan and Praya.\",\"usage\":{\"cost\":5.49e-05,\"seconds\":7.3200000000000003}}",
+  "latency" : 31.943697094917297,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

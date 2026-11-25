@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [low voice] It's easy to tell the depth of a well.\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 0.3142620325088501,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

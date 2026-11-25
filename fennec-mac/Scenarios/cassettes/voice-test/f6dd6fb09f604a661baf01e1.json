@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Here's the strength is slight tomorrow to work instead.\",\"usage\":{\"cost\":3.5098200000000002e-05,\"seconds\":10.539999999999999}}",
+  "latency" : 1.3926069736480713,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

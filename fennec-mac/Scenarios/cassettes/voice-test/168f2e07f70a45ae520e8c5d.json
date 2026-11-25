@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Silence a chance was spent every summer, as like here's close by the layer.\",\"usage\":{\"cost\":3.1168799999999999e-05,\"seconds\":9.3599999999999994}}",
+  "latency" : 1.1831449270248413,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

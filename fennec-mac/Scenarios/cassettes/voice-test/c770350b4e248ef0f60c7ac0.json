@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Hour from his number two one four on the second floor\",\"usage\":{\"cost\":0.000791200000000368,\"seconds\":11.039999999999999}}",
+  "latency" : 0.36255896091461182,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

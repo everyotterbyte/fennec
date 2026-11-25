@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" I'M GOING TO GO BACK TO THE  Yeah.  A moment.  He says  three,  Daddy.  and  Seriously.\",\"usage\":{\"cost\":5.1749999999999997e-05,\"seconds\":6.9000000000000004}}",
+  "latency" : 1.6478679180145264,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

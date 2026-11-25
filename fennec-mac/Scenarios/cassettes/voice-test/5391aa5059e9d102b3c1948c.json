@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need eggs butter flour and sugar\",\"usage\":{\"cost\":0.000355666666666602,\"seconds\":5.8200000000000003}}",
+  "latency" : 0.62839996814727783,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

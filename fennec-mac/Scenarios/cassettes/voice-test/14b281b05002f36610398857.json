@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [low voice] Sounds good. See you then.\",\"usage\":{\"cost\":0.00050000000000000001,\"seconds\":5}}",
+  "latency" : 0.27976298332214355,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

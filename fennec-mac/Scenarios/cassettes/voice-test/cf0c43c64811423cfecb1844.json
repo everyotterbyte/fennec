@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I like to watch the plants before I leave.\",\"usage\":{\"cost\":0.000531766666666914,\"seconds\":7.4199999999999999}}",
+  "latency" : 0.51664304733276367,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

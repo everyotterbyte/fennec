@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"to\",\"usage\":{\"cost\":0.00036400000000000001,\"seconds\":7.2800000000000002}}",
+  "latency" : 3.4391570091247559,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"South self. Buy stamps. Return the library books. And call mum.\",\"usage\":{\"cost\":0.00051250000000000004,\"input_tokens\":137,\"output_tokens\":17,\"total_tokens\":154}}",
+  "latency" : 0.97742795944213867,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

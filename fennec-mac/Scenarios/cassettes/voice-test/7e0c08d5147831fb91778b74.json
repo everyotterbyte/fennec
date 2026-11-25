@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Ten appointments. He says three thirty on Tuesday\",\"usage\":{\"cost\":0.00049450000000023,\"seconds\":6.9000000000000004}}",
+  "latency" : 0.22246801853179932,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

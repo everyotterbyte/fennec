@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good. See you then\",\"usage\":{\"cost\":0.000303111111111056,\"seconds\":4.96}}",
+  "latency" : 0.55253899097442627,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

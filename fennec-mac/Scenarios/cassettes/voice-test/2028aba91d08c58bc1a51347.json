@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Selfur cell full five avoidment. So once they\",\"usage\":{\"cost\":0.000121333576,\"seconds\":7.2800000000000002}}",
+  "latency" : 1.4152959585189819,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

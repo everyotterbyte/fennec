@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" - Frank.  I thought...  Ten minutes.  Nice.  Sorry.\",\"usage\":{\"cost\":4.0049999999999998e-05,\"seconds\":5.3399999999999999}}",
+  "latency" : 1.1727169752120972,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

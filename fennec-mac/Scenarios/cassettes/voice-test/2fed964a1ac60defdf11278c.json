@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Wait, are you sure that's the right address?\",\"usage\":{\"cost\":0.00056833310599999998,\"seconds\":6.8200000000000003}}",
+  "latency" : 0.31678402423858643,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

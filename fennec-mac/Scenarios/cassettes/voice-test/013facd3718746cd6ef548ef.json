@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The judges have clamors, makes five, French.\",\"usage\":{\"cost\":0.00036400000000000001,\"seconds\":7.2800000000000002}}",
+  "latency" : 4.5258119106292725,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

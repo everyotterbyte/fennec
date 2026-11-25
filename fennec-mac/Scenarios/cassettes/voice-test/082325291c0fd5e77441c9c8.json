@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Don't sell by stamps, return the lovely books and call mum.\",\"usage\":{\"cost\":0.00068599999999999998,\"seconds\":13.720000000000001}}",
+  "latency" : 1.2243679761886597,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

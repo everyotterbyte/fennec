@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I'm going to the grocery store to pick up some bread and milk.\",\"usage\":{\"cost\":0.00060000030000000005,\"input_tokens\":5,\"output_tokens\":16,\"seconds\":9,\"total_tokens\":396}}",
+  "latency" : 1.8958280086517334,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

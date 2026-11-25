@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Although the restaurant was busy, the waiter was friendly, and the food came out quickly.\",\"usage\":{\"cost\":3.7429199999999997e-05,\"seconds\":11.24}}",
+  "latency" : 0.64902997016906738,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

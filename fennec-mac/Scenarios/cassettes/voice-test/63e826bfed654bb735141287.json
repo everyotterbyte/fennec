@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Can you take the ball?\",\"usage\":{\"cost\":0.00033333350000000001,\"input_tokens\":5,\"output_tokens\":7,\"seconds\":5,\"total_tokens\":387}}",
+  "latency" : 0.7093120813369751,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

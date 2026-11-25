@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Certainly, I hope she has a wonderful day.\",\"usage\":{\"cost\":4.9200000000000003e-05,\"seconds\":6.5599999999999996}}",
+  "latency" : 38.022541046142578,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

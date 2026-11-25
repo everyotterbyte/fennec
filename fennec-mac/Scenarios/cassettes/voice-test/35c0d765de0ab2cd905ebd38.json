@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"They want to press dinner on Thursday.\",\"usage\":{\"cost\":1.9247400000000001e-05,\"seconds\":5.7800000000000002}}",
+  "latency" : 0.43330204486846924,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

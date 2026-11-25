@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I'm going to the grocery store to pick up some bread and milk\",\"usage\":{\"cost\":0.000603777777777668,\"seconds\":9.8800000000000008}}",
+  "latency" : 1.6604750156402588,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

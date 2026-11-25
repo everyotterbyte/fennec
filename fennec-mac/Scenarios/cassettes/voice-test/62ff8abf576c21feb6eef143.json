@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" She was born in 1987 in a small town.\",\"usage\":{\"cost\":0.00030833333333300003,\"seconds\":10}}",
+  "latency" : 0.26717102527618408,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

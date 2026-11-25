@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Shows  Fine  And...  -Sansius.  It's...  Seven.  You know?  Small.  So...\",\"usage\":{\"cost\":2.9770199999999998e-05,\"seconds\":8.9399999999999995}}",
+  "latency" : 3.49720299243927,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

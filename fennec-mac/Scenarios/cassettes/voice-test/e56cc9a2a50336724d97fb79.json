@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Although the restaurant was busy, the weather was friendly and the food came out quickly.\",\"usage\":{\"cost\":0.00018733370799999999,\"seconds\":11.24}}",
+  "latency" : 0.60646295547485352,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

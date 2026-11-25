@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I'm so into the grocery store, the thing was some friends and meals\",\"usage\":{\"cost\":0.000708066666666996,\"seconds\":9.8800000000000008}}",
+  "latency" : 1.2439130544662476,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

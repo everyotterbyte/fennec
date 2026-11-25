@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My side plays on March thirty\",\"usage\":{\"cost\":0.00036550000000017,\"seconds\":5.0999999999999996}}",
+  "latency" : 0.98367297649383545,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

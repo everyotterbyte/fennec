@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" I'M GOING TO GO BACK TO THE  Mine.  Sister...  Yes.  Summons...  The visit.  Father...  Weakened.\",\"usage\":{\"cost\":6.08925e-05,\"seconds\":8.1189999999999998}}",
+  "latency" : 1.4622589349746704,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

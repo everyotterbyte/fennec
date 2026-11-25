@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good. See you then.\",\"usage\":{\"cost\":0.0001388888888888889,\"seconds\":5}}",
+  "latency" : 0.35630393028259277,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

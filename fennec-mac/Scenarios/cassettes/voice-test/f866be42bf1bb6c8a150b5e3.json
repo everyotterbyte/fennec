@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [low voice] I'm going to the grocery store to pick up some bread and milk.\",\"usage\":{\"cost\":0.001,\"seconds\":10}}",
+  "latency" : 0.35210597515106201,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

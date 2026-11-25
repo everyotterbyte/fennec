@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I orders and have shoes from Amazon.\",\"usage\":{\"cost\":0.00040000000000000002,\"seconds\":8}}",
+  "latency" : 3.8836100101470947,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

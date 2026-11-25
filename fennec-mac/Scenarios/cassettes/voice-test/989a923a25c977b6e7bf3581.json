@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My blood pleads on March 14th.\",\"usage\":{\"cost\":0.00042499983000000001,\"seconds\":5.0999999999999996}}",
+  "latency" : 0.22163498401641846,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Rice is often served in round bowls.\",\"usage\":{\"cost\":0.0004666669,\"input_tokens\":5,\"output_tokens\":10,\"seconds\":7,\"total_tokens\":390}}",
+  "latency" : 0.71681392192840576,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

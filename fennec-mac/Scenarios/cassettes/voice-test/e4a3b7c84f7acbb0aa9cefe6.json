@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Something to do with my appointment on Wednesday.\",\"usage\":{\"cost\":0.00047399999999999997,\"input_tokens\":183,\"output_tokens\":9,\"total_tokens\":192}}",
+  "latency" : 2.364854097366333,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

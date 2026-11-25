@@ -1,0 +1,2 @@
+@core.md
+@AGENTS.md

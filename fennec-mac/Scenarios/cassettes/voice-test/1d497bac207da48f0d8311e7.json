@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Our room is number 214 on the sixth floor\",\"usage\":{\"cost\":0.000674666666666544,\"seconds\":11.039999999999999}}",
+  "latency" : 0.46280598640441895,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

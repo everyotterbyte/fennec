@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Before you leave, please make sure the windows are closed and the back door is locked.\",\"usage\":{\"cost\":0.00064099999999999997,\"seconds\":12.82}}",
+  "latency" : 2.2440810203552246,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

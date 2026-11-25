@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Please add sugar.\",\"usage\":{\"cost\":0.001600000000002,\"seconds\":6}}",
+  "latency" : 2.0650509595870972,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

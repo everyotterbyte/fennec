@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Can you send me the address when you get a chance?\",\"usage\":{\"cost\":0.00035,\"input_tokens\":5,\"output_tokens\":13,\"seconds\":7,\"total_tokens\":393}}",
+  "latency" : 0.59460294246673584,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

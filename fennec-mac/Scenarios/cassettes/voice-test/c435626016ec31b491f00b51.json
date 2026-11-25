@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" I'M GOING TO GO WITH THE  Fries.  He's awesome.  Soon.  Hmm.  What?  Lose.\",\"usage\":{\"cost\":5.5050000000000003e-05,\"seconds\":7.3399999999999999}}",
+  "latency" : 0.8007509708404541,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

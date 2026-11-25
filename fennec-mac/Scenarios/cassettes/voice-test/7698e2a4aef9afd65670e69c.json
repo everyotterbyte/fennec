@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Happy birthday. I hope you have a wonderful day.\",\"usage\":{\"cost\":0.00040000019999999998,\"input_tokens\":5,\"output_tokens\":12,\"seconds\":6,\"total_tokens\":392}}",
+  "latency" : 0.86271393299102783,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

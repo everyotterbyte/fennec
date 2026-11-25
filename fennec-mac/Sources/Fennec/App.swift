@@ -1,0 +1,427 @@
+import AppKit
+import ApplicationServices
+import Combine
+import Darwin
+import FennecKit
+import QuartzCore
+import SwiftUI
+
+@main
+enum FennecApp {
+    @MainActor static func main() {
+        if CommandLine.arguments.contains("--check-installation") {
+            do {
+                let entries = try Models.bundled()
+                for entry in entries {
+                    if let download = entry.download { guard download.bytes > 0, download.sha256.count == 64, URL(string: download.url)?.scheme == "https" else { throw FennecError("A model download is invalid.") } }
+                }
+                guard let prompt = Bundle.module.url(forResource: "consolidation-v2", withExtension: "md"), !(try String(contentsOf: prompt, encoding: .utf8)).isEmpty else { throw FennecError("The bundled prompt is missing.") }
+                guard let phrases = Bundle.module.url(forResource: "test-set", withExtension: "json") else { throw FennecError("The voice test phrases are missing.") }
+                let count = try TestPhrase.read(Data(contentsOf: phrases)).count
+                _ = try RubyArtwork.load(seated: false); _ = try RubyArtwork.load(seated: true)
+                guard let explainer = Bundle.module.url(forResource: "Explainer", withExtension: nil),
+                      ["index.html", "ds/bundle.js", "vendor/react.production.min.js", "vendor/react-dom.production.min.js"].allSatisfy({ FileManager.default.fileExists(atPath: explainer.appendingPathComponent($0).path) }) else { throw FennecError("The explainer is missing.") }
+                print("Fennec installation verified: \(entries.count) models, the combining prompt, \(count) voice test phrases, Ruby v3 artwork, explainer, native libraries loaded.")
+                return
+            } catch { fputs("Fennec installation check failed: \(error.localizedDescription)\n", stderr); exit(1) }
+        }
+        #if DEBUG
+        if let index = CommandLine.arguments.firstIndex(of: "--gallery") {
+            guard index + 1 < CommandLine.arguments.count else { fputs("Usage: Fennec --gallery <output-dir>\n", stderr); exit(1) }
+            do { try Gallery.render(to: URL(fileURLWithPath: CommandLine.arguments[index + 1])); return }
+            catch { fputs("Fennec gallery failed: \(error.localizedDescription)\n", stderr); exit(1) }
+        }
+        #endif
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+        withExtendedLifetime(delegate) {}
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var dictation: Dictation!
+    private var status: NSStatusItem!
+    private var shortcut: GlobalShortcut?
+    private var panel: DictationPanel?
+    private var library: NSWindow?
+    private var setupWindow: NSWindow?
+    private var setup: Setup?
+    private var setupVoiceTest: VoiceTest?
+    private var setupTitle: AnyCancellable?
+    /// Record training speech's own window, opened from Train's stand-in, and its session, which Setup's Your model shares.
+    private var trainingWindow: NSWindow?
+    private var training: VoiceTest?
+    private var tuneWindow: NSWindow?
+    private var tune: Tune?
+    private var observation: AnyCancellable?
+    private var panelFrame: CGRect?
+    private var panelTargetFrame: CGRect?
+    private var panelAnimation = 0
+    private var shortcutObservation: AnyCancellable?
+    private var lastStatus: String?
+    private var explainer: NSWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        do {
+            guard (try? Models.bundled())?.first?.id == "apple:speech-transcriber" else {
+                throw FennecError("Fennec’s bundled model catalog is missing or invalid. Rebuild the app.")
+            }
+            var dataRoot = Store.defaultRoot
+            #if DEBUG
+            // UI verification and scenarios use an isolated data folder, keys in memory and their own preferences.
+            if let path = TestMode.home {
+                guard path.hasPrefix("/") else { throw FennecError("FENNEC_TEST_HOME must be an absolute path.") }
+                guard Bundle.main.bundleIdentifier != "app.fennec.dictation" else { throw FennecError("FENNEC_TEST_HOME needs the debug app, whose preferences are its own: sh build.sh debug.") }
+                dataRoot = URL(fileURLWithPath: path, isDirectory: true)
+            }
+            #endif
+            dictation = try Dictation(store: Store(root: dataRoot))
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Fennec could not start"
+            alert.informativeText = "\(error.localizedDescription) Existing data was kept."
+            alert.addButton(withTitle: "Quit")
+            alert.runModal(); NSApp.terminate(nil); return
+        }
+        installApplicationMenu()
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        status.button?.toolTip = "Fennec · \(GlobalShortcut.label) to dictate"
+        dictation.showPanel = { [weak self] frame in self?.showPanel(frame: frame) }
+        dictation.hidePanel = { [weak self] in self?.hidePanel() }
+        observation = dictation.objectWillChange.sink { [weak self] in
+            DispatchQueue.main.async { self?.updateStatus(); self?.resizePanel() }
+        }
+        var testRun = false
+        #if DEBUG
+        // The installed Fennec keeps its shortcut during a test run.
+        testRun = TestMode.home != nil
+        // A scenario's video holds only Fennec.
+        if testRun { NSApp.hideOtherApplications(nil) }
+        #endif
+        if !testRun {
+            do { shortcut = try GlobalShortcut { [weak self] in self?.shortcutPressed() } }
+            catch { dictation.message = error.localizedDescription; openLibrary(section: .settings) }
+        }
+        shortcutObservation = NotificationCenter.default.publisher(for: .shortcutChanged).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.lastStatus = nil; self?.installApplicationMenu(); self?.updateStatus() }
+        }
+        updateStatus(); dictation.checkKey()
+        // Setup opens on a fresh install and on later launches until it is finished.
+        let defaults = UserDefaults.standard
+        if dictation.history.contains(where: { $0.toCheck == .recovered }) { openLibrary(section: .toCheck) }
+        else if !defaults.bool(forKey: DefaultsKey.hasLaunched) {
+            defaults.set(true, forKey: DefaultsKey.hasLaunched); defaults.set(true, forKey: DefaultsKey.onboardingStarted)
+            openSetup()
+        } else if defaults.bool(forKey: DefaultsKey.onboardingStarted), !defaults.bool(forKey: DefaultsKey.onboardingCompleted) { openSetup() }
+    }
+
+    private func installApplicationMenu() {
+        let menu = NSMenu()
+        let app = NSMenuItem(); app.submenu = NSMenu()
+        let start = app.submenu!.addItem(withTitle: "Start dictation", action: #selector(toggle), keyEquivalent: GlobalShortcut.key)
+        start.keyEquivalentModifierMask = GlobalShortcut.flags
+        start.target = self
+        app.submenu?.addItem(.separator())
+        let open = app.submenu!.addItem(withTitle: "Open Fennec", action: #selector(openFennec), keyEquivalent: "")
+        open.target = self
+        let settings = app.submenu!.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        app.submenu?.addItem(.separator())
+        app.submenu?.addItem(withTitle: "Quit Fennec", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(app)
+        let edit = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        edit.submenu = NSMenu(title: "Edit")
+        for (title, selector, key) in [("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select all", "selectAll:", "a")] {
+            edit.submenu?.addItem(withTitle: title, action: Selector(selector), keyEquivalent: key)
+        }
+        let redo = NSMenuItem(title: "Redo", action: NSSelectorFromString("redo:"), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.submenu?.insertItem(redo, at: 1)
+        menu.addItem(edit); NSApp.mainMenu = menu
+    }
+
+    /// The menu bar icon and its menu (spec › Menu bar): the badge only for a problem, never for a suggestion.
+    private func updateStatus() {
+        guard status != nil else { return }
+        let phase = dictation.phase, needs = Need.all(dictation), next = dictation.suggestions.next?.item
+        let key = "\(phase)|\(needs)|\(String(describing: next))|\(GlobalShortcut.label)"
+        guard key != lastStatus else { return }
+        lastStatus = key
+        let working = phase == .transcribing || phase == .combining
+        status.button?.image = foxIcon(state: phase == .listening ? .listening : working ? .working : needs.isEmpty ? .idle : .attention)
+        status.button?.setAccessibilityLabel("Fennec, \(phase == .listening ? "listening" : working ? "working" : needs.isEmpty ? "idle" : "needs you")")
+        let menu = NSMenu()
+        func add(_ title: String, _ action: Selector?, key: String = "", modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers; item.target = self
+            return item
+        }
+        let dictating = phase == .starting || phase == .listening
+        let title = phase == .idle ? (Need.setupFinished ? "Start Dictation" : "Finish Setup…") : dictating ? "Finish Dictation" : "Show Dictation"
+        NSApp.mainMenu?.items.first?.submenu?.items.first?.title = title
+        _ = add(title, #selector(toggle), key: GlobalShortcut.key, modifiers: GlobalShortcut.flags)
+        if phase != .idle { _ = add("Cancel Dictation", #selector(cancelDictation), key: "\u{1b}", modifiers: []) }
+        else { _ = add("Copy Last Dictation", #selector(copyLast), key: "c", modifiers: [.control, .command]).isEnabled = lastText != nil }
+        if !needs.isEmpty {
+            menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Needs you"))
+            for need in needs { add(need.item, #selector(fix(_:))).representedObject = need }
+        } else if let next {
+            menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Worth doing next"))
+            _ = add(next, #selector(doNext))
+        }
+        menu.addItem(.separator())
+        _ = add("Open Fennec", #selector(openFennec))
+        _ = add("Dictations", #selector(openDictations))
+        _ = add("Settings…", #selector(openSettings), key: ",")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Fennec", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        status.menu = menu
+    }
+    /// The newest final text, for a paste that went to the wrong place.
+    private var lastText: String? { dictation.history.first { $0.finalText != nil && !$0.isTrainingSpeech && $0.status == .approved }?.finalText }
+
+    @objc private func toggle() { shortcutPressed() }
+    @objc private func cancelDictation() { dictation.cancel() }
+    @objc private func copyLast() {
+        guard let text = lastText else { return }
+        PasteTarget.clipboard.clearContents(); PasteTarget.clipboard.setString(text, forType: .string)
+    }
+    @objc private func fix(_ item: NSMenuItem) { (item.representedObject as? Need)?.open() }
+    @objc private func doNext() {
+        guard let next = dictation.suggestions.next else { return }
+        next.run(dictation)
+    }
+    @objc private func openFennec() { openLibrary(section: .home) }
+    @objc private func openDictations() { openLibrary(section: .dictations) }
+    @objc private func openSettings() { openLibrary(section: .settings) }
+    /// Where `Navigate.to` goes.
+    func open(_ destination: Navigate.Destination) {
+        switch destination {
+        case .tune: openTune()
+        case .setup: openSetup()
+        case .setupAgain: openSetup(again: true)
+        case .training: openTraining()
+        case .explainer: openExplainer()
+        default: openLibrary(section: destination)
+        }
+    }
+
+    /// Setup; "again" starts it from the explainer.
+    @objc private func openSetup(again: Bool = false) {
+        if again { UserDefaults.standard.set(Setup.Step.explainer.rawValue, forKey: DefaultsKey.setupStep); setup?.step = .explainer }
+        if setupWindow == nil {
+            let setup = Setup(dictation: dictation), voiceTest: VoiceTest, training: VoiceTest
+            do { voiceTest = try VoiceTest(dictation: dictation); training = try trainingSpeech() } catch {
+                let alert = NSAlert(); alert.messageText = "Setup could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
+            }
+            // Setup's voice test ranks the speech models the key can use.
+            voiceTest.speechModels = { [weak setup] in setup?.speechModels ?? [] }; voiceTest.refreshResults()
+            setup.onFinish = { [weak self] in self?.setupWindow?.close(); self?.dictation.tuned(); self?.lastStatus = nil; self?.updateStatus() }
+            let window = focusedWindow(title: "Fennec Setup", content: SetupView(setup: setup, voiceTest: voiceTest, training: training, dictation: dictation),
+                                       focused: { [weak voiceTest, weak training] in voiceTest?.active = $0; training?.active = $0 },
+                                       closed: { [weak voiceTest, weak training] in voiceTest?.close(); training?.close() })
+            setupTitle = setup.$step.sink { [weak window] in window?.title = $0 == .explainer ? "Welcome to Fennec" : "Fennec Setup" }
+            setupWindow = window; self.setup = setup; setupVoiceTest = voiceTest
+        }
+        setupWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
+    /// How Fennec works, on its own: the explainer's last button closes it.
+    private func openExplainer() {
+        if explainer == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.title = "How Fennec works"; window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: ExplainerView { [weak window] in window?.close() })
+            window.center(); explainer = window
+        }
+        explainer?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
+    /// Dictation is offered once Setup is finished; until then ⌃R opens Setup, or records the voice test it is running.
+    private func shortcutPressed() {
+        if Need.setupFinished || dictation.shortcutOwner != nil || dictation.phase != .idle { dictation.toggle() } else { openSetup() }
+    }
+
+    /// Record training speech, one session whichever window shows it: Setup's Your model or its own window.
+    private func trainingSpeech() throws -> VoiceTest {
+        if let training { return training }
+        let training = try VoiceTest(dictation: dictation, training: true)
+        self.training = training
+        return training
+    }
+    /// Record training speech on Train's step bar, from Train's stand-in. The shortcut records in it only while its
+    /// window is focused or a take is recording.
+    private func openTraining() {
+        if trainingWindow == nil {
+            do {
+                let voiceTest = try trainingSpeech()
+                let close: () -> Void = { [weak self] in self?.trainingWindow?.close() }
+                trainingWindow = focusedWindow(title: "Train your own model",
+                                               content: RecordTrainingView(voiceTest: voiceTest, dictation: dictation, steps: ["Speech", "Model", "Export", "Terminal", "Import"], current: 0, back: close, done: close),
+                                               focused: { [weak voiceTest] in voiceTest?.active = $0 }, closed: { [weak voiceTest] in voiceTest?.close() })
+            } catch {
+                let alert = NSAlert(); alert.messageText = "Train your own model could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
+            }
+        }
+        trainingWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
+    /// Tune, one for as long as Fennec runs: closing its window while it compares pauses it, and it opens where it was.
+    private func openTune() {
+        if tuneWindow == nil {
+            let tune = self.tune ?? Tune(dictation: dictation)
+            tune.close = { [weak self] in self?.tuneWindow?.close() }
+            tuneWindow = focusedWindow(title: "Tune", content: TuneView(tune: tune, dictation: dictation), focused: { _ in },
+                                       closed: { [weak tune] in if tune?.screen == .comparing { tune?.pause() } })
+            self.tune = tune
+        }
+        tune?.load()
+        tuneWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
+
+    /// A Setup-sized window in Fennec's theme that reports keyboard focus and closing to its model.
+    private func focusedWindow(title: String, content: some View, focused: @escaping @MainActor (Bool) -> Void, closed: @escaping @MainActor () -> Void) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 720),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = title; window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 820, height: 660)
+        window.contentView = NSHostingView(rootView: content.frame(minWidth: 820, minHeight: 660).background(Color(nsColor: .windowBackgroundColor)).modifier(FennecTheme()))
+        for (name, value) in [(NSWindow.didBecomeKeyNotification, true), (NSWindow.didResignKeyNotification, false)] {
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { _ in MainActor.assumeIsolated { focused(value) } }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in MainActor.assumeIsolated { closed() } }
+        window.center()
+        return window
+    }
+
+    private func openLibrary(section: Navigate.Destination) {
+        if library == nil {
+            // The split view lays its toolbar over the content itself: without a full-size content view it covers the top of each section.
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1_000, height: 680),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.title = "Fennec"; window.isReleasedWhenClosed = false
+            window.minSize = NSSize(width: 1_000, height: 600)
+            window.contentView = NSHostingView(rootView: LibraryView(dictation: dictation))
+            window.center(); library = window
+        }
+        dictation.refreshHistory()
+        library?.makeKeyAndOrderFront(nil); NSApp.activate()
+        // Drawn first, so the window's view is there to hear which section to show.
+        library?.displayIfNeeded()
+        Navigate.show(section)
+    }
+
+    private func showPanel(frame: CGRect?) {
+        if panel == nil {
+            let panel = DictationPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.title = "Fennec dictation"
+            panel.isFloatingPanel = true; panel.level = .floating; panel.hidesOnDeactivate = false
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.backgroundColor = .clear; panel.isOpaque = false; panel.hasShadow = true
+            panel.isMovableByWindowBackground = true; panel.becomesKeyOnlyIfNeeded = false
+            panel.contentView = NSHostingView(rootView: PanelView(dictation: dictation))
+            panel.onCancel = { [weak self] in self?.dictation.cancel() }
+            self.panel = panel
+        }
+        panelFrame = frame ?? NSScreen.main?.visibleFrame
+        resizePanel()
+        guard let panel else { return }
+        panelAnimation += 1
+        let opening = !panel.isVisible
+        if opening {
+            panel.alphaValue = 0
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let content = panel.contentView {
+                content.wantsLayer = true
+                let scale = CABasicAnimation(keyPath: "transform.scale")
+                scale.fromValue = 0.98; scale.toValue = 1; scale.duration = 0.18
+                scale.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                content.layer?.add(scale, forKey: "panelOpenScale")
+            }
+        }
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18; context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    private func hidePanel() {
+        guard let panel else { return }
+        panelAnimation += 1; let animation = panelAnimation
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            panel.animator().alphaValue = 0
+        } completionHandler: { @Sendable [weak self, weak panel] in
+            Task { @MainActor in
+                guard let self, self.panelAnimation == animation else { return }
+                panel?.orderOut(nil)
+            }
+        }
+    }
+
+    private func resizePanel() {
+        guard let panel, let content = panel.contentView, let screen = panelFrame else { return }
+        let height = min(screen.height * 0.7, max(180, content.fittingSize.height))
+        let frame = NSRect(x: screen.midX - 340, y: screen.maxY - screen.height * 0.22 - height, width: 680, height: height)
+        guard panelTargetFrame != frame else { return }
+        panelTargetFrame = frame
+        if panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.25; context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(frame, display: true)
+            }
+        } else { panel.setFrame(frame, display: true) }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard dictation != nil else { return .terminateNow }
+        setupVoiceTest?.close(); training?.close(); tune?.pause()
+        if dictation.approving { return .terminateCancel }
+        if dictation.phase != .idle {
+            dictation.cancel()
+            if dictation.phase != .idle { return .terminateCancel }
+        }
+        return .terminateNow
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { openLibrary(section: .home) }
+        return true
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { updateStatus() }
+}
+
+private final class DictationPanel: NSPanel {
+    var onCancel: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func cancelOperation(_ sender: Any?) { onCancel?() }
+}
+
+/// Where screens send the person.
+@MainActor enum Navigate {
+    /// A section of the Fennec window (To check is Dictations' filter, Keys a group of Settings), Tune, Setup (`setupAgain`
+    /// from its first step), Record training speech on Train's step bar, or the explainer, How Fennec works.
+    enum Destination { case home, dictations, toCheck, models, settings, keys, tune, setup, setupAgain, training, explainer }
+    /// Opens the destination's window and brings Fennec forward.
+    static func to(_ destination: Destination) { (NSApp?.delegate as? AppDelegate)?.open(destination) }
+    /// Shows a section in the Fennec window, if it is there, without opening or raising it.
+    static func show(_ section: Destination) { NotificationCenter.default.post(name: .fennecSection, object: section) }
+}
+extension Notification.Name { static let fennecSection = Notification.Name("FennecSection") }
+
+/// The preference keys in `UserDefaults`. The strings are stored, so they never change.
+enum DefaultsKey {
+    static let enabledModels = "enabledModels", combining = "combining", combiningPromptVersion = "combiningPromptVersion"
+    static let soundCues = "soundCues", textSize = "textSize", microphoneUID = "microphoneUID"
+    static let shortcutCode = "shortcutCode", shortcutFlags = "shortcutFlags", shortcutCharacter = "shortcutCharacter", shortcutLabel = "shortcutLabel"
+    static let hasLaunched = "hasLaunched", onboardingStarted = "onboardingStarted", onboardingCompleted = "onboardingCompleted"
+    /// Design 2.0's own key: the earlier Setup's `setupStep` is ignored, so an install part-way through it starts at the explainer.
+    static let setupStep = "setup2Step"
+    /// The OpenRouter model IDs the key could use at its last check, for leaving the others out of the voice test.
+    static let openRouterKeyModels = "openRouterKeyModels"
+    static let onboardingTestSet = "onboardingTestSet", trainingRound = "trainingRound"
+    static let tunedAt = "tunedAt", tuneNotNow = "tuneNotNow", trainNotNow = "trainNotNow", turnOnNotNow = "turnOnNotNow"
+}

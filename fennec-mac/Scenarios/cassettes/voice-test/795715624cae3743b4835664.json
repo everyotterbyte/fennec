@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Hello. This is Dave the mole. And I\",\"usage\":{\"cost\":0.000322666666666608,\"seconds\":5.2800000000000002}}",
+  "latency" : 1.0033869743347168,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

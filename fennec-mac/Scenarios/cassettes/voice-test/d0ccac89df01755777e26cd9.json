@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Cheers, first thing. I hope you have a wonderful day.\",\"usage\":{\"cost\":0.00034999979999999998,\"input_tokens\":5,\"output_tokens\":15,\"seconds\":6,\"total_tokens\":395}}",
+  "latency" : 0.742453932762146,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

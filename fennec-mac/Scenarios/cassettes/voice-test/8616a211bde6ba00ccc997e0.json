@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Своим названий\",\"usage\":{\"cost\":0.000105,\"input_tokens\":52,\"output_tokens\":8,\"total_tokens\":60}}",
+  "latency" : 0.57931399345397949,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

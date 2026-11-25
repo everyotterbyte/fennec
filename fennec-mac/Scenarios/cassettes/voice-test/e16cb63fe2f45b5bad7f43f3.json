@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My friend Elizabeth lives in Barcelona.\",\"usage\":{\"cost\":0.00033333350000000001,\"input_tokens\":5,\"output_tokens\":8,\"seconds\":5,\"total_tokens\":388}}",
+  "latency" : 0.77438807487487793,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

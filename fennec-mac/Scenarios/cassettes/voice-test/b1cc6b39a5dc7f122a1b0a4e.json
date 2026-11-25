@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's meet outside the museum of modern art.\",\"usage\":{\"cost\":0.00075000000000000002,\"seconds\":10}}",
+  "latency" : 0.67459893226623535,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"that's like players on March 14th.\",\"usage\":{\"cost\":0.00025599999999999999,\"seconds\":5.1200000000000001}}",
+  "latency" : 2.6123200654983521,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"If the train is delayed again tomorrow, I think I start traveling to work instead.\",\"usage\":{\"cost\":0.00017566701799999999,\"seconds\":10.539999999999999}}",
+  "latency" : 0.85078799724578857,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

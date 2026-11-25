@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"These days, chicken lip is a rare dish.\",\"usage\":{\"cost\":0.00040000000000000002,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":8,\"total_tokens\":391}}",
+  "latency" : 0.44824707508087158,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

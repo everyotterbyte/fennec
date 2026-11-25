@@ -1,0 +1,71 @@
+import AppKit
+import FennecKit
+import SwiftUI
+
+/// The Fennec window (spec › Fennec window): a sidebar of Home ⌘1, Dictations ⌘2 with its count to check, Models ⌘3 and
+/// Settings ⌘4.
+struct LibraryView: View {
+    @ObservedObject var dictation: Dictation
+    @State var section = Section.home
+    @State var filter = DictationsView.Filter.all
+    @State var selection = Set<String>()
+    /// The gallery's Edit the text.
+    var editing = false
+    /// The gallery's Home, Models or Settings, in a given state.
+    var detail: AnyView?
+    /// The group of Settings another screen asked for: "Keys".
+    @State var settingsGroup: String?
+    enum Section: String, CaseIterable {
+        case home = "Home", dictations = "Dictations", models = "Models", settings = "Settings"
+        var icon: String { ["Home": "house", "Dictations": "text.alignleft", "Models": "square.stack.3d.up", "Settings": "slider.horizontal.3"][rawValue]! }
+    }
+    var body: some View {
+        NavigationSplitView {
+            VStack(spacing: 2) {
+                ForEach(Array(Section.allCases.enumerated()), id: \.element) { index, item in sidebarItem(item, key: index + 1) }
+                Spacer()
+            }.padding(Spacing.s).navigationSplitViewColumnWidth(200)
+        } detail: {
+            Group {
+                if let detail { detail } else {
+                    switch section {
+                    case .home: HomeView(dictation: dictation, open: open)
+                    case .dictations: DictationsView(dictation: dictation, filter: $filter, selection: $selection, editing: editing)
+                    case .models: ModelsView(dictation: dictation, models: dictation.models)
+                    case .settings: SettingsView(dictation: dictation, group: $settingsGroup)
+                    }
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.frame(minWidth: 1_000, minHeight: 600).modifier(FennecTheme())
+            .onReceive(NotificationCenter.default.publisher(for: .fennecSection)) { if let value = $0.object as? Navigate.Destination { open(value) } }
+    }
+    private func sidebarItem(_ item: Section, key: Int) -> some View {
+        let on = section == item, count = item == .dictations ? dictation.history.count { $0.toCheck != nil } : 0
+        return Button { section = item } label: {
+            HStack(spacing: Spacing.s) {
+                Image(systemName: item.icon).frame(width: 20).foregroundStyle(Palette.accent)
+                Text(item.rawValue)
+                Spacer()
+                if count > 0 {
+                    Text("\(count)").font(.meta.weight(.semibold)).monospacedDigit().padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Color(nsColor: .tertiaryLabelColor).opacity(0.4), in: .capsule)
+                }
+                Text("⌘\(key)").font(.meta).foregroundStyle(Palette.secondaryLabel)
+            }
+            .font(.system(size: 13)).padding(.horizontal, Spacing.s).frame(height: 28).contentShape(.rect)
+            .background(on ? AnyShapeStyle(Palette.accentSoft) : AnyShapeStyle(Color.clear), in: .rect(cornerRadius: Radius.row))
+        }.buttonStyle(.plain).keyboardShortcut(KeyEquivalent(Character("\(key)")), modifiers: .command)
+            .accessibilityLabel(count > 0 ? "\(item.rawValue), \(count) to check" : item.rawValue).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    /// A section, To check, or Settings' Keys.
+    func open(_ destination: Navigate.Destination) {
+        switch destination {
+        case .dictations: filter = .all; section = .dictations
+        case .toCheck: filter = .check; section = .dictations
+        case .keys: settingsGroup = "Keys"; section = .settings
+        case .settings: settingsGroup = nil; section = .settings
+        case .models: section = .models
+        default: section = .home
+        }
+    }
+}

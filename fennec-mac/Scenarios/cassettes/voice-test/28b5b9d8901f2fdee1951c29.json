@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Our room is number 214 on the second floor.\",\"usage\":{\"cost\":0.0011999999999999999,\"seconds\":12}}",
+  "latency" : 1.3015159368515015,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

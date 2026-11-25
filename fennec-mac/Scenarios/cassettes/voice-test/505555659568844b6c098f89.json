@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Blue shades to the dark blue background.\",\"usage\":{\"cost\":0.00026249999999999998,\"input_tokens\":65,\"output_tokens\":10,\"total_tokens\":75}}",
+  "latency" : 0.66550600528717041,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Where did you put the spare phone charger?\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 2.2879930734634399,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

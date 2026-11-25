@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's see it outside the Museum of Modern Art\",\"usage\":{\"cost\":0.000576888888888784,\"seconds\":9.4399999999999995}}",
+  "latency" : 1.6740959882736206,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

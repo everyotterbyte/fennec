@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need to watch the flats before I leave.\",\"usage\":{\"cost\":0.00012366691400000001,\"seconds\":7.4199999999999999}}",
+  "latency" : 0.67540299892425537,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

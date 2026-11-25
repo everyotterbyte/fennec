@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said, \\\"How see there by none.\\\"\",\"usage\":{\"cost\":8.7333508000000002e-05,\"seconds\":5.2400000000000002}}",
+  "latency" : 0.56825399398803711,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

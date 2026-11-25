@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"First, you soften, salt, and brown the\",\"usage\":{\"cost\":0.00048999999999999998,\"input_tokens\":185,\"output_tokens\":10,\"total_tokens\":195}}",
+  "latency" : 2.3403019905090332,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

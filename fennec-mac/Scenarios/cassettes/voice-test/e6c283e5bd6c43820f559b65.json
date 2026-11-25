@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" My son.  Please.  Hose.  much  Faces.\",\"usage\":{\"cost\":3.8250000000000001e-05,\"seconds\":5.0999999999999996}}",
+  "latency" : 1.8083980083465576,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

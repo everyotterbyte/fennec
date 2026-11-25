@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She has a birthday. I hope she has a wonderful day.\",\"usage\":{\"cost\":0.00010933355199999999,\"seconds\":6.5599999999999996}}",
+  "latency" : 0.59354293346405029,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

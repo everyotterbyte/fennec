@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Fennec works</title>
+<style>
+  html, body { margin: 0; background: transparent; color: var(--foreground); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, sans-serif); }
+  #fennec-explainer { width: 100%; }
+  #fennec-explainer svg { display: block; width: 100%; overflow: visible; }
+  .node { fill: var(--card); stroke: var(--border); stroke-width: 1; }
+  .personal { fill: color-mix(in srgb, var(--chart-1) 7%, var(--card)); }
+  .wire { fill: none; stroke: color-mix(in srgb, var(--foreground) 40%, transparent); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .feedback { stroke: var(--chart-1); stroke-dasharray: 4 5; }
+  .label { fill: var(--foreground); font-size: 14px; font-weight: 500; }
+  .secondary { fill: var(--muted-foreground); font-size: 12px; font-weight: 400; }
+  .step { fill: var(--foreground); font-size: 14px; font-weight: 500; }
+  .number { fill: var(--muted-foreground); font-size: 12px; font-weight: 400; }
+  .wave { stroke: var(--foreground); stroke-width: 3; stroke-linecap: round; opacity: .55; }
+</style>
+</head>
+<body>
+<div id="fennec-explainer"></div>
+<script>
+(() => {
+  const root = document.getElementById('fennec-explainer');
+  const NS = 'http://www.w3.org/2000/svg';
+  function draw() {
+    const w = root.clientWidth;
+    const mobile = w < 640;
+    const h = mobile ? 846 : 567;
+    root.replaceChildren();
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('height', h);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-labelledby', 'flow-title flow-desc');
+    root.appendChild(svg);
+    function el(tag, attrs, parent=svg) {
+      const e = document.createElementNS(NS, tag);
+      for (const [k,v] of Object.entries(attrs || {})) e.setAttribute(k,v);
+      parent.appendChild(e); return e;
+    }
+    el('title', {id:'flow-title'}).textContent = 'Fennec: speak, transcribe, combine and paste, then improve through fine-tuning.';
+    el('desc', {id:'flow-desc'}).textContent = 'You speak into the microphone and stop recording yourself; silence never stops recording. The same audio goes to enabled cloud, local and fine-tuned speech models. An LLM combines their transcripts. You review, correct and approve the text, then Fennec pastes it at your cursor. Saved audio paired with approved text is exported to the workbench for fine-tuning. An updated model is imported into Fennec for future dictations. Training is a separate step.';
+    const defs=el('defs');
+    for (const [id,color] of [['arrow','color-mix(in srgb, var(--foreground) 40%, transparent)'],['loop-arrow','var(--chart-1)']]) {
+      const m=el('marker',{id,viewBox:'0 0 8 8',refX:7,refY:4,markerWidth:6,markerHeight:6,orient:'auto'},defs);
+      el('path',{d:'M 1 1 L 7 4 L 1 7',fill:'none',stroke:color,'stroke-width':1.3,'stroke-linecap':'round','stroke-linejoin':'round'},m);
+    }
+    const wires=el('g',{'aria-hidden':'true'});
+    const nodes=el('g',{'aria-hidden':'true'});
+    function text(x,y,s,cls='label',anchor='middle') { const e=el('text',{x,y,class:cls,'text-anchor':anchor},nodes); e.textContent=s; return e; }
+    function path(d,feedback=false,arrow=true) {return el('path',{d,class:'wire'+(feedback?' feedback':''),...(arrow?{'marker-end':`url(#${feedback?'loop-arrow':'arrow'})`}:{})},wires);}
+    function node(x,y,width,height,title,sub,personal=false) {
+      el('rect',{x,y,width,height,rx:12,class:'node'+(personal?' personal':'')},nodes);
+      text(x+width/2,y+height/2-3,title);
+      if(sub) text(x+width/2,y+height/2+18,sub,'secondary');
+      return {x,y,w:width,h:height,cx:x+width/2,cy:y+height/2};
+    }
+    function stage(x,y,num,title) {text(x,y,num,'number','start');text(x+27,y,title,'step','start');}
+    function waveform(cx,y) {const heights=[7,16,28,18,35,23,12,26,15,6];heights.forEach((v,i)=>el('line',{x1:cx-36+i*8,x2:cx-36+i*8,y1:y-v/2,y2:y+v/2,class:'wave'},nodes));}
+    if (!mobile) {
+      const left=4, aW=w*.22, bX=w*.305, bW=w*.25, cX=w*.665, cW=w*.30;
+      stage(left,24,'01','Speak');stage(bX,24,'02','Transcribe');stage(cX,24,'03','Combine & paste');
+      const audio=node(left,172,aW,112,'You + microphone','You choose when to stop');
+      waveform(audio.cx,195);
+      const audioTexts=nodes.querySelectorAll('text');
+      audioTexts[audioTexts.length-2].setAttribute('y',236);
+      audioTexts[audioTexts.length-1].setAttribute('y',259);
+      const models=[node(bX,73,bW,78,'Cloud models','Hosted speech recognition'),node(bX,184,bW,78,'Local models','Speech recognition on Mac'),node(bX,295,bW,78,'Fine-tuned models','Adapted to your speech',true)];
+      const llm=node(cX,73,cW,78,'LLM combines','One best guess');
+      const review=node(cX,184,cW,78,'You review & correct','Approve the final text');
+      const paste=node(cX,295,cW,78,'Paste','At your original cursor');
+      const fork=(audio.x+audio.w+bX)/2;
+      path(`M ${audio.x+audio.w} ${audio.cy} H ${fork}`,false,false);
+      path(`M ${fork} ${models[0].cy} V ${models[2].cy}`,false,false);
+      for(const m of models) path(`M ${fork} ${m.cy} H ${m.x-4}`);
+      const merge=(bX+bW+cX)/2;
+      for(const m of models) path(`M ${m.x+m.w} ${m.cy} H ${merge}`,false,false);
+      path(`M ${merge} ${models[2].cy} V ${llm.cy} H ${llm.x-4}`);
+      path(`M ${llm.cx} ${llm.y+llm.h} V ${review.y-5}`);
+      path(`M ${review.cx} ${review.y+review.h} V ${paste.y-5}`);
+      text(audio.cx,311,'Pauses are welcome.','secondary');
+      text(audio.cx,330,'No auto-stop on silence.','secondary');
+      const tx=w*.21, tw=w*.69, ty=454, th=88;
+      el('rect',{x:tx,y:ty,width:tw,height:th,rx:12,class:'node personal'},nodes);
+      text(tx+20,ty+25,'The learning loop','label','start');
+      text(tx+20,ty+47,'Audio + approved text → fine-tune in the workbench','secondary','start');
+      text(tx+20,ty+68,'Import the updated model for future dictations','secondary','start');
+      const right=w-5;
+      path(`M ${review.x+review.w} ${review.cy} H ${right} V ${ty+th/2} H ${tx+tw+5}`,true);
+      text(right-8,413,'Approved text','secondary','end');
+      path(`M ${audio.x+8} ${audio.y+audio.h} V ${ty+th/2} H ${tx-5}`,true);
+      text(audio.x+17,414,'Audio','secondary','start');
+      path(`M ${models[2].cx} ${ty} V ${models[2].y+models[2].h+5}`,true);
+      text(models[2].cx+12,411,'Updated model','secondary','start');
+    } else {
+      const pad=5, right=w-6, mid=w/2;
+      stage(pad,23,'01','Speak');
+      const audio=node(24,43,w-48,86,'You + microphone','You choose when to stop');
+      text(mid,150,'Silence never stops recording.','secondary');
+      stage(pad,199,'02','Transcribe');
+      const gap=10, mw=(w-2*pad-2*gap)/3;
+      const models=[node(pad,228,mw,76,'Cloud','Hosted models'),node(pad+mw+gap,228,mw,76,'Local','On your Mac'),node(pad+2*(mw+gap),228,mw,76,'Fine-tuned','Your speech',true)];
+      path(`M ${mid} 156 V 211`,false,false);
+      path(`M ${models[0].cx} 211 H ${models[2].cx}`,false,false);
+      for(const m of models) path(`M ${m.cx} 211 V ${m.y-4}`);
+      stage(pad,355,'03','Combine & paste');
+      const llm=node(24,382,w-48,68,'LLM combines','One best guess');
+      const review=node(24,478,w-48,68,'You review & correct','Approve the final text');
+      const paste=node(24,574,w-48,68,'Paste','At your original cursor');
+      for(const m of models) path(`M ${m.cx} ${m.y+m.h} V 326`,false,false);
+      path(`M ${models[0].cx} 326 H ${models[2].cx}`,false,false);
+      path(`M ${mid} 326 V ${llm.y-4}`);
+      path(`M ${mid} ${llm.y+llm.h} V ${review.y-4}`);
+      path(`M ${mid} ${review.y+review.h} V ${paste.y-4}`);
+      const ty=716, th=112;
+      el('rect',{x:24,y:ty,width:w-48,height:th,rx:12,class:'node personal'},nodes);
+      text(44,ty+25,'The learning loop','label','start');
+      text(44,ty+49,'Audio + approved text','secondary','start');
+      text(44,ty+70,'→ Fine-tune in the workbench','secondary','start');
+      text(44,ty+91,'→ Import the updated model','secondary','start');
+      path(`M 24 ${audio.cy} H 6 V ${ty+th/2} H 20`,true);
+      path(`M ${review.x+review.w} ${review.cy} H ${right} V ${ty+th/2} H ${w-20}`,true);
+      path(`M ${w-55} ${ty} V 685 H ${right-10} V 317 H ${models[2].cx+mw*.28} V 308`,true);
+      text(mid,678,'Saved pairs improve future dictations','secondary');
+    }
+    // Report layout checks in the preview console without exposing content.
+    const bounds = Array.from(svg.querySelectorAll('text')).map(e=>e.getBBox());
+    const clipped=bounds.filter(b=>b.x < -1 || b.x+b.width > w+1 || b.y < 0 || b.y+b.height > h);
+    console.log(JSON.stringify({width:w,height:h,textLabels:bounds.length,clippedLabels:clipped.length}));
+  }
+  new ResizeObserver(draw).observe(root);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [click noise] The weather [pause] was [pause] lovely [pause] this morning. So, we walked [pause] to the park.\",\"usage\":{\"cost\":0.00089999999999999998,\"seconds\":9}}",
+  "latency" : 0.34365808963775635,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

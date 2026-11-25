@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"See a voice here, three, one, Tuesday.\",\"usage\":{\"cost\":0.00011500023000000001,\"seconds\":6.9000000000000004}}",
+  "latency" : 0.75662410259246826,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

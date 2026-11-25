@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thanks, so much, for dinner last night. It was delicious.\",\"usage\":{\"cost\":5.8350000000000002e-05,\"seconds\":7.7800000000000002}}",
+  "latency" : 0.67942702770233154,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

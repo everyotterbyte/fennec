@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's face a 70 7000 of modern art.\",\"usage\":{\"cost\":0.0026666666666699998,\"seconds\":10}}",
+  "latency" : 2.6827200651168823,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

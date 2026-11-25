@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Knock, does it take the mail?\",\"usage\":{\"cost\":8.8000175999999999e-05,\"seconds\":5.2800000000000002}}",
+  "latency" : 0.54985308647155762,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

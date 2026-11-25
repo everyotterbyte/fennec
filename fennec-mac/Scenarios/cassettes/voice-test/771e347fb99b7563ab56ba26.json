@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's not for that. He's good enough for now.\",\"usage\":{\"cost\":0.000119333572,\"seconds\":7.1600000000000001}}",
+  "latency" : 0.69226503372192383,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

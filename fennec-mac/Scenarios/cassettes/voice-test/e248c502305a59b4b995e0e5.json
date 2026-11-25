@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So, search canoe slit on the smooth plants.\",\"usage\":{\"cost\":0.000388,\"seconds\":7.7599999999999998}}",
+  "latency" : 4.1674380302429199,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

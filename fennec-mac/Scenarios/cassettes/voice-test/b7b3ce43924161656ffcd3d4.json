@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Хайям назиданием думал, Олег.\",\"usage\":{\"cost\":0.00027,\"input_tokens\":52,\"output_tokens\":14,\"total_tokens\":66}}",
+  "latency" : 0.7782590389251709,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

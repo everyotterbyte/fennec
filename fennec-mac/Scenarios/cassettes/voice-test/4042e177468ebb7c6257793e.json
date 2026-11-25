@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The appointments, he says, three thirty-one Tuesday.\",\"usage\":{\"cost\":2.2977e-05,\"seconds\":6.9000000000000004}}",
+  "latency" : 0.62654602527618408,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

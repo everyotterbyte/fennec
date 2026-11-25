@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" So,  Yes, I took  42.  Oh.  Straight.\",\"usage\":{\"cost\":2.28438e-05,\"seconds\":6.8600000000000003}}",
+  "latency" : 1.1629130840301514,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Can you take off the kids from school today? I'm stuck at work.\",\"usage\":{\"cost\":0.00062350000000028995,\"seconds\":8.6999999999999993}}",
+  "latency" : 0.94622695446014404,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

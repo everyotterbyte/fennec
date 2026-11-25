@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Found, self. My steps, return the lovely house, and call mum.\",\"usage\":{\"cost\":0.00010289999999999999,\"seconds\":13.720000000000001}}",
+  "latency" : 0.89560091495513916,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Teachers have pleats makes fine punch.\",\"usage\":{\"cost\":0.000120333574,\"seconds\":7.2199999999999998}}",
+  "latency" : 0.61909902095794678,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

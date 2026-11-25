@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"About sixty percent of people said yes.\",\"usage\":{\"cost\":0.00014375,\"input_tokens\":75,\"output_tokens\":10,\"total_tokens\":85}}",
+  "latency" : 0.58979403972625732,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

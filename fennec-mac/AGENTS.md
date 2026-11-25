@@ -1,0 +1,170 @@
+# AGENTS.md
+
+Guidance for coding agents working on Fennec, the macOS dictation app.
+
+Read [core.md](../core.md) and the repository's [AGENTS.md](../AGENTS.md)
+first. core.md is the core truth and wins over this file, the spec and the
+docs; where work would contradict it, stop and ask.
+
+The [spec](docs/spec.md) and [style guide](docs/style-guide.md) are the
+contracts: read the spec section before changing a screen or flow, and tick
+its [Acceptance criteria](docs/spec.md#acceptance-criteria) after a live
+check. The [README](README.md) has the build and test commands.
+
+Fine-tuned models come from [fennec-trainer](../fennec-trainer/):
+the app exports dictations for training and imports the `.fennecmodel`
+package it makes. The formats are in the spec's
+[Exchange with fennec-trainer](docs/spec.md#exchange-with-fennec-trainer).
+
+## Code map
+
+A SwiftPM package (`Package.swift`, macOS 26) with whisper.cpp, sherpa-onnx,
+ONNX Runtime and transcribe.cpp as checksummed binary targets, and macOS's
+own SQLite and libarchive. `build.sh` produces `.build/Fennec.app`, signed
+with a stable identity so macOS keeps its permission grants across rebuilds
+(`FENNEC_SIGN_IDENTITY=-` signs ad hoc).
+
+- `Sources/FennecKit/`: the library the tests exercise.
+  - `Store.swift`: opening SQLite, the schema and its migrations, the query
+    helpers and crash recovery. Its extensions: `Store+Recordings.swift`,
+    recordings (with their use and To check flag), transcripts, finals and
+    older corrections; `Store+Scoring.swift`, results, scores, words you had
+    to fix and the test sets; `Store+Export.swift`, the export, deletion and
+    its journal.
+  - `Suggestions.swift`: what is worth doing next (Dictate, Turn on, Train,
+    Tune) and its thresholds.
+  - `Audio.swift`: WAV writing, resampling and processed audio.
+  - `Catalog.swift`, `TestSets.swift`: the bundled model catalog,
+    `.fennecmodel` packages, and the voice test's recorded sets.
+  - `Keys.swift`: provider keys in the Keychain.
+  - `LocalModels.swift`, `AppleTranscriber.swift`: the whisper.cpp,
+    sherpa-onnx, transcribe.cpp and Apple Speech runtimes.
+  - `Network.swift`, `Downloads.swift`: cloud speech providers and LLMs with
+    bounded retries, key checks (Setup's `OpenRouterKey`), and checksummed
+    model downloads.
+  - `TestMode.swift` (debug builds only): the test-run switches, in-memory
+    keys and `Cassette`, the provider calls recorded once and replayed.
+  - `Scoring.swift`, `Combiner.swift`: strict and normalized WER, word
+    alignment and word-level consensus (`Words`), `TestResults` (each
+    model's results on a take), `VoiceRanking` (Setup's and Tune's live
+    ranking: the greedy top 4, resampling, bands and the bar), cloud
+    combining through a maker's key or OpenRouter, and `Mark` (the review's
+    marked words and their readings, stored in `finals.edits`).
+- `Sources/Fennec/`: the app.
+  - `App.swift`: the menu bar and its menu, the panel, `Navigate` (where
+    screens send the person: a window or a section of the Fennec window),
+    `DefaultsKey` (every preference key), and `--check-installation`. `FoxIcon.swift`: the menu
+    bar's fox.
+  - `Dictation.swift`: the dictation flow: states, problems, combining, and
+    walking, picking and undoing the review's marks.
+  - `DesignSystem.swift`: the style guide's colour (`Palette`), spacing,
+    radius and type tokens, `FennecTheme`, the shared components every
+    screen is built from and the number formats; colours come from
+    `Palette` or the system, never literals.
+  - `Gallery.swift` (debug builds only): `--gallery <dir>` renders every
+    component and Setup's, Tune's, the panel's and the window's screens to
+    PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
+    `.build/debug/Fennec --gallery <dir>`.
+  - `Wizard.swift`: `WizardWindow`, the frame Setup and the wizards share,
+    `WizardPoint`, the microphone row and picker, and `RecordingColumn`.
+  - `Recorder.swift`: capture behind the `AudioCapture` protocol, and in
+    debug builds `FileCapture`, the test runs' microphone fed from WAVs.
+  - `Models.swift`: enabled models and the local queue.
+  - `Setup.swift`, `SetupViews.swift`: Setup's steps, the voice test's
+    introduction, session and Results, and the key check.
+    `ExplainerView.swift`: the explainer's locked-down web view.
+  - `Explainer/`: the explainer web page, bundled as a folder.
+  - `VoiceTest.swift`: the voice test and training speech engine.
+  - `Ranking.swift`: what Setup and Tune share: `LiveRanking`, the live
+    ranking, its panel and rows, Recorded enough?, `ResultsTable` and
+    `ModelPicker`.
+  - `RecordTrainingViews.swift`: Record training speech: introduction,
+    session, Finished and the speech card.
+  - `Tune.swift`, `TuneViews.swift`: Tune: Start, Models to compare,
+    Comparing and Results.
+  - `PanelView.swift`: the dictation panel: `PanelView` in every state,
+    `ModelChip` and the waveform. `SuggestionEditor.swift`: the review's
+    text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
+    for the marks' underlines and `LineClipView` for whole-line scrolling.
+  - `LibraryView.swift`: the Fennec window: its sidebar and routing.
+    `HomeView.swift`: Home.
+  - `Need.swift`: `Need`, the problems Home, the menu and the badge show;
+    what each suggestion says and does; Export for training; and
+    `trainYourOwnModel`, which stands in for the unbuilt Train wizard (the
+    export or Record training speech).
+  - `DictationsView.swift`: Dictations: list, detail, To check, player,
+    error marks, Delete sheet.
+  - `ModelsView.swift`: Models: the table, row details, the Swift Charts
+    chart and the combining prompt editor.
+  - `SettingsViews.swift`: Settings' one page, key fields and the shortcut
+    recorder.
+  - `SystemIntegration.swift`: the global shortcut, paste, and the
+    Accessibility and microphone permissions.
+  - `RubyPortrait.swift`: Ruby, the vector parts in `Resources/Ruby/` drawn
+    as native paths and animated.
+  - `Prompts.swift`: the bundled and saved combining prompts.
+  - `Resources/`: the catalog, the combining prompt, the test and training
+    sets, Ruby's rig and artwork, and the runtimes' licences.
+- `Scenarios/`: end-to-end visual runs of the debug app with XCUITest
+  (an Xcode project with only a UI test target, `run.sh` and the
+  cassettes); on demand only, never in CI ([spec](docs/spec.md#scenarios)).
+  `review.py` opens a run for a person to comment on; the spec says how to
+  act on its `comments.json`.
+- `Tests/FennecKitTests/`: Swift Testing suites with fake capture, fake
+  models and mocked URL loading. They need no keys, downloads or microphone.
+  `Fixtures.swift` has what they share: a store in a temporary folder
+  (`DataFixture`), the app on it (`AppFixture`), the voice test's fake
+  models (`SetupFixture`), `FakeCapture` and `wait`.
+
+## Optional live checks
+
+Off by default, each switched on by an environment variable for
+`swift test`:
+
+- `FENNEC_PASTE_QA=1` and `FENNEC_CHROME_PASTE_QA=1`: paste into a
+  disposable native app or a local Chrome page; run from a host that already
+  has Accessibility access.
+- `FENNEC_RUNTIME_QA` and `FENNEC_CATALOG_RUNTIME_QA` (each a folder to
+  work in): real local runtimes on real weights. `FENNEC_VOXTRAL_QA` checks a Voxtral package
+  ([spec](docs/spec.md#fine-tuned-models-in)).
+- `FENNEC_NETWORK_QA=1`: a real HTTPS download and its cancellation.
+- `FENNEC_OPENROUTER_QA=1`: every cloud model on a sample made with `say`, with
+  the OpenRouter key in the Keychain; it costs a little.
+- `FENNEC_KEYCHAIN_QA=1`: a dummy Keychain item, created and removed.
+
+## Data and isolation
+
+The app keeps its database, recordings and models in its own data folder
+([spec](docs/spec.md#data)) and never reads fennec-trainer's data. A debug
+build honours `FENNEC_TEST_HOME` (an absolute path) as an isolated data
+root, with keys in memory and no global shortcut, so parallel checks never
+touch real dictations, keys or the installed app; `sh build.sh debug` gives
+the debug app its own bundle identifier and so its own preferences. Tests
+use temporary roots. Scenario runs add a file-fed microphone and the
+provider cassette ([spec](docs/spec.md#scenarios)).
+
+## Rules
+
+- Provider keys live in the Keychain, never in files, logs or the repo.
+- UI follows the style guide: native controls, readable first, calm, one
+  accent, never colour alone.
+- Keep it as simple and minimal as possible. Before writing code, stop at the
+  first of these that works: does it need to exist at all; does this codebase
+  already have it; does the standard library do it; does macOS do it; does an
+  installed dependency do it; can it be one line. Only then write the
+  smallest code that works.
+- No abstractions, options or scaffolding nobody asked for. Fewest files,
+  smallest diff; deleting beats adding, boring beats clever. Fix bugs at the
+  root cause.
+- Never simplify away: input validation, error handling that prevents data
+  loss, security, accessibility, or anything the spec asks for.
+
+## Definition of Done
+
+A pull request is done when:
+
+1. Every check is green.
+2. The spec, README and AGENTS.md say what the code does.
+3. A change to the microphone, paste or accessibility has been checked live
+   on a real Mac, and the pull request says how.
+4. Recordings and past results are preserved.

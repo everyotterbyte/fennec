@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Since I was a child, I spent every summer at my grandparents' house by the lake.\",\"usage\":{\"cost\":0.00069800000000000005,\"input_tokens\":235,\"output_tokens\":19,\"total_tokens\":254}}",
+  "latency" : 3.0022820234298706,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

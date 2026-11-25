@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Wait. Are you sure that's the right address?\",\"usage\":{\"cost\":0.000416777777777702,\"seconds\":6.8200000000000003}}",
+  "latency" : 0.77347898483276367,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

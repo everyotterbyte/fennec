@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Yes, Thursday, I hope you have a wonderful day.\",\"usage\":{\"cost\":0.00054666644799999996,\"seconds\":6.5599999999999996}}",
+  "latency" : 0.39608395099639893,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

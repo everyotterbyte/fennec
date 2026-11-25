@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Tuesday, August 27, 31, Tuesday.\",\"usage\":{\"cost\":0.000504,\"input_tokens\":174,\"output_tokens\":13,\"total_tokens\":187}}",
+  "latency" : 2.3363069295883179,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

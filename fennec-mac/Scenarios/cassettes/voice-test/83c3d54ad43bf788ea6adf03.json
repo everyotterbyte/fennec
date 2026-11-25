@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Соня, Сэмми, ты, адрес, у них нет, отчас.\",\"usage\":{\"cost\":0.00059999999999999995,\"seconds\":8}}",
+  "latency" : 0.70920193195343018,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

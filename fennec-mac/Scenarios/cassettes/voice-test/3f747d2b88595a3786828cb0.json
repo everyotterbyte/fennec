@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I've been reading a book about the history of witches and it's much more interesting than I expected.\",\"usage\":{\"cost\":0.0040000000000050004,\"seconds\":15}}",
+  "latency" : 3.4448649883270264,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I've seen so many examples of how history has changes and it's much more interesting than I expected.\",\"usage\":{\"cost\":0.0009859999999999999,\"input_tokens\":355,\"output_tokens\":23,\"total_tokens\":378}}",
+  "latency" : 2.4170540571212769,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

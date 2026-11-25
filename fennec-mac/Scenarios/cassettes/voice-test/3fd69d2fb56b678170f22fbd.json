@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" you  Oh no  Sonny  Say  I'll dress.  One, you...  I can't.  A chance.\",\"usage\":{\"cost\":2.4641999999999999e-05,\"seconds\":7.4000000000000004}}",
+  "latency" : 1.2153220176696777,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"One two four three spare phone charger\",\"usage\":{\"cost\":0.00050883333333357004,\"seconds\":7.0999999999999996}}",
+  "latency" : 0.37194597721099854,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

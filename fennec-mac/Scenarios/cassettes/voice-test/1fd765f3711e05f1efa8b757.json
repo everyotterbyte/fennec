@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"For us, a child, we spent every summer at my grandmother's house by the lake.\",\"usage\":{\"cost\":3.1168799999999999e-05,\"seconds\":9.3599999999999994}}",
+  "latency" : 0.63279402256011963,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

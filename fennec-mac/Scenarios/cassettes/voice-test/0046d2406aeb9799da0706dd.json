@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [low voice] When I was a child, we spent every summer at my [pause] grandparents' house by the lake.\",\"usage\":{\"cost\":0.001,\"seconds\":10}}",
+  "latency" : 0.32605695724487305,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

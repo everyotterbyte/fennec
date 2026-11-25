@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"No worries. We can reschedule for next week.\",\"usage\":{\"cost\":0.0004666669,\"input_tokens\":5,\"output_tokens\":12,\"seconds\":7,\"total_tokens\":392}}",
+  "latency" : 1.1774929761886597,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

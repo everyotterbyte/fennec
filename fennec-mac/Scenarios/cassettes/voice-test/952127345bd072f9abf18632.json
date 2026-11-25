@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sorry, about 10 minutes late. Sorry.\",\"usage\":{\"cost\":0.00033333350000000001,\"input_tokens\":5,\"output_tokens\":12,\"seconds\":5,\"total_tokens\":392}}",
+  "latency" : 0.69228708744049072,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

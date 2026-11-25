@@ -1,0 +1,10 @@
+{
+  "configurations" : [ { "id" : "5C2E8A41-7B1D-4F0E-9A63-2D84C1F0B7E5", "name" : "Default", "options" : { } } ],
+  "defaultOptions" : {
+    "preferredScreenCaptureFormat" : "video",
+    "systemAttachmentLifetime" : "keepAlways",
+    "uiTestingScreenshotsLifetime" : "keepAlways"
+  },
+  "testTargets" : [ { "target" : { "containerPath" : "container:Scenarios.xcodeproj", "identifier" : "ScenarioTests", "name" : "ScenarioTests" } } ],
+  "version" : 1
+}

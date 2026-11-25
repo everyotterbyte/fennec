@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Do you want to grab dinner on Thursday?\",\"usage\":{\"cost\":0.00012625000000000001,\"input_tokens\":57,\"output_tokens\":11,\"total_tokens\":68}}",
+  "latency" : 0.64949095249176025,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

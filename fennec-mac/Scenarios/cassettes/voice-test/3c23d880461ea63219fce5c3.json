@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Glue the sheet to the dark blue background.\",\"usage\":{\"cost\":0.00019444444444444443,\"seconds\":7}}",
+  "latency" : 0.48035597801208496,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"science from Chicago San Francisco next month\",\"usage\":{\"cost\":0.002400000000003,\"seconds\":9}}",
+  "latency" : 2.4016839265823364,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

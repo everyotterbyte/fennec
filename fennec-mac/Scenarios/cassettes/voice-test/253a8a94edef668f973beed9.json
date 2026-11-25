@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"What time close\",\"usage\":{\"cost\":0.00039199999999999999,\"seconds\":7.8399999999999999}}",
+  "latency" : 4.0119540691375732,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

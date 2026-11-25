@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Clang! Does it take the while? And then.\",\"usage\":{\"cost\":3.96e-05,\"seconds\":5.2800000000000002}}",
+  "latency" : 34.530151963233948,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"X Sara, source sugar.\",\"usage\":{\"cost\":1.9380599999999999e-05,\"seconds\":5.8200000000000003}}",
+  "latency" : 1.1414319276809692,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

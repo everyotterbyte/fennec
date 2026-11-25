@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So you want to pass dinner on Thursday?\",\"usage\":{\"cost\":9.6333526e-05,\"seconds\":5.7800000000000002}}",
+  "latency" : 0.67405593395233154,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

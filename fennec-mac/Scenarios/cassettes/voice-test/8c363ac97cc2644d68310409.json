@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I hope she has a wonderful day.\",\"usage\":{\"cost\":0.000328,\"seconds\":6.5599999999999996}}",
+  "latency" : 3.8834789991378784,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

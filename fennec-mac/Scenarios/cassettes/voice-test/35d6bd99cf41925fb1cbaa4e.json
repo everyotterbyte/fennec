@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The coffee machine at the office is broken again.\",\"usage\":{\"cost\":0.00066666640000000003,\"seconds\":8}}",
+  "latency" : 0.20421099662780762,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

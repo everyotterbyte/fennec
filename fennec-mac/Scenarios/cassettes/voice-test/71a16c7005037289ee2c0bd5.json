@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My friend Elizabeth lives in Barcelona.\",\"usage\":{\"cost\":0.0001125,\"input_tokens\":54,\"output_tokens\":9,\"total_tokens\":63}}",
+  "latency" : 0.65308403968811035,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

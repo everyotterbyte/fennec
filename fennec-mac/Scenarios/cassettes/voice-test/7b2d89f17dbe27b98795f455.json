@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said, I'll be there by noon.\",\"usage\":{\"cost\":0.00043666649199999998,\"seconds\":5.2400000000000002}}",
+  "latency" : 0.17981696128845215,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

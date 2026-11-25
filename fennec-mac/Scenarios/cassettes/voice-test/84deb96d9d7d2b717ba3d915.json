@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Glue the shade to the dark, glue background.\",\"usage\":{\"cost\":0.00010833355000000001,\"seconds\":6.5}}",
+  "latency" : 0.53824293613433838,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

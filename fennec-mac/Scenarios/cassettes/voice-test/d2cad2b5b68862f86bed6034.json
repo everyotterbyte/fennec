@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My sister is comic to visit for the weekend.\",\"usage\":{\"cost\":2.7036269999999999e-05,\"seconds\":8.1189999999999998}}",
+  "latency" : 1.5035990476608276,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

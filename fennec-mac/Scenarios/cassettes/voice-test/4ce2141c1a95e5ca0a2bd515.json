@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Passlight, please on March fifteenth.\",\"usage\":{\"cost\":3.8250000000000001e-05,\"seconds\":5.0999999999999996}}",
+  "latency" : 0.86610805988311768,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

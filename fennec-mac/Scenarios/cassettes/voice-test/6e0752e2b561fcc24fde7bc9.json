@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So I should drink more water and go for a walk every day.\",\"usage\":{\"cost\":0.00075199999999999996,\"input_tokens\":292,\"output_tokens\":14,\"total_tokens\":306}}",
+  "latency" : 2.3245970010757446,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

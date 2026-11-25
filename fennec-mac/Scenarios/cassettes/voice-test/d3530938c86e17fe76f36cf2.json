@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Did you see the email from Jonathan and Priya?\",\"usage\":{\"cost\":0.000447333333333252,\"seconds\":7.3200000000000003}}",
+  "latency" : 0.80964100360870361,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

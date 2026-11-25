@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Did you say they were from Jonathan and prayer?\",\"usage\":{\"cost\":0.00035,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":7,\"total_tokens\":391}}",
+  "latency" : 0.42132103443145752,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

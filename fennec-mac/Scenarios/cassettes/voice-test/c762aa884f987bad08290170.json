@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Is plus, minus, dollars, minus cents plus tax.\",\"usage\":{\"cost\":0.00067500000000000004,\"seconds\":9}}",
+  "latency" : 0.67693102359771729,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

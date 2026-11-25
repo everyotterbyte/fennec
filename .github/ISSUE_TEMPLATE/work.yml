@@ -1,0 +1,35 @@
+name: Work item
+description: An outcome with acceptance criteria.
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true for the speaker when this is done, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Testable checks. Mark the ones that need a live check on a real Mac (microphone, paste, accessibility) or a paid run on Modal.
+      placeholder: "- [ ] "
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: Spec section
+      description: The section of fennec-mac/docs/spec.md or fennec-trainer/docs/fine-tuning.md this changes, if any.
+  - type: checkboxes
+    id: touches
+    attributes:
+      label: Touches
+      options:
+        - label: UI (the style guide applies)
+        - label: Recordings, transcripts, finals or the database (past dictations and results are preserved)
+        - label: Keys, Keychain, paste or network
+        - label: Microphone, paste or accessibility behaviour (live check)
+        - label: The export or .fennecmodel format (owned by the app's spec)
+        - label: Adapters or packages (never changed, overwritten or deleted)
+        - label: Credentials or what is uploaded to Modal (security review)

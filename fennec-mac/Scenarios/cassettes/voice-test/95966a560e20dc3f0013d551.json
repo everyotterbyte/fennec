@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Room 70214 on the second floor.\",\"usage\":{\"cost\":0.00069800000000000005,\"input_tokens\":277,\"output_tokens\":12,\"total_tokens\":289}}",
+  "latency" : 3.0334669351577759,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

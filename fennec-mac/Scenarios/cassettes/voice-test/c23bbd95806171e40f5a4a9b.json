@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good. See you then.\",\"usage\":{\"cost\":0.00033399999999999999,\"input_tokens\":125,\"output_tokens\":7,\"total_tokens\":132}}",
+  "latency" : 2.2468359470367432,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

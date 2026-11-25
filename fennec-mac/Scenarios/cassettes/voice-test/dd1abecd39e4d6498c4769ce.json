@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said, \\\"I'll see them by noon.\\\"\",\"usage\":{\"cost\":0.0002916665,\"input_tokens\":5,\"output_tokens\":12,\"seconds\":5,\"total_tokens\":392}}",
+  "latency" : 0.48598301410675049,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

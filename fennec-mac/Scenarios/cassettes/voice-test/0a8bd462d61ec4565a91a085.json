@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The coffee chain at the office is broken again.\",\"usage\":{\"cost\":0.00013333360000000001,\"seconds\":8}}",
+  "latency" : 0.65911400318145752,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

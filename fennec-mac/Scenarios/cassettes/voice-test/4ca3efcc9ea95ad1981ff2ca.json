@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My flight leaves on March 14th.\",\"usage\":{\"cost\":0.0002916665,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":5,\"total_tokens\":391}}",
+  "latency" : 0.49872398376464844,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

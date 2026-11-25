@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It costs twenty dollars in United States plus tax.\",\"usage\":{\"cost\":2.6706599999999999e-05,\"seconds\":8.0199999999999996}}",
+  "latency" : 0.67074799537658691,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

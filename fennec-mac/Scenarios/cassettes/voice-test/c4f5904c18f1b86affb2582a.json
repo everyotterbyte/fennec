@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I've been reading a book about the history of prejudice. And it's much more interesting than I expected.\",\"usage\":{\"cost\":0.000236000472,\"seconds\":14.16}}",
+  "latency" : 0.85077500343322754,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

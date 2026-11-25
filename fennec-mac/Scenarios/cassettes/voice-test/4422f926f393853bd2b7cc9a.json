@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"<|speaker:0|> [whisper] Let's [pause] meet [pause] outside [pause] the [pause] museum [pause] of [pause] modern [pause] art.\",\"usage\":{\"cost\":0.001,\"seconds\":10}}",
+  "latency" : 0.38181400299072266,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

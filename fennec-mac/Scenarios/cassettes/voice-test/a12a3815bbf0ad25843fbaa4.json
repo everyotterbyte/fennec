@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"she said, How feather thy noon\",\"usage\":{\"cost\":8.7333508000000002e-05,\"seconds\":5.2400000000000002}}",
+  "latency" : 0.63575291633605957,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

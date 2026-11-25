@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The weather was lovely this morning, so we walked to the park.\",\"usage\":{\"cost\":0.00089999999999999998,\"seconds\":9}}",
+  "latency" : 1.0912710428237915,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

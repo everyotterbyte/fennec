@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Our phone is number 214 on the second floor.\",\"usage\":{\"cost\":0.00055000000000000003,\"input_tokens\":5,\"output_tokens\":14,\"seconds\":11,\"total_tokens\":394}}",
+  "latency" : 0.51403307914733887,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

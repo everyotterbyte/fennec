@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"\",\"usage\":{\"cost\":0.00017499989999999999,\"input_tokens\":0,\"seconds\":3,\"total_tokens\":0}}",
+  "latency" : 0.55239999294281006,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

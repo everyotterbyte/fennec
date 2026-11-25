@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We're flying from Chicago to San Francisco next month\",\"usage\":{\"cost\":0.000502333333333242,\"seconds\":8.2200000000000006}}",
+  "latency" : 0.83248496055603027,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

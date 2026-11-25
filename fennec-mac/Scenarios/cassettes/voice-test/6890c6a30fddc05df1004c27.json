@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Teachers have clearance makes foreign French\",\"usage\":{\"cost\":0.000441222222222142,\"seconds\":7.2199999999999998}}",
+  "latency" : 1.038301944732666,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

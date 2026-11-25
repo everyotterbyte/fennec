@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"His thought perfect, his for love.\",\"usage\":{\"cost\":0.00036000000000000002,\"seconds\":7.2000000000000002}}",
+  "latency" : 4.0599619150161743,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

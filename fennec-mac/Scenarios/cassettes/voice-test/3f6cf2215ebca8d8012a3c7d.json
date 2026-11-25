@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My sister is coming to visit for the weekend.\",\"usage\":{\"cost\":0.000408,\"seconds\":8.1600000000000001}}",
+  "latency" : 4.5220589637756348,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

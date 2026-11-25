@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We watched a really good movie last night.\",\"usage\":{\"cost\":0.00069999999999999999,\"seconds\":7}}",
+  "latency" : 0.24548494815826416,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

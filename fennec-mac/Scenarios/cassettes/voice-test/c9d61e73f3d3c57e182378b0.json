@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"South South by Sams rejoined the Lattery Fox and Call Mom.\",\"usage\":{\"cost\":0.00022866712399999999,\"seconds\":13.720000000000001}}",
+  "latency" : 0.81284904479980469,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

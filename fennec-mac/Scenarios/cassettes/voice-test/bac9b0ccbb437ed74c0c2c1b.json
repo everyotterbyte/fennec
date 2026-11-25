@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"South South five subs return the last subs and call mom.\",\"usage\":{\"cost\":0.00083199999999999995,\"input_tokens\":344,\"output_tokens\":12,\"total_tokens\":356}}",
+  "latency" : 2.575361967086792,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"When I was a child, we spent every summer at my grandparents' house by the lake.\",\"usage\":{\"cost\":0.00044250000000000002,\"input_tokens\":93,\"output_tokens\":21,\"total_tokens\":114}}",
+  "latency" : 0.9253920316696167,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

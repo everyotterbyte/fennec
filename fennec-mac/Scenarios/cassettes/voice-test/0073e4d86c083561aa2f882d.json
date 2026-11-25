@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Note to self: buy stamps, return the library books, and call mom.\",\"usage\":{\"cost\":0.00038888888888888887,\"seconds\":14}}",
+  "latency" : 0.45857703685760498,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

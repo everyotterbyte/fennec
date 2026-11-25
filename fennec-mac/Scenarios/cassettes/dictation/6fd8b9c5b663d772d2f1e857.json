@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sorry about 10 minutes late. Sorry.\",\"usage\":{\"cost\":0.00059999999999999995,\"seconds\":6}}",
+  "latency" : 0.89827501773834229,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's easy to tell the depths of a well.\",\"usage\":{\"cost\":5.3550000000000001e-05,\"seconds\":7.1399999999999997}}",
+  "latency" : 32.033396005630493,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

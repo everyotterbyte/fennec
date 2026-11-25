@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Could you send me the address when you get a chance?\",\"usage\":{\"cost\":0.00045222222222214,\"seconds\":7.4000000000000004}}",
+  "latency" : 1.0171569585800171,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

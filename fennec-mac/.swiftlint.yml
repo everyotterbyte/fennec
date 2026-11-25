@@ -1,0 +1,20 @@
+# Correctness over style: the code is deliberately dense, so size and
+# formatting rules stay off. Run `swiftlint lint --strict` from this directory.
+excluded:
+  - .build
+disabled_rules:
+  - line_length
+  - identifier_name
+  - statement_position
+  - switch_case_alignment
+  - cyclomatic_complexity
+  - large_tuple
+  - function_body_length
+  - function_parameter_count
+  - file_length
+  - type_body_length
+  - nesting
+  - force_cast
+  - force_try
+  - for_where
+  - optional_data_string_conversion # only used on our own UTF-8 JSON and on WAV header tags

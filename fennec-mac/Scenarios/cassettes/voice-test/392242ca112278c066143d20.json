@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She's birthday I hope she has a wonderful day\",\"usage\":{\"cost\":0.000400888888888816,\"seconds\":6.5599999999999996}}",
+  "latency" : 0.90547406673431396,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

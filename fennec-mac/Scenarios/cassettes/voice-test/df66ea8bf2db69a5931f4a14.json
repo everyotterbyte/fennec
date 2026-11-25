@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The weather was lovely this morning, so I walked to the park.\",\"usage\":{\"cost\":0.00018000000000000001,\"input_tokens\":80,\"output_tokens\":16,\"total_tokens\":96}}",
+  "latency" : 0.6515040397644043,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

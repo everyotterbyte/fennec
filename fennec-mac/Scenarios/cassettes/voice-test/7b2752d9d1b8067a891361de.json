@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"About fifty percent of people said yes.\",\"usage\":{\"cost\":2.4975000000000001e-05,\"seconds\":7.5}}",
+  "latency" : 0.95975399017333984,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

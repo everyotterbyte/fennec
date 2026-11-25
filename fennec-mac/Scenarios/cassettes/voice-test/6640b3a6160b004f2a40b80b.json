@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Sometimes  A child  We spent  Every summer.  I was like,  Crosshairs.  Close.  Fine.  the legs\",\"usage\":{\"cost\":3.1168799999999999e-05,\"seconds\":9.3599999999999994}}",
+  "latency" : 1.2009609937667847,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

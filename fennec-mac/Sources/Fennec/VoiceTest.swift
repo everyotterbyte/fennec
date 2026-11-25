@@ -1,0 +1,473 @@
+import AppKit
+import AVFoundation
+import Combine
+import FennecKit
+
+/// Setup's voice test: short phrases read aloud, each kept take sent to every
+/// cloud model the key can use and ranked live, and the chosen models applied
+/// from Results. Progress is saved after every phrase; closing the window
+/// finishes later.
+///
+/// Record training speech is the same session over the bundled training
+/// sentences: each kept take becomes an approved For-training recording whose
+/// final text is the sentence, and nothing is evaluated. It adds Previous,
+/// Remove, Replace and Finished (spec › Record training speech).
+@MainActor
+final class VoiceTest: ObservableObject {
+    enum Take: Equatable { case idle, starting, recording, review(String) }
+    /// What Undo ⌘Z brings back: the take just kept, discarded or removed, and the kept take a Replace set aside.
+    struct Undo {
+        enum Kind { case kept, discarded, removed }
+        let take: Recording, info: WAVInfo?, index: Int, kind: Kind
+        var over: Recording?
+        var kept: Bool { kind == .kept }
+    }
+
+    @Published var session = false { didSet { updateShortcut() } }
+    @Published var showingResults = false { didSet { updateShortcut(); if showingResults { message = "" } } }
+    @Published private(set) var setID: String?
+    @Published private(set) var kept: [String: String] = [:]
+    @Published private(set) var index = 0
+    @Published private(set) var take = Take.idle { didSet { updateShortcut() } }
+    @Published private(set) var levels = [Double](repeating: -60, count: 129)
+    @Published private(set) var elapsed = 0.0
+    @Published private(set) var info: WAVInfo?
+    @Published var message = ""
+    @Published var selected = Set<String>()
+    @Published private(set) var spent = 0.0
+    @Published private(set) var undoable: Undo?
+    /// Training speech: after the last sentence, until Previous, Undo or another round.
+    @Published private(set) var finished = false
+    /// Training speech: the take playing, for Play's Stop.
+    @Published private(set) var playing: String?
+    /// Training speech: a new take was discarded over a kept one, which stays.
+    @Published private(set) var note: String?
+    /// Setup's live ranking of the kept phrases.
+    let ranking = LiveRanking()
+    let dictation: Dictation
+    let phrases: [TestPhrase]
+    let training: Bool
+    /// The speech models a take goes to; Setup leaves out those the key can't use.
+    var speechModels: () -> [Model]
+    /// The window is focused. Only then, or while a take is recording, does the shortcut record the voice test.
+    var active = false { didSet { updateShortcut() } }
+    private let recorder: any AudioCapture
+    private let defaults: UserDefaults
+    private var token = UUID()
+    private var selectionEdited = false
+    /// Requests to send, oldest phrase first; those in flight, as "take model"; and the workers sending them, six at most.
+    private var queued: [(take: Recording, model: Model)] = []
+    private var inFlight = Set<String>()
+    private var workers = 0
+    /// A kept take's audio couldn't be prepared, so its requests weren't sent: the footer says so until Try again.
+    @Published private(set) var audioError: String?
+    /// Each take's audio, prepared once for all its requests.
+    private var audio: [String: Task<Dictation.BatchInput, Error>] = [:]
+    /// Per model, the takes it timed out on while another model answered; three drop it for this voice test.
+    private var timeouts: [String: Set<String>] = [:]
+    /// Models dropped this voice test: nothing more is sent to them and they leave the ranking.
+    @Published private(set) var dropped = Set<String>()
+    private var player: AVAudioPlayer?
+    private var observation: AnyCancellable?
+    private var rankingObservation: AnyCancellable?
+    private var current: Recording?
+    /// Recording again: the take under review, kept until the new one is done.
+    private var prior: (take: Recording, info: WAVInfo?)?
+    /// Training speech: where Previous started walking back; Keep and Next go on towards it.
+    private var from: Int?
+    /// Training speech: Record the skipped walks only the sentences without a kept take.
+    private var skippedOnly = false
+
+    init(dictation: Dictation, defaults: UserDefaults = .standard, recorder: any AudioCapture = Recorder.capture(), training: Bool = false, phrases supplied: [TestPhrase]? = nil) throws {
+        self.dictation = dictation; self.defaults = defaults; self.recorder = recorder; self.training = training
+        speechModels = { [unowned dictation] in dictation.models.catalog.filter { $0.isCloud } }
+        if let supplied { phrases = supplied }
+        else {
+            guard let url = Bundle.module.url(forResource: training ? "training-set" : "test-set", withExtension: "json") else { throw FennecError("The \(training ? "training sentences" : "voice test phrases") are missing. Rebuild Fennec.") }
+            phrases = try TestPhrase.read(Data(contentsOf: url))
+        }
+        // A set made with other phrases (an older bundled test set) is kept; a new one starts. Order doesn't count.
+        if !training, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet), try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
+        reload()
+        rankingObservation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        observation = dictation.$history.sink { [weak self] _ in DispatchQueue.main.async { training ? self?.reload() : self?.refreshResults() } }
+    }
+
+    // MARK: Takes
+
+    var keptCount: Int { phrases.filter { kept[$0.id] != nil }.count }
+    var recording: Bool { take == .starting || take == .recording }
+    var done: Bool { keptCount == phrases.count }
+    var phrase: TestPhrase { phrases[index] }
+
+    func startVoiceTest() {
+        do {
+            if setID == nil && !training {
+                let id = try dictation.store.createRecordedSet(name: "Voice test · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: phrases)
+                setID = id; defaults.set(id, forKey: DefaultsKey.onboardingTestSet); dictation.refreshHistory()
+            }
+            reload(); session = true; showingResults = false; message = ""
+            if take == .idle { index = nextPending(after: -1) ?? 0 }
+            evaluate()
+        } catch { message = error.localizedDescription }
+    }
+    func pause() {
+        if take == .recording || take == .starting { stop() }
+        session = false
+    }
+    func toggleRecording() {
+        switch take {
+        case .idle, .review: record()
+        case .starting, .recording: stop()
+        }
+    }
+    func record() {
+        guard training || setID != nil, dictation.phase == .idle else { message = "Finish your dictation before recording \(training ? "training speech" : "the voice test")."; return }
+        if case .review = take {
+            // Recording again keeps the take under review until the new one is done, so Cancel brings it back.
+            prior = current.map { ($0, info) }
+        } else { guard take == .idle else { return }; prior = nil }
+        undoable = nil; note = nil; stopPlaying()
+        let phrase = phrase
+        current = nil; take = .starting; info = nil; message = ""; elapsed = 0; levels = [Double](repeating: -60, count: 129)
+        let token = UUID(); self.token = token
+        Task {
+            let allowed = await recorder.requestAccess()
+            guard self.token == token else { return }
+            guard allowed else { restorePrior(); message = "Allow microphone access in System Settings → Privacy & Security → Microphone."; return }
+            do {
+                let mic = try recorder.microphone()
+                let recording = try setID.map { try dictation.store.beginTestTake(set: $0, phrase: phrase, microphone: mic) }
+                    ?? dictation.store.beginRecording(microphone: mic, targetName: "Training speech", targetBundleID: Store.trainingSpeech)
+                current = recording
+                if defaults.object(forKey: DefaultsKey.soundCues) as? Bool ?? true { await dictation.playCue(rising: true) }
+                guard self.token == token else { try? dictation.store.markCancelled(recording.id); return }
+                try recorder.start(destination: dictation.store.url(for: recording.path), inputUID: mic.uid, onLevel: { [weak self = self] level in
+                    Task { @MainActor in
+                        guard let self, self.token == token, self.take == .starting || self.take == .recording else { return }
+                        self.take = .recording; self.elapsed = level.elapsed
+                        self.levels.removeFirst(); self.levels.append(level.db)
+                    }
+                }, onError: { [weak self = self] error in Task { @MainActor in guard let self, self.token == token else { return }; self.captureFailed(error) } })
+            } catch { captureFailed(error.localizedDescription) }
+        }
+    }
+    func stop() {
+        guard take == .starting || take == .recording else { return }
+        guard let id = current?.id else { token = UUID(); restorePrior(); return }
+        token = UUID()
+        do {
+            guard let info = try recorder.stop() else { try dictation.store.markCancelled(id); restorePrior(); return }
+            try dictation.store.finishRecording(id, info: info)
+            // The new take replaces the one recorded again, which is rejected; its audio is kept.
+            if let prior { try dictation.store.markCancelled(prior.take.id); self.prior = nil }
+            self.info = info; take = .review(id)
+            if defaults.object(forKey: DefaultsKey.soundCues) as? Bool ?? true { Task { await dictation.playCue(rising: false) } }
+        } catch { take = .idle; message = "\(error.localizedDescription) The audio is kept." }
+    }
+    /// Esc while recording: the take is kept, marked cancelled, and never scored.
+    func cancelTake() {
+        guard take == .starting || take == .recording else { return }
+        token = UUID()
+        if let id = current?.id {
+            do {
+                if let info = try recorder.stop() { try dictation.store.finishRecording(id, info: info, status: .cancelled) }
+                try dictation.store.markCancelled(id)
+            } catch { message = "\(error.localizedDescription) The audio is kept." }
+        }
+        restorePrior()
+    }
+    /// Back to the take that was being recorded again, or to no take.
+    private func restorePrior() {
+        if let prior { current = prior.take; info = prior.info; take = .review(prior.take.id); self.prior = nil } else { take = .idle }
+    }
+    private func captureFailed(_ reason: String) {
+        token = UUID()
+        if let id = current?.id, let info = try? recorder.stop() { try? dictation.store.finishRecording(id, info: info, status: .cancelled, error: reason) }
+        restorePrior(); message = reason
+    }
+    func keep() {
+        guard case .review(let id) = take, !revisiting else { return }
+        do {
+            var kept = current.map { Undo(take: $0, info: info, index: index, kind: .kept) }
+            if training {
+                // Replace: the kept take is set aside first, and Undo keeps it again.
+                kept?.over = replacing
+                if let over = kept?.over { try dictation.store.unkeepTrainingTake(over.id) }
+                try dictation.store.keepTrainingTake(id, text: phrase.text); dictation.refreshHistory()
+            } else { try dictation.store.keepTestTake(id) }
+            reload(); leaveReview(); undoable = kept
+            if training { onward(); return }
+            index = nextPending(after: index) ?? index
+            evaluate()
+        } catch { message = error.localizedDescription }
+    }
+    /// Discard Esc: the take is set aside (cancelled), its audio kept, and Undo brings it back.
+    func discard() {
+        guard case .review(let id) = take, !revisiting else { return }
+        do {
+            try dictation.store.markCancelled(id)
+            // Over a kept take, Discard goes back to the kept take, which stays.
+            if let over = replacing { stopPlaying(); current = over; info = nil; take = .review(over.id); note = "New take discarded. The kept take stays."; return }
+            undoable = current.map { Undo(take: $0, info: info, index: index, kind: .discarded) }; leaveReview()
+        } catch { message = error.localizedDescription }
+    }
+    /// Undo ⌘Z: the take just kept or discarded is under review again; a removed one is kept again.
+    func undo() {
+        guard take == .idle, let undoable else { return }
+        do {
+            switch undoable.kind {
+            case .kept where training:
+                try dictation.store.unkeepTrainingTake(undoable.take.id)
+                if let over = undoable.over { try dictation.store.keepTrainingTake(over.id, text: phrases[undoable.index].text) }
+                dictation.refreshHistory(); reload()
+            case .kept: try dictation.store.unkeepTestTake(undoable.take.id); reload()
+            case .removed: try dictation.store.keepTrainingTake(undoable.take.id, text: phrases[undoable.index].text); dictation.refreshHistory(); reload()
+            case .discarded: break
+            }
+            finished = false
+            index = undoable.index; current = undoable.take; info = undoable.info; take = .review(undoable.take.id)
+            self.undoable = nil
+        } catch { message = error.localizedDescription }
+    }
+    /// A take this quiet is recorded again on Return, so a stray Return can't keep it.
+    var quiet: Bool { info.map { $0.peakDB < -45 } ?? false }
+    /// Play P, or Play kept ⇧P over a kept take; pressing it again while it plays stops it.
+    func play(kept: Bool = false) {
+        guard case .review(let id) = take, let current, current.id == id, let take = kept ? replacing : current else { return }
+        if playing == take.id { return stopPlaying() }
+        do {
+            player?.stop(); player = try AVAudioPlayer(contentsOf: dictation.store.url(for: take.path)); player?.play(); playing = take.id
+            let duration = player?.duration ?? 0
+            Task { try? await Task.sleep(for: .seconds(duration)); if playing == take.id, player?.isPlaying != true { playing = nil } }
+        } catch { message = error.localizedDescription }
+    }
+    private func stopPlaying() { player?.stop(); playing = nil }
+    func back() { guard take == .idle || isReviewing else { return }; leaveReview(); index = max(0, index - 1) }
+    func skip() {
+        guard take == .idle else { return }
+        undoable = nil
+        if training { onward() } else { index = nextPending(after: index) ?? min(phrases.count - 1, index + 1) }
+    }
+    private var isReviewing: Bool { if case .review = take { return true }; return false }
+    private func leaveReview() { stopPlaying(); take = .idle; info = nil; note = nil }
+    private func nextPending(after position: Int) -> Int? {
+        let order = Array(phrases.indices.dropFirst(position + 1)) + Array(phrases.indices.prefix(max(0, position + 1)))
+        return order.first { kept[phrases[$0].id] == nil }
+    }
+    private func reload() {
+        guard training else {
+            kept = (setID.flatMap { try? dictation.store.keptTestTakes(set: $0) }) ?? [:]
+            return refreshResults()
+        }
+        // A sentence is kept in this round once it has more kept takes than the round's number: the least-read sentence's
+        // count the first time, then the most-read one's at Record another round. A finished round stays finished.
+        let (counts, newest) = sentenceTakes()
+        let round = defaults.object(forKey: DefaultsKey.trainingRound) as? Int ?? phrases.map { counts[$0.text] ?? 0 }.min() ?? 0
+        defaults.set(round, forKey: DefaultsKey.trainingRound)
+        let current = Dictionary(uniqueKeysWithValues: phrases.filter { (counts[$0.text] ?? 0) > round }.map { ($0.id, newest[$0.text]!) })
+        if current != kept { kept = current }
+    }
+    private func updateShortcut() {
+        let wants = recording || active && session && !showingResults
+        // The voice test and training speech share the shortcut: a take recording in the other window keeps it.
+        if let owner = dictation.shortcutOwner, owner !== self, owner.recording || !wants { return }
+        dictation.shortcutOwner = wants ? self : nil
+    }
+    /// The window closed: a running take is stopped and saved for review later, and the next opening starts at the introduction.
+    func close() {
+        if take == .starting || take == .recording { stop() }
+        stopPlaying(); active = false; session = false; showingResults = false
+    }
+
+    // MARK: Training speech
+
+    /// The sentence's kept take in this round.
+    func keptTake(_ index: Int) -> Recording? { kept[phrases[index].id].flatMap { id in dictation.history.first { $0.id == id } } }
+    /// The take under review is the sentence's kept take, opened again with Previous.
+    var revisiting: Bool { training && take == .review(kept[phrase.id] ?? "") }
+    /// The kept take a new take under review would replace.
+    var replacing: Recording? {
+        guard training, case .review(let id) = take, let over = keptTake(index), over.id != id else { return nil }
+        return over
+    }
+    /// Opens: Finished when every sentence of the round is kept, else the first sentence without a kept take.
+    func startTraining() {
+        startVoiceTest()
+        finished = done && take == .idle
+    }
+    /// Previous B: the sentence before, with its kept take to review.
+    func previous() {
+        guard training, index > 0 || finished, take == .idle || revisiting else { return }
+        undoable = nil; leaveReview()
+        if finished { finished = false; from = phrases.count } else { from = from ?? index; index -= 1 }
+        if let kept = keptTake(index) { current = kept; take = .review(kept.id) }
+    }
+    /// Next ↩ on a kept take opened with Previous.
+    func next() { guard revisiting else { return }; undoable = nil; leaveReview(); onward() }
+    /// Remove ⌘⌫ on a kept take: set aside at once, and Undo keeps it again.
+    func remove() {
+        guard revisiting, let current else { return }
+        do {
+            try dictation.store.unkeepTrainingTake(current.id); dictation.refreshHistory(); reload()
+            leaveReview(); undoable = Undo(take: current, info: nil, index: index, kind: .removed)
+        } catch { message = error.localizedDescription }
+    }
+    /// Record the N skipped: walks only the sentences without a kept take.
+    func recordSkipped() {
+        guard finished, let first = phrases.indices.first(where: { kept[phrases[$0].id] == nil }) else { return }
+        finished = false; undoable = nil; skippedOnly = true; from = nil; index = first
+    }
+    /// Record another round…: a new round starts at the first sentence, from the introduction.
+    func anotherRound() {
+        guard finished else { return }
+        let counts = sentenceTakes().counts
+        defaults.set(phrases.map { counts[$0.text] ?? 0 }.max() ?? 0, forKey: DefaultsKey.trainingRound)
+        reload(); finished = false; undoable = nil; skippedOnly = false; from = nil; index = 0; session = false
+    }
+    /// Kept takes per sentence text, counted from the final texts, and the newest one's recording.
+    private func sentenceTakes() -> (counts: [String: Int], newest: [String: String]) {
+        var counts: [String: Int] = [:], newest: [String: String] = [:]
+        for take in dictation.history where take.isTrainingSpeech && take.status == .approved {
+            guard let text = take.finalText else { continue }
+            counts[text, default: 0] += 1; if newest[text] == nil { newest[text] = take.id }
+        }
+        return (counts, newest)
+    }
+    /// After a sentence: the next one, or back towards where Previous started (showing a kept take on the way); after
+    /// the last sentence, Finished.
+    private func onward() {
+        var next = index + 1
+        if skippedOnly { while next < phrases.count, kept[phrases[next].id] != nil { next += 1 } }
+        guard next < phrases.count else { finished = true; from = nil; skippedOnly = false; return }
+        index = next
+        if let from, next < from, let kept = keptTake(next) { current = kept; info = nil; take = .review(kept.id) }
+        else if let from, next >= from { self.from = nil }
+    }
+
+    // MARK: Evaluation and results
+
+    /// Kept takes go to every cloud model with a key: one queue, oldest phrase first, sent by six workers, so no
+    /// phrase waits behind another phrase's slow model. A model has 15 seconds on a phrase. Failures are not retried
+    /// automatically, so one failing provider cannot repeat on every phrase; Try again asks again what has failed
+    /// when it is pressed.
+    func evaluate(retry: Bool = false) {
+        guard let setID else { return }
+        if retry { audioError = nil }
+        let cloud = Set(rankingModels.map(\.id)).subtracting(dropped)
+        guard !cloud.isEmpty, let takes = try? dictation.store.testRecordings(sets: [setID]),
+              let plan = try? dictation.backfillPlan(takes, selected: cloud, retry: retry) else { return }
+        for job in plan.jobs {
+            for model in job.models where !inFlight.contains("\(job.take.id) \(model.id)") && !queued.contains(where: { $0.take.id == job.take.id && $0.model.id == model.id }) {
+                queued.append((job.take, model))
+            }
+        }
+        guard !queued.isEmpty else { return }
+        // A key problem is asked again with new requests; a 402 or 401 sets it back.
+        dictation.askKeyAgain()
+        // The kept takes, newest first, in the order they were recorded even within a second.
+        let age = Dictionary(uniqueKeysWithValues: takes.enumerated().map { ($1.id, -$0) })
+        queued.sort { age[$0.take.id, default: .max] < age[$1.take.id, default: .max] }
+        while workers < 6 { workers += 1; Task { await work() } }
+    }
+    /// Seconds a model has to answer a phrase, retries included.
+    var deadline = 15.0
+    var evaluating: Bool { workers > 0 }
+    private func work() async {
+        while let (take, model) = next() {
+            let id = "\(take.id) \(model.id)"
+            inFlight.insert(id)
+            defer { inFlight.remove(id) }
+            do {
+                let input = try await prepared(take)
+                // Undo, Discard or a drop while the audio was prepared: not sent.
+                guard wanted(take, model) else { continue }
+                _ = try await dictation.transcribe(model, input: input, deadline: deadline)
+            } catch { audioError = error.localizedDescription; continue }
+            countTimeouts(take)
+            refreshResults()
+        }
+        workers -= 1
+    }
+    private func wanted(_ take: Recording, _ model: Model) -> Bool { kept.values.contains(take.id) && !dropped.contains(model.id) }
+    /// The oldest request still worth sending: its take still kept and its model not dropped.
+    private func next() -> (Recording, Model)? {
+        queued.removeAll { !wanted($0.take, $0.model) }
+        return queued.isEmpty ? nil : queued.removeFirst()
+    }
+    /// A take's audio, prepared once for all its requests; a failure is forgotten, so Try again prepares it again.
+    private func prepared(_ take: Recording) async throws -> Dictation.BatchInput {
+        let task = audio[take.id] ?? Task { try await dictation.prepare(take) }
+        audio[take.id] = task
+        do { return try await task.value } catch { audio[take.id] = nil; throw error }
+    }
+    /// A timeout counts on a take another model answered, so OpenRouter being slow for everyone drops no one. The third
+    /// drops the model, for the rest of this voice test, but never the last model left.
+    private func countTimeouts(_ take: Recording) {
+        guard let results = try? dictation.store.testResults([take]).first?.results, results.values.contains(where: { $0.text != nil }) else { return }
+        for (model, result) in results where result.timedOut { timeouts[model, default: []].insert(take.id) }
+        for model in rankingModels.map(\.id) where !dropped.contains(model) && timeouts[model, default: []].count >= 3 {
+            guard rankingModels.count - dropped.count > 1 else { break }
+            dropped.insert(model)
+        }
+        selected.subtract(dropped)
+    }
+    // MARK: Setup's live ranking
+
+    var standing: VoiceRanking.Standing { ranking.standing }
+    var running: Set<String> { ranking.running }
+    var failed: [String] { ranking.failed }
+    var stalled: Set<String> { ranking.stalled }
+    var unreachable: Bool { ranking.unreachable }
+    var unscored: Int { ranking.unscored }
+    /// Kept phrases not in the ranking yet, oldest first: how much of each has every model's answer.
+    var queue: [LiveRanking.Pending] { ranking.queue }
+    var rankingModels: [Model] {
+        speechModels().filter { dictation.models.isReady($0) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    func refreshResults() {
+        spent = (setID.flatMap { try? dictation.store.cost(set: $0) }) ?? 0
+        ranking.refresh(Array(((setID.flatMap { try? dictation.store.testResults(set: $0) }) ?? []).reversed()), models: rankingModels.filter { !dropped.contains($0.id) }) { [weak self] in
+            // Results follow the newest top 4 until the ticks are edited.
+            guard let self, showingResults, !selectionEdited else { return }
+            selected = Set(standing.top)
+        }
+    }
+    /// The ranking footer's trouble: OpenRouter out of reach, the key rejected or out of credit, a phrase whose audio
+    /// couldn't be prepared, or models that failed for good on the newest phrase.
+    var trouble: String? {
+        if unreachable {
+            switch dictation.keyProblem {
+            case .rejected: return "OpenRouter didn’t accept this key."
+            case .noCredit: return "Your OpenRouter credit has run out."
+            default: return "Can’t reach OpenRouter."
+            }
+        }
+        if let audioError { return "A phrase couldn’t be sent: \(audioError)" }
+        guard !failed.isEmpty else { return nil }
+        // The models are marked failed in the list, so the footer stays one line however long their names are.
+        return "\(failed.count == 1 ? "1 model" : "\(failed.count) models") didn’t answer phrase \(keptCount)."
+    }
+    /// The ranking is being computed.
+    var rankingPending: Bool { ranking.pending }
+    /// That's enough: Results, starting from the top 4 unless the choice was edited.
+    func showResults() {
+        if !selectionEdited { selected = Set(standing.top) }
+        showingResults = true
+    }
+    func chooseTop() { selectionEdited = true; selected = Set(standing.top) }
+
+    func setSelected(_ id: String, _ on: Bool) {
+        selectionEdited = true
+        if on { selected.insert(id) } else { selected.remove(id) }
+    }
+    /// Turns on exactly the selected cloud models; local and fine-tuned choices are unchanged.
+    /// False, with the reason in `message`, when a selected model could not come on.
+    @discardableResult func applySelection() -> Bool {
+        selectionEdited = true
+        selected.subtract(dropped)
+        let off = dictation.models.useCloud(selected)
+        message = off.isEmpty ? "" : "Not turned on, because a working key is missing in Cloud: \(ListFormatter.localizedString(byJoining: off))."
+        return off.isEmpty
+    }
+}

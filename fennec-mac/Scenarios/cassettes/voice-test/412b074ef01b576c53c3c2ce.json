@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I left my keys on the kitchen table again.\",\"usage\":{\"cost\":0.00029500000000000001,\"input_tokens\":70,\"output_tokens\":12,\"total_tokens\":82}}",
+  "latency" : 0.73030400276184082,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

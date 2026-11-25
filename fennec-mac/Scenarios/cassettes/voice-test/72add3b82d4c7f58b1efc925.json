@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The front, the legs, the legs, the shoe, the windows are closed, and the back door is locked.\",\"usage\":{\"cost\":9.6150000000000006e-05,\"seconds\":12.82}}",
+  "latency" : 25.694514036178589,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

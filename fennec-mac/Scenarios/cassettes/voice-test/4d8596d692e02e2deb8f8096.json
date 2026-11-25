@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Our room is number two one four on the second floor\",\"usage\":{\"cost\":0.000674666666666544,\"seconds\":11.039999999999999}}",
+  "latency" : 0.74404704570770264,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

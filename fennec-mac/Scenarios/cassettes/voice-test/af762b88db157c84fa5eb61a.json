@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So such glue slides on the smooth slants.\",\"usage\":{\"cost\":0.00019349999999999999,\"seconds\":7.7400000000000002}}",
+  "latency" : 0.82153999805450439,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

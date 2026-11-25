@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"These days, a chicken leg is a rare dish.\",\"usage\":{\"cost\":0.00068499972599999996,\"seconds\":8.2200000000000006}}",
+  "latency" : 0.23431408405303955,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-5-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

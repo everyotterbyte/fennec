@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" - -  Seth  I should say it  Mm.  - Say it.  Drink.  More.  What a...  Let's go.  for a walk.  Everything.\",\"usage\":{\"cost\":3.8761199999999997e-05,\"seconds\":11.640000000000001}}",
+  "latency" : 2.028175950050354,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

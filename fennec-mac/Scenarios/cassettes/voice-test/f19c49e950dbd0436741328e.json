@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Note to self, my steps return the lovely folks and call mom.\",\"usage\":{\"cost\":0.00086666710000000004,\"input_tokens\":5,\"output_tokens\":15,\"seconds\":13,\"total_tokens\":395}}",
+  "latency" : 1.6573930978775024,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thanks so much for dinner last night. It was delicious.\",\"usage\":{\"cost\":0.00038900000000000002,\"seconds\":7.7800000000000002}}",
+  "latency" : 1.0482590198516846,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

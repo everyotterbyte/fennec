@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The appointment is at 3.30 on Tuesday.\",\"usage\":{\"cost\":0.00069999999999999999,\"seconds\":7}}",
+  "latency" : 0.82468092441558838,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

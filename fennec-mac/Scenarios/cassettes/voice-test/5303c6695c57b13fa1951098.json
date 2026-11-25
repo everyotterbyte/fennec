@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's easy to tell the depth of a well\",\"usage\":{\"cost\":0.000436333333333254,\"seconds\":7.1399999999999997}}",
+  "latency" : 0.66374301910400391,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Pictures of flowers, bugs, fungi, fish.\",\"usage\":{\"cost\":2.4042599999999999e-05,\"seconds\":7.2199999999999998}}",
+  "latency" : 0.72570598125457764,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

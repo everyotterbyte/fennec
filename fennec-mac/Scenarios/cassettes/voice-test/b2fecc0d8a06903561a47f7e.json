@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Blue, the shade to the dark blue background.\",\"usage\":{\"cost\":0.00040000019999999998,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":6,\"total_tokens\":391}}",
+  "latency" : 1.0445959568023682,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

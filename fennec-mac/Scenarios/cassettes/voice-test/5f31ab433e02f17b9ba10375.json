@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The house,\\\" he said, \\\"forty-two Oak Street.\\\"\",\"usage\":{\"cost\":2.28438e-05,\"seconds\":6.8600000000000003}}",
+  "latency" : 0.50349104404449463,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

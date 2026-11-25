@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" South, south. By south, return the lovely fox. And call mom.\",\"usage\":{\"cost\":0.00068800000000000003,\"seconds\":13.76}}",
+  "latency" : 6.5763609409332275,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

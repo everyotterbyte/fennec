@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Note the self by steps, return the library books, and call mom.\",\"usage\":{\"cost\":0.0014,\"seconds\":14}}",
+  "latency" : 1.6888190507888794,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We watched a really good movie last night.\",\"usage\":{\"cost\":0.00050833313000000005,\"seconds\":6.0999999999999996}}",
+  "latency" : 0.18335497379302979,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

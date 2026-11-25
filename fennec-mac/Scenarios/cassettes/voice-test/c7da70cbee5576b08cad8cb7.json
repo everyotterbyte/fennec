@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My sister is coming to visit for the weekend.\",\"usage\":{\"cost\":0.0001353169373,\"seconds\":8.1189999999999998}}",
+  "latency" : 0.59049403667449951,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

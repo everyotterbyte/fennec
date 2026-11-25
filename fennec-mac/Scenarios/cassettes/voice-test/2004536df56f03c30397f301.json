@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The sledge canoe slid on the smooth planks.\",\"usage\":{\"cost\":0.00032249999999999998,\"input_tokens\":77,\"output_tokens\":13,\"total_tokens\":90}}",
+  "latency" : 0.72890603542327881,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

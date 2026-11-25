@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Let's meet outside the Museum of Modern Art.\",\"usage\":{\"cost\":0.001,\"seconds\":10}}",
+  "latency" : 1.1201220750808716,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-1.5",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

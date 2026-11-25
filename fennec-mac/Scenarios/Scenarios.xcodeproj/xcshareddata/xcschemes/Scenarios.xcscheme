@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "1430"
+   version = "1.7">
+   <BuildAction>
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "46FE0175911EDBE8C1D4E9D9"
+               BuildableName = "ScenarioTests.xctest"
+               BlueprintName = "ScenarioTests"
+               ReferencedContainer = "container:Scenarios.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug">
+      <TestPlans>
+         <TestPlanReference
+            default = "YES"
+            reference = "container:Scenarios.xctestplan">
+         </TestPlanReference>
+      </TestPlans>
+   </TestAction>
+</Scheme>

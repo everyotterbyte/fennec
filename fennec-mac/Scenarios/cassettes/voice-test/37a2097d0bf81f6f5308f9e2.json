@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"On five five.\",\"usage\":{\"cost\":8.7000000000000001e-05,\"seconds\":3.48}}",
+  "latency" : 0.3281480073928833,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

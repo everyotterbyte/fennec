@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sound, self. My self, return the lovely songs, and call mum.\",\"usage\":{\"cost\":4.5687599999999999e-05,\"seconds\":13.720000000000001}}",
+  "latency" : 0.82081902027130127,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

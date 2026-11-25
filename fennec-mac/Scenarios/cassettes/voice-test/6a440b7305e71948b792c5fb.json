@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Although the atmosphere was busy, the waiter was friendly and the food came out quickly.\",\"usage\":{\"cost\":0.00076800000000000002,\"input_tokens\":282,\"output_tokens\":17,\"total_tokens\":299}}",
+  "latency" : 2.3078999519348145,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,606 @@
+[
+  {
+    "id": "apple:speech-transcriber",
+    "name": "Apple SpeechTranscriber",
+    "kind": "local",
+    "runtime": "apple",
+    "memory": 500000000,
+    "lab": "Apple",
+    "hardware": "apple-silicon",
+    "source": "https://developer.apple.com/documentation/speech/speechtranscriber",
+    "checkedAt": "2026-10-21"
+  },
+  {
+    "id": "openrouter:mistralai/voxtral-small-transcribe-3-0",
+    "name": "Voxtral Small Transcribe 3",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "mistralai/voxtral-small-transcribe-3-0",
+    "lab": "Mistral AI",
+    "family": "voxtral-small",
+    "source": "https://openrouter.ai/mistralai/voxtral-small-transcribe-3-0",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.004000002
+  },
+  {
+    "id": "openrouter:mistralai/voxtral-mini-transcribe-3-0",
+    "name": "Voxtral Mini Transcribe 3",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "mistralai/voxtral-mini-transcribe-3-0",
+    "lab": "Mistral AI",
+    "family": "voxtral-mini",
+    "source": "https://openrouter.ai/mistralai/voxtral-mini-transcribe-3-0",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.003499998
+  },
+  {
+    "id": "openrouter:assemblyai/universal-3-6-pro",
+    "name": "Universal-3.6 Pro",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "assemblyai/universal-3-6-pro",
+    "lab": "AssemblyAI",
+    "family": "universal-pro",
+    "source": "https://openrouter.ai/assemblyai/universal-3-6-pro",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.004999998
+  },
+  {
+    "id": "openrouter:elevenlabs/scribe-v2",
+    "name": "Scribe v2",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "elevenlabs/scribe-v2",
+    "lab": "ElevenLabs",
+    "family": "scribe",
+    "source": "https://openrouter.ai/elevenlabs/scribe-v2",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0036666666666659996
+  },
+  {
+    "id": "openrouter:elevenlabs/scribe-v2-medical",
+    "name": "Scribe v2 Medical",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "elevenlabs/scribe-v2-medical",
+    "lab": "ElevenLabs",
+    "family": "scribe",
+    "source": "https://openrouter.ai/elevenlabs/scribe-v2-medical",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0036666666666659996
+  },
+  {
+    "id": "openrouter:google/gemini-3.5-transcribe",
+    "name": "Gemini 3.5 Transcribe",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "google/gemini-3.5-transcribe",
+    "lab": "Google",
+    "source": "https://openrouter.ai/google/gemini-3.5-transcribe",
+    "checkedAt": "2026-10-22",
+    "inputTokenPrice": 2e-06,
+    "outputTokenPrice": 1.2e-05
+  },
+  {
+    "id": "openrouter:fish-audio/transcribe-1-pro",
+    "name": "Transcribe 1 Pro",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "fish-audio/transcribe-1-pro",
+    "lab": "Fish Audio",
+    "family": "fish-transcribe",
+    "source": "https://openrouter.ai/fish-audio/transcribe-1-pro",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.006
+  },
+  {
+    "id": "openrouter:assemblyai/universal-3-5-pro",
+    "name": "Universal-3.5 Pro",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "assemblyai/universal-3-5-pro",
+    "lab": "AssemblyAI",
+    "family": "universal-pro",
+    "source": "https://openrouter.ai/assemblyai/universal-3-5-pro",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.004999998
+  },
+  {
+    "id": "openrouter:meta/muse-voice-transcribe-1.0",
+    "name": "Muse Voice Transcribe 1.0",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "meta/muse-voice-transcribe-1.0",
+    "lab": "Meta",
+    "source": "https://openrouter.ai/meta/muse-voice-transcribe-1.0",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.003
+  },
+  {
+    "id": "openrouter:mai-transcribe-2",
+    "name": "MAI-Transcribe 2",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "microsoft/mai-transcribe-2",
+    "lab": "Microsoft",
+    "family": "mai-transcribe",
+    "source": "https://openrouter.ai/microsoft/mai-transcribe-2",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0016666666666666668
+  },
+  {
+    "id": "openrouter:nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
+    "name": "Nemotron 3.5 ASR Streaming Multilingual 0.6B",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
+    "lab": "NVIDIA",
+    "source": "https://openrouter.ai/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0001998
+  },
+  {
+    "id": "openrouter:mistralai/voxtral-small-24b-2507-stt",
+    "name": "Voxtral Small 24B 2507 STT",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "mistralai/voxtral-small-24b-2507-stt",
+    "lab": "Mistral AI",
+    "family": "voxtral-small",
+    "source": "https://openrouter.ai/mistralai/voxtral-small-24b-2507-stt",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.003
+  },
+  {
+    "id": "openrouter:mistralai/voxtral-mini-3b-2507",
+    "name": "Voxtral Mini 3B 2507",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "mistralai/voxtral-mini-3b-2507",
+    "lab": "Mistral AI",
+    "family": "voxtral-mini",
+    "source": "https://openrouter.ai/mistralai/voxtral-mini-3b-2507",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.001000002
+  },
+  {
+    "id": "openrouter:qwen/qwen3-asr-1.7b",
+    "name": "Qwen3 ASR 1.7B",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "qwen/qwen3-asr-1.7b",
+    "lab": "Qwen",
+    "source": "https://openrouter.ai/qwen/qwen3-asr-1.7b",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.00045
+  },
+  {
+    "id": "openrouter:qwen/qwen3-asr-0.6b",
+    "name": "Qwen3 ASR 0.6B",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "qwen/qwen3-asr-0.6b",
+    "lab": "Qwen",
+    "source": "https://openrouter.ai/qwen/qwen3-asr-0.6b",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0001998
+  },
+  {
+    "id": "openrouter:openai/gpt-transcribe",
+    "name": "GPT Transcribe",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "openai/gpt-transcribe",
+    "lab": "OpenAI",
+    "family": "gpt-transcribe",
+    "source": "https://openrouter.ai/openai/gpt-transcribe",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0045
+  },
+  {
+    "id": "openrouter:fish-audio/transcribe-1",
+    "name": "Transcribe 1",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "fish-audio/transcribe-1",
+    "lab": "Fish Audio",
+    "family": "fish-transcribe",
+    "source": "https://openrouter.ai/fish-audio/transcribe-1",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.006
+  },
+  {
+    "id": "openrouter:x-ai/grok-stt-1.0",
+    "name": "Grok STT 1.0",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "x-ai/grok-stt-1.0",
+    "lab": "xAI",
+    "source": "https://openrouter.ai/x-ai/grok-stt-1.0",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.001666666666668
+  },
+  {
+    "id": "openrouter:deepgram/nova-3",
+    "name": "Nova-3",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "deepgram/nova-3",
+    "lab": "Deepgram",
+    "source": "https://openrouter.ai/deepgram/nova-3",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.004300000000002
+  },
+  {
+    "id": "openrouter:microsoft/mai-transcribe-1.5",
+    "name": "MAI-Transcribe 1.5",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "microsoft/mai-transcribe-1.5",
+    "lab": "Microsoft",
+    "family": "mai-transcribe",
+    "source": "https://openrouter.ai/microsoft/mai-transcribe-1.5",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.006
+  },
+  {
+    "id": "openrouter:nvidia/parakeet-tdt-0.6b-v3",
+    "name": "Parakeet TDT 0.6B v3",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "nvidia/parakeet-tdt-0.6b-v3",
+    "lab": "NVIDIA",
+    "source": "https://openrouter.ai/nvidia/parakeet-tdt-0.6b-v3",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0015
+  },
+  {
+    "id": "openrouter:mistralai/voxtral-mini-transcribe",
+    "name": "Voxtral Mini Transcribe",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "mistralai/voxtral-mini-transcribe",
+    "lab": "Mistral AI",
+    "family": "voxtral-mini",
+    "source": "https://openrouter.ai/mistralai/voxtral-mini-transcribe",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.003
+  },
+  {
+    "id": "openrouter:google/chirp-3",
+    "name": "Chirp 3",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "google/chirp-3",
+    "lab": "Google",
+    "source": "https://openrouter.ai/google/chirp-3",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.01600000000002
+  },
+  {
+    "id": "openrouter:openai/gpt-4o-mini-transcribe",
+    "name": "GPT-4o Mini Transcribe",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "openai/gpt-4o-mini-transcribe",
+    "lab": "OpenAI",
+    "source": "https://openrouter.ai/openai/gpt-4o-mini-transcribe",
+    "checkedAt": "2026-10-22",
+    "inputTokenPrice": 1.25e-06,
+    "outputTokenPrice": 5e-06
+  },
+  {
+    "id": "openrouter:openai/whisper-large-v3",
+    "name": "Whisper Large V3",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "openai/whisper-large-v3",
+    "lab": "OpenAI",
+    "family": "whisper",
+    "source": "https://openrouter.ai/openai/whisper-large-v3",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.00045
+  },
+  {
+    "id": "openrouter:openai/whisper-large-v3-turbo",
+    "name": "Whisper Large V3 Turbo",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "openai/whisper-large-v3-turbo",
+    "lab": "OpenAI",
+    "family": "whisper",
+    "source": "https://openrouter.ai/openai/whisper-large-v3-turbo",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.0001998
+  },
+  {
+    "id": "openrouter:openai/whisper-1",
+    "name": "Whisper 1",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "openai/whisper-1",
+    "lab": "OpenAI",
+    "family": "whisper",
+    "source": "https://openrouter.ai/openai/whisper-1",
+    "checkedAt": "2026-10-22",
+    "pricePerMinute": 0.006
+  },
+  {
+    "id": "openrouter:openai/gpt-4o-transcribe",
+    "name": "GPT-4o Transcribe",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "openai/gpt-4o-transcribe",
+    "lab": "OpenAI",
+    "family": "gpt-transcribe",
+    "source": "https://openrouter.ai/openai/gpt-4o-transcribe",
+    "checkedAt": "2026-10-22",
+    "inputTokenPrice": 2.5e-06,
+    "outputTokenPrice": 1e-05
+  },
+  {
+    "id": "whisper-large-v3-q5_0",
+    "name": "Whisper large-v3-q5_0",
+    "kind": "local",
+    "runtime": "whisper.cpp",
+    "lab": "OpenAI",
+    "license": "mit",
+    "memory": 2600000000,
+    "source": "https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
+      "bytes": 1081140203,
+      "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+      "file": "ggml-model.bin"
+    }
+  },
+  {
+    "id": "whisper-large-v3-turbo-q5_0",
+    "name": "Whisper large-v3-turbo-q5_0",
+    "kind": "local",
+    "runtime": "whisper.cpp",
+    "lab": "OpenAI",
+    "license": "mit",
+    "memory": 2100000000,
+    "source": "https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+      "bytes": 574041195,
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "file": "ggml-model.bin"
+    }
+  },
+  {
+    "id": "whisper-large-v3-turbo",
+    "name": "Whisper large-v3-turbo",
+    "kind": "local",
+    "runtime": "whisper.cpp",
+    "lab": "OpenAI",
+    "license": "mit",
+    "memory": 3200000000,
+    "source": "https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+      "bytes": 1624555275,
+      "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+      "file": "ggml-model.bin"
+    }
+  },
+  {
+    "id": "whisper-large-v3",
+    "name": "Whisper large-v3",
+    "kind": "local",
+    "runtime": "whisper.cpp",
+    "lab": "OpenAI",
+    "license": "mit",
+    "memory": 4600000000,
+    "source": "https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
+      "bytes": 3095033483,
+      "sha256": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
+      "file": "ggml-model.bin"
+    }
+  },
+  {
+    "id": "whisper-small.en",
+    "name": "Whisper small.en",
+    "kind": "local",
+    "runtime": "whisper.cpp",
+    "lab": "OpenAI",
+    "license": "mit",
+    "memory": 1000000000,
+    "source": "https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en.bin",
+      "bytes": 487614201,
+      "sha256": "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+      "file": "ggml-model.bin"
+    }
+  },
+  {
+    "id": "distil-whisper-large-v3.5",
+    "name": "Distil-Whisper large-v3.5",
+    "kind": "local",
+    "runtime": "whisper.cpp",
+    "lab": "Hugging Face",
+    "license": "mit",
+    "memory": 2600000000,
+    "source": "https://huggingface.co/distil-whisper/distil-large-v3.5-ggml",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://huggingface.co/distil-whisper/distil-large-v3.5-ggml/resolve/960ecb5c2ecfba3ebb9ebe485c1032ec266cf436/ggml-model.bin",
+      "bytes": 1519521155,
+      "sha256": "ec2498919b498c5f6b00041adb45650124b3cd9f26f545fffa8f5d11c28dcf26",
+      "file": "ggml-model.bin"
+    }
+  },
+  {
+    "id": "cohere-transcribe-2b",
+    "name": "Cohere Transcribe 2B",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "cohere",
+    "lab": "Cohere",
+    "license": "apache-2.0",
+    "memory": 4500000000,
+    "source": "https://huggingface.co/CohereLabs/cohere-transcribe-03-2026",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01.tar.bz2",
+      "bytes": 1699791751,
+      "sha256": "bd582588d50685a795dcd2807ab77e11361b8312d96c53884682def45ab4206d",
+      "file": "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01"
+    }
+  },
+  {
+    "id": "parakeet-tdt-0.6b-v3",
+    "name": "Parakeet TDT 0.6B v3",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "parakeet",
+    "lab": "NVIDIA",
+    "license": "cc-by-4.0",
+    "memory": 1500000000,
+    "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+      "bytes": 487170055,
+      "sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf",
+      "file": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+    }
+  },
+  {
+    "id": "parakeet-tdt-0.6b-v2",
+    "name": "Parakeet TDT 0.6B v2",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "parakeet",
+    "lab": "NVIDIA",
+    "license": "cc-by-4.0",
+    "memory": 1500000000,
+    "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
+      "bytes": 482468385,
+      "sha256": "157c157bc51155e03e37d2466522a3a737dd9c72bb25f36eb18912964161e1ad",
+      "file": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+    }
+  },
+  {
+    "id": "canary-180m-flash",
+    "name": "Canary 180M Flash",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "canary",
+    "lab": "NVIDIA",
+    "license": "cc-by-4.0",
+    "memory": 1000000000,
+    "source": "https://huggingface.co/nvidia/canary-180m-flash",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2",
+      "bytes": 153692328,
+      "sha256": "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9",
+      "file": "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8"
+    }
+  },
+  {
+    "id": "moonshine-tiny-en",
+    "name": "Moonshine tiny English",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "moonshine",
+    "lab": "Moonshine AI",
+    "license": "mit",
+    "memory": 400000000,
+    "source": "https://huggingface.co/UsefulSensors/moonshine-tiny",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2",
+      "bytes": 29858559,
+      "sha256": "9ec31b342d8fa3240c3b81b8f82e1cf7e3ac467c93ca5a999b741d5887164f8d",
+      "file": "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27"
+    }
+  },
+  {
+    "id": "moonshine-base-en",
+    "name": "Moonshine base English",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "moonshine",
+    "lab": "Moonshine AI",
+    "license": "mit",
+    "memory": 700000000,
+    "source": "https://huggingface.co/UsefulSensors/moonshine-base",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2",
+      "bytes": 111266225,
+      "sha256": "43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891",
+      "file": "sherpa-onnx-moonshine-base-en-quantized-2026-02-27"
+    }
+  },
+  {
+    "id": "sensevoice-small",
+    "name": "SenseVoice Small (2024)",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "sensevoice",
+    "lab": "Alibaba",
+    "license": "model-license",
+    "memory": 1000000000,
+    "source": "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
+      "bytes": 163002883,
+      "sha256": "7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e",
+      "file": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+    }
+  },
+  {
+    "id": "sensevoice-small-2025",
+    "name": "SenseVoice Small (2025)",
+    "kind": "local",
+    "runtime": "sherpa-onnx",
+    "model": "sensevoice",
+    "lab": "Alibaba",
+    "license": "model-license",
+    "memory": 1000000000,
+    "source": "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
+    "checkedAt": "2026-10-21",
+    "download": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+      "bytes": 165783878,
+      "sha256": "7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63",
+      "file": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+    }
+  },
+  {
+    "id": "mistralai/Voxtral-Mini-3B-2507",
+    "name": "Voxtral Mini 3B 2507 Q4_K_M",
+    "kind": "local",
+    "runtime": "transcribe.cpp",
+    "lab": "Mistral AI",
+    "license": "apache-2.0",
+    "source": "https://huggingface.co/mistralai/Voxtral-Mini-3B-2507",
+    "checkedAt": "2026-10-23",
+    "memory": 5000000000,
+    "model": "voxtral",
+    "download": {
+      "url": "https://huggingface.co/handy-computer/Voxtral-Mini-3B-2507-gguf/resolve/3d4e8e74a2ada47b400b2957575b2a9c058efe80/Voxtral-Mini-3B-2507-Q4_K_M.gguf",
+      "bytes": 2984721056,
+      "sha256": "3a6717aa8f8989108d260cbd237584289eec43cc987e10133c33643515936205",
+      "file": "model.gguf"
+    }
+  }
+]

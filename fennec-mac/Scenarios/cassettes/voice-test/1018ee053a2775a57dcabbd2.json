@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Happy Thursday. I hope you have a wonderful day.\",\"usage\":{\"cost\":0.00014625,\"input_tokens\":65,\"output_tokens\":13,\"total_tokens\":78}}",
+  "latency" : 0.69912397861480713,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

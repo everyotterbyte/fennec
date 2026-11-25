@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Bye.  Some weather.  Was...  Lovely this morning.  So...  That's what I'm saying.  To the south.\",\"usage\":{\"cost\":6.0449999999999999e-05,\"seconds\":8.0600000000000005}}",
+  "latency" : 1.7607650756835938,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

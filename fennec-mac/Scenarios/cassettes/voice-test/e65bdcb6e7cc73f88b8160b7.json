@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She's something I hope she has a wonderful day\",\"usage\":{\"cost\":0.000470133333333552,\"seconds\":6.5599999999999996}}",
+  "latency" : 1.0639079809188843,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

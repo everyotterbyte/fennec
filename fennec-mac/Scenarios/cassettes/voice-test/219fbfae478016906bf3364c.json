@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"We need eggs, butter, flour, and sugar.\",\"usage\":{\"cost\":0.00016666666666666666,\"seconds\":6}}",
+  "latency" : 0.37864601612091064,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

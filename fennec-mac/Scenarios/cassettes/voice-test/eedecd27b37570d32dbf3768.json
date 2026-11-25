@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Since this hot chicken leg is a rare dish.\",\"usage\":{\"cost\":0.00053399999999999997,\"input_tokens\":207,\"output_tokens\":10,\"total_tokens\":217}}",
+  "latency" : 2.2034240961074829,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

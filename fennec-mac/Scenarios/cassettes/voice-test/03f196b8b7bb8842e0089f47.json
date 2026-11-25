@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Um to the store to take on some flat and meals.\",\"usage\":{\"cost\":0.000164666996,\"seconds\":9.8800000000000008}}",
+  "latency" : 1.1439720392227173,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

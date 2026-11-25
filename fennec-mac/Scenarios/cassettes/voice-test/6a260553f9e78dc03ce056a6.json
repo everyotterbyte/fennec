@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I'm about ten minutes late, sorry.\",\"usage\":{\"cost\":0.00011625000000000001,\"input_tokens\":53,\"output_tokens\":10,\"total_tokens\":63}}",
+  "latency" : 0.69245004653930664,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

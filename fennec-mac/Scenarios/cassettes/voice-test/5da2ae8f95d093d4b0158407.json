@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Blow the shades to the dark Blow the background\",\"usage\":{\"cost\":7.2222222222149997e-05,\"seconds\":6.5}}",
+  "latency" : 0.47076702117919922,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

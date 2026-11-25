@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Hmm.  science from  Chicago.  So...  Son,  Francisco.  Next.  Once.\",\"usage\":{\"cost\":2.7372599999999999e-05,\"seconds\":8.2200000000000006}}",
+  "latency" : 1.057481050491333,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Don't forget to tell most my appointment to Wednesday.\",\"usage\":{\"cost\":5.4599999999999999e-05,\"seconds\":7.2800000000000002}}",
+  "latency" : 25.241549968719482,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-1.7b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

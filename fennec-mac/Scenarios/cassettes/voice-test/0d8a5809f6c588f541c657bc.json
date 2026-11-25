@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The weather was lovely this morning so I walked to the park\",\"usage\":{\"cost\":0.000492555555555466,\"seconds\":8.0600000000000005}}",
+  "latency" : 0.63635492324829102,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

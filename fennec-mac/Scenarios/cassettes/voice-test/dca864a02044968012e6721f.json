@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need to watch the slimes before I leave.\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 0.39098906517028809,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

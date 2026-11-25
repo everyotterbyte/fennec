@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"7 7 7 10 Sorry.\",\"usage\":{\"cost\":0.00038999999999999999,\"input_tokens\":135,\"output_tokens\":10,\"total_tokens\":145}}",
+  "latency" : 2.6718220710754395,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

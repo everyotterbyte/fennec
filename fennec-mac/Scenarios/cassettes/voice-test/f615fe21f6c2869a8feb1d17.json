@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Although the restaurant was busy, the wait was friendly and the food came out quickly.\",\"usage\":{\"cost\":0.00023499999999999999,\"input_tokens\":112,\"output_tokens\":19,\"total_tokens\":131}}",
+  "latency" : 0.80256497859954834,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

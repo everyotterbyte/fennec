@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Filing about 10 minutes late. Sorry.\",\"usage\":{\"cost\":0.00016666666666666666,\"seconds\":6}}",
+  "latency" : 0.38763201236724854,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

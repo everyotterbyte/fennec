@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Can you pick up the kids from school today? I'm stuck at work.\",\"usage\":{\"cost\":2.8971000000000001e-05,\"seconds\":8.6999999999999993}}",
+  "latency" : 0.56617105007171631,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

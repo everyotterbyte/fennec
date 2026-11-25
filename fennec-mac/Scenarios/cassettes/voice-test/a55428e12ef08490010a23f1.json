@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Come on, does it take the while, and then?\",\"usage\":{\"cost\":1.75824e-05,\"seconds\":5.2800000000000002}}",
+  "latency" : 0.4935680627822876,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"As series as history has features, and it's much more interesting than I expected.\",\"usage\":{\"cost\":0.0011249999999999999,\"seconds\":15}}",
+  "latency" : 0.80067706108093262,
+  "method" : "POST",
+  "model" : "openai\/gpt-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

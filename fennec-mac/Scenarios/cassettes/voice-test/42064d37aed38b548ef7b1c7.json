@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Is it a week to read tomorrow afternoon?\",\"usage\":{\"cost\":0.00012000024000000001,\"seconds\":7.2000000000000002}}",
+  "latency" : 0.59921491146087646,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

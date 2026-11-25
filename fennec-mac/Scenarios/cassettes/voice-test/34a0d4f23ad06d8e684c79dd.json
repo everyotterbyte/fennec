@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Why are you sure that's the right address?\",\"usage\":{\"cost\":0.00034400000000000001,\"seconds\":6.8799999999999999}}",
+  "latency" : 4.0167680978775024,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

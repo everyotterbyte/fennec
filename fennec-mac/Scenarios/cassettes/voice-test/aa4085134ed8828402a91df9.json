@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I ordered a new pair of shoes from Amazon.\",\"usage\":{\"cost\":0.00032000000000000003,\"input_tokens\":80,\"output_tokens\":12,\"total_tokens\":92}}",
+  "latency" : 0.78374099731445312,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"My friend Elizabeth lives in Barcelona.\",\"usage\":{\"cost\":9.1333515999999999e-05,\"seconds\":5.4800000000000004}}",
+  "latency" : 0.79279899597167969,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

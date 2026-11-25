@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Please, thanks for the flower and sugar.\",\"usage\":{\"cost\":0.00040200000000000001,\"input_tokens\":147,\"output_tokens\":9,\"total_tokens\":156}}",
+  "latency" : 2.3834279775619507,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

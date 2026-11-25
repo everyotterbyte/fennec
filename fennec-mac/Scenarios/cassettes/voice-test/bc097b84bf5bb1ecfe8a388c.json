@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"The slide clips on March 15.\",\"usage\":{\"cost\":0.00036600000000000001,\"input_tokens\":129,\"output_tokens\":9,\"total_tokens\":138}}",
+  "latency" : 2.4549720287322998,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

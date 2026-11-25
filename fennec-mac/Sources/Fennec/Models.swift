@@ -1,0 +1,208 @@
+import Combine
+import FennecKit
+import Foundation
+
+@MainActor
+final class Models: ObservableObject {
+    @Published var catalog: [Model]
+    @Published var states: [String: String] = [:]
+    @Published var progress: [String: Double] = [:]
+    @Published var enabled: Set<String>
+    @Published var packages: [(ModelPackage, URL)] = []
+    @Published var notice = ""
+    @Published var importing = false
+    @Published private(set) var availableDisk: Int64?
+    @Published private(set) var appleInstalled = false
+    let local = LocalModels()
+    let queue = LocalQueue()
+    let apple = AppleTranscriber()
+    let root: URL
+    private var downloads: [String: Task<Void, Never>] = [:]
+    private var preparing = Set<String>()
+    private var enableWhenReady = Set<String>()
+    private var builtins: [Model]
+    private let defaults: UserDefaults
+    /// The bundled catalog, or the tests' own entries, checked.
+    static func bundled(_ supplied: [Model]? = nil) throws -> [Model] {
+        guard let url = Bundle.module.url(forResource: "models", withExtension: "json") else { throw FennecError("The model catalog is missing.") }
+        let entries = try supplied ?? JSONDecoder().decode([Model].self, from: Data(contentsOf: url))
+        guard !entries.isEmpty, Set(entries.map(\.id)).count == entries.count else { throw FennecError("The model catalog is invalid.") }
+        return entries
+    }
+    init(root: URL, entries supplied: [Model]? = nil, defaults: UserDefaults = .standard, prepareAtLaunch: Bool = true) throws {
+        let entries = try Self.bundled(supplied)
+        builtins = entries; catalog = entries; self.defaults = defaults; self.root = root.appendingPathComponent("models")
+        enabled = Set(defaults.stringArray(forKey: DefaultsKey.enabledModels) ?? [])
+        let previous = enabled
+        for (old, current) in ["assemblyai:universal-3-5-pro": "openrouter:assemblyai/universal-3-5-pro", "mistral:voxtral-small": "openrouter:mistralai/voxtral-small-24b-2507-stt", "elevenlabs:scribe-v2": "openrouter:elevenlabs/scribe-v2"] where entries.contains(where: { $0.id == current }) {
+            if enabled.remove(old) != nil { enabled.insert(current) }
+        }
+        if enabled != previous {
+            defaults.set(Array(enabled).sorted(), forKey: DefaultsKey.enabledModels)
+        }
+        try FileManager.default.createDirectory(at: self.root, withIntermediateDirectories: true)
+        refreshDisk()
+        try loadPackages()
+        refreshKeys()
+        for model in catalog where model.isLocal {
+            states[model.id] = model.engine == .apple ? "Not loaded" : directory(model) == nil ? "Not downloaded" : "Downloaded"
+            if prepareAtLaunch && enabled.contains(model.id) { prepare(model) }
+        }
+        if prepareAtLaunch { Task { appleInstalled = await apple.assetsInstalled() } }
+    }
+    var active: [Model] { catalog.filter { enabled.contains($0.id) } }
+    var ready: [Model] { active.filter { states[$0.id] == "Ready" } }
+    var memory: Int64 { active.filter { $0.isLocal }.reduce(0) { $0 + ($1.memory ?? 0) } }
+    /// The speaker's own models' packages, by catalog ID.
+    var own: [String: ModelPackage] { Dictionary(packages.map { ("imported:" + $0.1.lastPathComponent, $0.0) }) { $1 } }
+    var visibleCatalog: [Model] { catalog.filter { !$0.isLocal || ["NVIDIA", "Cohere", "OpenAI", "Hugging Face"].contains($0.labName) } }
+    func installed(_ model: Model) -> Bool {
+        model.isLocal && (model.engine == .apple ? appleInstalled || isReady(model) : directory(model) != nil)
+    }
+    func refreshDisk() {
+        availableDisk = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+            ?? ((try? FileManager.default.attributesOfFileSystem(forPath: root.path)[.systemFreeSize]) as? NSNumber)?.int64Value
+    }
+    func limitations(_ model: Model) -> [String] {
+        #if arch(arm64)
+        let appleSilicon = true
+        #else
+        let appleSilicon = false
+        #endif
+        return model.limitations(memory: Int64(ProcessInfo.processInfo.physicalMemory), disk: availableDisk, installed: installed(model), appleSilicon: appleSilicon)
+    }
+    func parameters(_ model: Model) throws -> String {
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(model)) as! [String: Any]
+        object["locale"] = "en-US"
+        if let package = packages.first(where: { "imported:" + $0.1.lastPathComponent == model.id }) {
+            object["package"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(package.0))
+        }
+        return String(data: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), encoding: .utf8)!
+    }
+    func isReady(_ model: Model) -> Bool { states[model.id] == "Ready" }
+    func refreshKeys() {
+        for provider in Set(catalog.filter { $0.isCloud }.compactMap(\.provider)) {
+            let state: String
+            do { state = try Keys.get(provider) == nil ? "Needs key" : "Ready" }
+            catch { state = error.localizedDescription }
+            for model in catalog where model.provider == provider && model.isCloud { states[model.id] = state }
+        }
+    }
+    /// Turns on exactly the `selected` cloud models; local and fine-tuned choices are unchanged. Returns the names of
+    /// selected models that could not come on, because a working key is missing.
+    @discardableResult func useCloud(_ selected: Set<String>) -> [String] {
+        for model in catalog where model.isCloud && selected.contains(model.id) != enabled.contains(model.id) { setEnabled(model, selected.contains(model.id)) }
+        return catalog.filter { selected.contains($0.id) && !enabled.contains($0.id) }.map(\.name)
+    }
+    func setEnabled(_ model: Model, _ on: Bool) {
+        if on {
+            refreshDisk()
+            guard limitations(model).isEmpty else { notice = limitations(model).joined(separator: " "); return }
+            guard isReady(model) else {
+                if model.isCloud { Navigate.show(.keys) }
+                else if model.engine == .apple { prepare(model, enable: true) }
+                else if directory(model) == nil { download(model) }
+                else { prepare(model, enable: true) }
+                return
+            }
+            enabled.insert(model.id)
+        } else { enableWhenReady.remove(model.id); enabled.remove(model.id); if model.engine != .apple, model.isLocal { states[model.id] = "Downloaded" }; Task { await local.unload(model.id) } }
+        saveEnabled()
+    }
+    private func saveEnabled() { defaults.set(Array(enabled), forKey: DefaultsKey.enabledModels) }
+    func directory(_ model: Model) -> URL? {
+        if let package = packages.first(where: { "imported:" + $0.1.lastPathComponent == model.id }) { return package.1 }
+        let directory = root.appendingPathComponent(model.id.replacingOccurrences(of: ":", with: "-"))
+        return FileManager.default.fileExists(atPath: directory.appendingPathComponent(".verified").path) ? directory : nil
+    }
+    func prepare(_ model: Model, enable: Bool = false) {
+        guard limitations(model).isEmpty else { states[model.id] = limitations(model).joined(separator: " "); return }
+        if enable { enableWhenReady.insert(model.id) }
+        guard !preparing.contains(model.id) else { return }
+        preparing.insert(model.id); states[model.id] = "Loading…"
+        Task {
+            do {
+                if model.engine == .apple { try await apple.prepare(); appleInstalled = true }
+                else if let path = directory(model) { try await local.prepare(model, directory: path) }
+                else { throw FennecError("Not downloaded") }
+                states[model.id] = "Ready"
+                if enableWhenReady.remove(model.id) != nil { enabled.insert(model.id); saveEnabled() }
+                if !enabled.contains(model.id) { await local.unload(model.id); if model.engine != .apple { states[model.id] = "Downloaded" } }
+            } catch { enableWhenReady.remove(model.id); states[model.id] = error.localizedDescription }
+            preparing.remove(model.id)
+        }
+    }
+    func download(_ model: Model) {
+        guard downloads[model.id] == nil else { return }
+        refreshDisk()
+        guard limitations(model).isEmpty else { notice = limitations(model).joined(separator: " "); return }
+        states[model.id] = "Downloading…"; progress[model.id] = 0
+        downloads[model.id] = Task {
+            do {
+                _ = try await ModelInstaller.install(model, root: root) { fraction in Task { @MainActor in self.progress[model.id] = fraction } }
+                refreshDisk()
+                prepare(model, enable: true)
+            } catch is CancellationError { states[model.id] = "Not downloaded" }
+            catch let error as URLError where error.code == .cancelled { states[model.id] = "Not downloaded" }
+            catch { states[model.id] = error.localizedDescription }
+            downloads[model.id] = nil; progress[model.id] = nil; refreshDisk()
+        }
+    }
+    func cancelDownload(_ model: Model) { downloads[model.id]?.cancel() }
+    func remove(_ model: Model) {
+        guard let directory = directory(model) else { return }
+        enableWhenReady.remove(model.id); enabled.remove(model.id); saveEnabled()
+        Task {
+            await local.unload(model.id)
+            do {
+                try FileManager.default.removeItem(at: directory)
+                refreshDisk()
+                if model.isOwn { try loadPackages() } else { states[model.id] = "Not downloaded" }
+            } catch { notice = error.localizedDescription }
+        }
+    }
+    func importPackage(_ source: URL) {
+        guard !importing else { return }; importing = true
+        Task {
+            defer { importing = false }
+            do {
+                let names = packages.map { $0.0.name }, root = root, catalog = builtins
+                _ = try await Task.detached { try ModelFiles.importPackage(source, root: root, catalog: catalog, existingNames: names) }.value
+                try loadPackages(); notice = "Model imported. Enable it in Models to load it."
+            } catch { notice = error.localizedDescription }
+        }
+    }
+    private func loadPackages() throws {
+        let directories = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey]).filter { $0.pathExtension == "fennecmodel" }
+        var loaded: [(ModelPackage, URL)] = []
+        for directory in directories {
+            do {
+                guard (try directory.resourceValues(forKeys: [.isSymbolicLinkKey])).isSymbolicLink != true else { throw FennecError("An imported model is an unsafe symbolic link.") }
+                let manifest = try JSONDecoder().decode(ModelPackage.self, from: Data(contentsOf: ModelFiles.child("manifest.json", in: directory)))
+                guard manifest.format == 1, builtins.contains(where: { $0.id == manifest.base && $0.runtime == manifest.runtime }) else { throw FennecError("An imported model has an unsupported manifest.") }
+                loaded.append((manifest, directory))
+            } catch { notice = "Could not load \(directory.lastPathComponent): \(error.localizedDescription) Its files are kept in the models folder." }
+        }
+        packages = loaded; catalog = builtins
+        for (manifest, directory) in loaded {
+            var model = builtins.first { $0.id == manifest.base }!
+            model.id = "imported:" + directory.lastPathComponent; model.name = manifest.name; model.download = nil
+            catalog.append(model); states[model.id] = states[model.id] ?? "Downloaded"
+        }
+    }
+}
+
+actor LocalQueue {
+    private var occupied = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private func acquire() async {
+        if occupied { await withCheckedContinuation { waiters.append($0) } }
+        occupied = true
+    }
+    private func release() { if waiters.isEmpty { occupied = false } else { waiters.removeFirst().resume() } }
+    func transcribe(_ model: Model, audio: URL, apple: AppleTranscriber, local: LocalModels) async throws -> Inference {
+        await acquire(); defer { release() }
+        if model.engine == .apple { let result = try await apple.transcribe(audio); return Inference(text: result.text, latency: result.latency) }
+        return try await local.transcribe(model, audio: audio)
+    }
+}

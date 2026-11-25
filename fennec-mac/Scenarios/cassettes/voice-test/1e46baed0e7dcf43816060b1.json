@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Science from Chicago to San Francisco next month.\",\"usage\":{\"cost\":0.00041199999999999999,\"seconds\":8.2400000000000002}}",
+  "latency" : 4.3671969175338745,
+  "method" : "POST",
+  "model" : "meta\/muse-voice-transcribe-1.0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

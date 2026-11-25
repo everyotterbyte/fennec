@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"See appointments visit 3:30 on Tuesday\",\"usage\":{\"cost\":0.00042166666666659,\"seconds\":6.9000000000000004}}",
+  "latency" : 0.51431608200073242,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

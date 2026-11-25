@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Is it going to rain tomorrow afternoon?\",\"usage\":{\"cost\":0.00035,\"input_tokens\":5,\"output_tokens\":9,\"seconds\":7,\"total_tokens\":389}}",
+  "latency" : 0.4218289852142334,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

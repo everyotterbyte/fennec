@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenario review</title>
+<link rel="icon" href="data:,">
+<!-- Served by review.py with a run folder: video.mp4, steps.json and comments.json. -->
+<style>
+  :root {
+    --bg: #faf8f5; --panel: #ffffff; --text: #1f1b17; --muted: #6b635b; --line: #e4ded6;
+    --accent: #8a5a2b; --accent-soft: #f3e7d8; --pin: #c2410c; --error: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  header { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  h1 { font-size: 16px; margin: 0; }
+  .meta { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .stage { position: relative; width: 100%; max-width: calc(74vh * var(--ratio, 1.17)); aspect-ratio: var(--ratio, 1.17); margin: 0 auto; background: #000; border-radius: 8px; overflow: hidden; }
+  video { display: block; width: 100%; height: 100%; }
+  .marking { position: absolute; inset: 0; cursor: crosshair; display: none; }
+  .composing .marking { display: block; }
+  .box { position: absolute; border: 3px solid var(--pin); border-radius: 4px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .25); pointer-events: none; display: none; }
+  .timeline { position: relative; height: 34px; margin: 12px auto 0; max-width: calc(74vh * var(--ratio, 1.17)); cursor: pointer; }
+  .track { position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: var(--line); border-radius: 2px; }
+  .played { position: absolute; left: 0; top: 15px; height: 4px; background: var(--accent); border-radius: 2px; }
+  .tick { position: absolute; top: 9px; width: 1px; height: 16px; background: var(--muted); opacity: .6; }
+  .tick.current { background: var(--accent); opacity: 1; width: 2px; }
+  .pin { position: absolute; top: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pin); border: 0; padding: 0; cursor: pointer; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px auto 0; max-width: calc(74vh * var(--ratio, 1.17)); }
+  .now { margin-right: auto; font-variant-numeric: tabular-nums; }
+  .now b { font-weight: 600; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary kbd { color: inherit; border-color: currentColor; opacity: .8; }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; color: var(--muted); }
+  aside { display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 90px); position: sticky; top: 16px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; min-height: 0; }
+  section.comments { flex: none; max-height: 55vh; }
+  section.steps { flex: 1; }
+  h2 { position: sticky; top: -12px; padding: 4px 0; background: var(--panel); font-size: 13px; margin: -4px 0 4px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; align-items: baseline; }
+  li:hover { background: var(--accent-soft); }
+  li.current { background: var(--accent-soft); font-weight: 600; }
+  .time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 44px; }
+  .comment { flex-direction: column; gap: 2px; align-items: stretch; border-left: 3px solid var(--pin); border-radius: 0 6px 6px 0; margin-bottom: 6px; }
+  .comment .head { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .comment .head span:first-of-type { margin-right: auto; }
+  .comment .text { white-space: pre-wrap; }
+  .comment button { padding: 0 6px; font-size: 12px; }
+  .composer { display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .composing .composer { display: flex; }
+  textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-height: 80px; resize: vertical; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+  .empty { color: var(--muted); }
+  .status { color: var(--muted); font-size: 12px; }
+  .status.error { color: var(--error); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Scenario review</h1>
+  <span class="meta" id="meta"></span>
+  <span class="status" id="status" role="status"></span>
+</header>
+<main id="main">
+  <div>
+    <div class="stage" id="stage">
+      <video id="video" src="video.mp4" preload="auto" playsinline></video>
+      <div class="marking" id="marking" aria-hidden="true"></div>
+      <div class="box" id="box"></div>
+    </div>
+    <div class="timeline" id="timeline" aria-label="Timeline">
+      <div class="track"></div><div class="played" id="played"></div>
+    </div>
+    <div class="controls">
+      <span class="now" id="now"></span>
+      <button id="previous" title="Previous step">◀ Step<kbd>[</kbd></button>
+      <button id="play">Play<kbd>Space</kbd></button>
+      <button id="next" title="Next step">Step ▶<kbd>]</kbd></button>
+      <button class="primary" id="add">Comment<kbd>C</kbd></button>
+    </div>
+  </div>
+  <aside>
+    <section class="comments">
+      <h2 id="comments-title">Comments</h2>
+      <div class="composer" id="composer">
+        <div class="hint" id="composer-at"></div>
+        <textarea id="text" placeholder="What's wrong here?" aria-label="Comment"></textarea>
+        <div class="hint">Drag on the video to mark an area. ⌥← ⌥→ move a frame while writing.</div>
+        <div class="row"><button id="cancel">Cancel<kbd>Esc</kbd></button><button class="primary" id="save">Save<kbd>⌘↩</kbd></button></div>
+      </div>
+      <ol id="comments"></ol>
+    </section>
+    <section class="steps">
+      <h2>Steps</h2>
+      <ol id="steps"></ol>
+    </section>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const video = $("video"), fps = 30;
+let steps = [], comments = [], composing = false, box = null, shown;
+
+const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+// The step on screen at a time: the last one taken at or before it.
+const stepAt = t => steps.reduce((found, step) => step.offset <= t + 0.05 ? step : found, null);
+const seek = t => { video.currentTime = Math.max(0, Math.min(t, video.duration || t)); };
+const status = (text, error) => { $("status").textContent = text; $("status").className = "status" + (error ? " error" : ""); };
+
+async function load() {
+  const run = await (await fetch("steps.json")).json();
+  steps = run.steps.filter(s => s.offset >= 0);
+  $("title").textContent = `${run.scenario} · ${run.mode}`;
+  const calls = Object.entries(run.calls || {}).filter(([, n]) => n).map(([kind, n]) => `${n} ${kind}`).join(", ");
+  $("meta").textContent = [`${run.phrases} phrases`, `speed ${run.speed}`, run.faults && `faults ${run.faults}`, calls,
+    run.chosen?.length && `chose ${run.chosen.join(", ")}`].filter(Boolean).join(" · ");
+  const saved = await fetch("comments.json");
+  if (saved.ok) comments = (await saved.json()).comments;
+  $("steps").replaceChildren(...steps.map((step, i) => {
+    const item = document.createElement("li");
+    item.innerHTML = `<span class="time">${clock(step.offset)}</span><span></span>`;
+    item.lastChild.textContent = step.name;
+    item.onclick = () => seek(step.offset);
+    step.item = item;
+    return item;
+  }));
+  drawComments();
+}
+
+function drawTimeline() {
+  const duration = video.duration;
+  if (!duration) return;
+  const line = $("timeline");
+  line.querySelectorAll(".tick, .pin").forEach(e => e.remove());
+  for (const step of steps) {
+    const tick = document.createElement("div");
+    tick.className = "tick";
+    step.tick = tick;
+    tick.style.left = `${step.offset / duration * 100}%`;
+    tick.title = step.name;
+    line.append(tick);
+  }
+  for (const comment of comments) {
+    const pin = document.createElement("button");
+    pin.className = "pin";
+    pin.style.left = `${comment.time / duration * 100}%`;
+    pin.title = `#${comment.n} ${comment.text}`;
+    pin.setAttribute("aria-label", `Comment ${comment.n} at ${clock(comment.time)}`);
+    pin.onclick = event => { event.stopPropagation(); show(comment); };
+    line.append(pin);
+  }
+  shown = undefined;
+  update();
+}
+
+function drawComments() {
+  $("comments-title").textContent = `Comments (${comments.length})`;
+  const list = [...comments].sort((a, b) => a.time - b.time).map(comment => {
+    const item = document.createElement("li");
+    item.className = "comment";
+    item.innerHTML = `<div class="head"><span></span><button>Delete</button></div><div class="text"></div>`;
+    item.querySelector(".head span").textContent = `#${comment.n} · ${clock(comment.time)} · ${comment.step ?? "before the first step"}`;
+    item.querySelector(".text").textContent = comment.text;
+    const remove = item.querySelector("button");
+    item.onclick = () => show(comment);
+    remove.onclick = event => {
+      event.stopPropagation();
+      if (!confirm(`Delete comment #${comment.n}?`)) return;
+      comments = comments.filter(c => c !== comment);
+      persist();
+    };
+    return item;
+  });
+  $("comments").replaceChildren(...(list.length ? list : [Object.assign(document.createElement("li"), { className: "empty", textContent: "None yet. Pause where something looks wrong and press C." })]));
+  drawTimeline();
+}
+
+function show(comment) {
+  video.pause();
+  seek(comment.time);
+  box = comment.box;
+  drawBox();
+}
+
+function update() {
+  const t = video.currentTime, current = stepAt(t);
+  $("now").innerHTML = `<b></b> ${clock(t)} / ${clock(video.duration || 0)}`;
+  $("now").firstChild.textContent = current ? current.name : "start";
+  $("played").style.width = `${video.duration ? t / video.duration * 100 : 0}%`;
+  if (current !== shown) {
+    shown = current;
+    for (const step of steps) { step.item?.classList.toggle("current", step === current); step.tick?.classList.toggle("current", step === current); }
+    current?.item?.scrollIntoView({ block: "nearest" });
+  }
+  $("play").firstChild.textContent = video.paused ? "Play" : "Pause";
+  if (composing) $("composer-at").textContent = `At ${clock(t)} · ${current ? current.name : "before the first step"}`;
+}
+
+function compose() {
+  video.pause();
+  composing = true;
+  box = null;
+  drawBox();
+  $("text").value = "";
+  $("main").classList.add("composing");
+  update();
+  $("text").focus();
+}
+
+function stopComposing() {
+  composing = false;
+  box = null;
+  drawBox();
+  $("main").classList.remove("composing");
+}
+
+function save() {
+  const text = $("text").value.trim();
+  if (!text) return $("text").focus();
+  const time = Math.round(video.currentTime * 100) / 100, step = stepAt(time);
+  const n = Math.max(0, ...comments.map(c => c.n)) + 1;
+  comments.push({ n, time, step: step?.name ?? null, screenshot: step?.screenshot ?? null, text, box });
+  stopComposing();
+  persist();
+}
+
+async function persist() {
+  drawComments();
+  try {
+    const sent = await fetch("comments", { method: "POST", body: JSON.stringify({ comments }), headers: { "Content-Type": "application/json" } });
+    if (!sent.ok) throw new Error(`HTTP ${sent.status}`);
+    status(`Saved ${comments.length} comment${comments.length === 1 ? "" : "s"} to comments.json`);
+  } catch (error) {
+    status(`Not saved (${error.message}). Is review.py still running?`, true);
+  }
+}
+
+function drawBox() {
+  const element = $("box");
+  element.style.display = box ? "block" : "none";
+  if (!box) return;
+  Object.assign(element.style, { left: `${box[0] * 100}%`, top: `${box[1] * 100}%`, width: `${box[2] * 100}%`, height: `${box[3] * 100}%` });
+}
+
+// Marking an area: a drag on the paused video while writing a comment, kept as fractions of the frame.
+$("marking").onpointerdown = event => {
+  const area = $("marking").getBoundingClientRect(), clamp = v => Math.max(0, Math.min(1, v));
+  const at = e => [clamp((e.clientX - area.left) / area.width), clamp((e.clientY - area.top) / area.height)];
+  const [x0, y0] = at(event);
+  $("marking").setPointerCapture(event.pointerId);
+  $("marking").onpointermove = e => {
+    const [x1, y1] = at(e);
+    box = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)].map(v => Math.round(v * 1000) / 1000);
+    drawBox();
+  };
+  $("marking").onpointerup = () => {
+    $("marking").onpointermove = null;
+    if (box && (box[2] < 0.01 || box[3] < 0.01)) { box = null; drawBox(); }
+    $("text").focus();
+  };
+};
+
+$("timeline").onclick = event => {
+  const area = $("timeline").getBoundingClientRect();
+  seek((event.clientX - area.left) / area.width * video.duration);
+};
+const nextStep = () => { const s = steps.find(s => s.offset > video.currentTime + 0.05); if (s) seek(s.offset); };
+const previousStep = () => { const s = [...steps].reverse().find(s => s.offset < video.currentTime - 0.3); seek(s ? s.offset : 0); };
+const toggle = () => video.paused ? video.play() : video.pause();
+$("play").onclick = toggle;
+$("next").onclick = nextStep;
+$("previous").onclick = previousStep;
+$("add").onclick = () => compose();
+$("cancel").onclick = stopComposing;
+$("save").onclick = save;
+video.onclick = toggle;
+video.onloadedmetadata = () => { document.documentElement.style.setProperty("--ratio", video.videoWidth / video.videoHeight); drawTimeline(); };
+["timeupdate", "seeked", "play", "pause"].forEach(name => video.addEventListener(name, update));
+
+document.addEventListener("keydown", event => {
+  const typing = event.target === $("text");
+  if (event.key === "Escape" && composing) { event.preventDefault(); return stopComposing(); }
+  if (typing && event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); return save(); }
+  // While writing, ⌥ with an arrow still moves the frame.
+  if (typing && !(event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight"))) return;
+  if (event.metaKey || event.ctrlKey) return;
+  // ← → move a second; with ⇧ or ⌥, a frame.
+  const by = event.shiftKey || event.altKey ? 1 / fps : 1;
+  switch (event.key) {
+    case " ": event.preventDefault(); toggle(); break;
+    case "ArrowLeft": event.preventDefault(); video.pause(); seek(video.currentTime - by); break;
+    case "ArrowRight": event.preventDefault(); video.pause(); seek(video.currentTime + by); break;
+    case "[": previousStep(); break;
+    case "]": nextStep(); break;
+    case "c": case "C": event.preventDefault(); compose(); break;
+  }
+});
+
+load().catch(error => status(`Couldn't load the run: ${error.message}`, true));
+</script>
+</body>
+</html>

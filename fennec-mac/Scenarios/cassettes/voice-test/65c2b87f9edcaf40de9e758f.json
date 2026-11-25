@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need to watch the plants before I leave.\",\"usage\":{\"cost\":0.00015249999999999999,\"input_tokens\":74,\"output_tokens\":12,\"total_tokens\":86}}",
+  "latency" : 0.71238291263580322,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

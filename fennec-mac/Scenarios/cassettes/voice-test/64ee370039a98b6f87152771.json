@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"If the train is delayed again tomorrow, I think I start driving to work instead.\",\"usage\":{\"cost\":0.00058333300000000001,\"input_tokens\":5,\"output_tokens\":18,\"seconds\":10,\"total_tokens\":398}}",
+  "latency" : 0.58083093166351318,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

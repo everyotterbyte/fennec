@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Before, the leaves, place, picture, the windows are closed, and the back door is locked.\",\"usage\":{\"cost\":4.2690600000000001e-05,\"seconds\":12.82}}",
+  "latency" : 1.0186309814453125,
+  "method" : "POST",
+  "model" : "qwen\/qwen3-asr-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I left my keys on the kitchen table again.\",\"usage\":{\"cost\":0.00040833310000000002,\"input_tokens\":5,\"output_tokens\":11,\"seconds\":7,\"total_tokens\":391}}",
+  "latency" : 0.47532403469085693,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-transcribe-3-0",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

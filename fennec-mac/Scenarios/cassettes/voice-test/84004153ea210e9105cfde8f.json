@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"He said tomorrow have to\",\"usage\":{\"cost\":2.3975999999999999e-05,\"seconds\":7.2000000000000002}}",
+  "latency" : 1.8787510395050049,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

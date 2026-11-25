@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Self serve, self false, fine, appointment till Wednesday\",\"usage\":{\"cost\":0.000521733333333576,\"seconds\":7.2800000000000002}}",
+  "latency" : 0.38443505764007568,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

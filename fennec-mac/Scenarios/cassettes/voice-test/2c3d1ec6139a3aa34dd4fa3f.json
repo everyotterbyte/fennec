@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Thanks so much for dinner etwas delicious.\",\"usage\":{\"cost\":2.5907399999999999e-05,\"seconds\":7.7800000000000002}}",
+  "latency" : 1.3791310787200928,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

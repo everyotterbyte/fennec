@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Yes.  Cross...  24  - Solas?  a resolute sense plus  Thanks.\",\"usage\":{\"cost\":6.0149999999999998e-05,\"seconds\":8.0199999999999996}}",
+  "latency" : 0.56631004810333252,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sounds good. Sing sound.\",\"usage\":{\"cost\":8.2666831999999993e-05,\"seconds\":4.96}}",
+  "latency" : 0.76379692554473877,
+  "method" : "POST",
+  "model" : "nvidia\/parakeet-tdt-0.6b-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

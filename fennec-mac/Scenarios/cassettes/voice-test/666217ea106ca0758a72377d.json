@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" The dogs.  said  I should see it.  What?  It's a thing.  Drink.  Mark.  What a...  - Yes.  From what?  Everything.\",\"usage\":{\"cost\":8.7299999999999994e-05,\"seconds\":11.640000000000001}}",
+  "latency" : 3.5760159492492676,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

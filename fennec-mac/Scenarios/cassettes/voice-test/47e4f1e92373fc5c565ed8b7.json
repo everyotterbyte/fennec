@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"What time does sm- service close today?\",\"usage\":{\"cost\":0.000479111111111024,\"seconds\":7.8399999999999999}}",
+  "latency" : 0.66224098205566406,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

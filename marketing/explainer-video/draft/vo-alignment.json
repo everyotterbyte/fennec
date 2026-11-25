@@ -1,0 +1,984 @@
+{
+ "text": "Fennec is a dictation app that is deliberately overkill.\n\nIt's for people who have tried and given up on dictation as a productivity boost. If you have a disability that affects your speech, a speech impairment, or a strong accent\u2026 or if dictation gets so much wrong that it's easier to type: Fennec has already helped people like you.\n\nFirst, you read some phrases aloud. Fennec tests them on dozens of speech-to-text models and finds the few that understand you best. Not the most popular ones. Yours.\n\nThen, every time you dictate, your words go to several of those models at once. Each makes different mistakes, so a small, fast, cheap AI compares their answers and writes the best version. You fix anything it got wrong, and the text lands wherever you're typing.\n\nEvery recording and correction stays on your Mac: your voice, and what you meant to say. Over time, that can train a speech model of your own, one that learned from you.\n\nNext, a few quick questions, then your voice test. The better Fennec knows your voice, the better it gets, and it keeps learning. The time you put in pays off.",
+ "voice": "george",
+ "model": "elevenlabs/eleven-v4",
+ "timestamps": "elevenlabs/scribe-v2 verbose_json via OpenRouter",
+ "transcript": "Fennic is a dictation app that is deliberately overkill. It's for people who have tried and given up on dictation as a productivity boost. If you have a disability that affects your speech, a speech impairment, or a strong accent, or if dictation gets so much wrong that it's easier to type, Fennic has already helped people like you. First, you read some phrases aloud. Fennic tests them on dozens of speech-to-text models and finds the few that understand you best. Not the most popular ones, yours. Then, every time you dictate, your words go to several of those models at once. Each makes different mistakes, so a small, fast, cheap AI compares their answers and writes the best version. You fix anything it got wrong, and the text lands wherever you're typing. Every recording and correction stays on your Mac, your voice, and what you meant to say. Over time, that can train a speech model of your own, one that learned from you. Next, a few quick questions, then your voice test. The better Fennic knows your voice, the better it gets, and it keeps learning. The time you put in pays off",
+ "words": [
+  {
+   "word": "Fennic",
+   "start": 0.14,
+   "end": 0.48
+  },
+  {
+   "word": "is",
+   "start": 0.62,
+   "end": 0.68
+  },
+  {
+   "word": "a",
+   "start": 0.74,
+   "end": 0.78
+  },
+  {
+   "word": "dictation",
+   "start": 0.82,
+   "end": 1.38
+  },
+  {
+   "word": "app",
+   "start": 1.46,
+   "end": 1.66
+  },
+  {
+   "word": "that",
+   "start": 1.7,
+   "end": 1.8
+  },
+  {
+   "word": "is",
+   "start": 1.84,
+   "end": 1.96
+  },
+  {
+   "word": "deliberately",
+   "start": 2,
+   "end": 2.72
+  },
+  {
+   "word": "overkill.",
+   "start": 2.82,
+   "end": 3.34
+  },
+  {
+   "word": "It's",
+   "start": 3.94,
+   "end": 4.08
+  },
+  {
+   "word": "for",
+   "start": 4.1,
+   "end": 4.22
+  },
+  {
+   "word": "people",
+   "start": 4.26,
+   "end": 4.54
+  },
+  {
+   "word": "who",
+   "start": 4.6,
+   "end": 4.68
+  },
+  {
+   "word": "have",
+   "start": 4.7,
+   "end": 4.84
+  },
+  {
+   "word": "tried",
+   "start": 4.9,
+   "end": 5.34
+  },
+  {
+   "word": "and",
+   "start": 5.36,
+   "end": 5.46
+  },
+  {
+   "word": "given",
+   "start": 5.58,
+   "end": 5.8
+  },
+  {
+   "word": "up",
+   "start": 5.9,
+   "end": 6.02
+  },
+  {
+   "word": "on",
+   "start": 6.06,
+   "end": 6.18
+  },
+  {
+   "word": "dictation",
+   "start": 6.22,
+   "end": 6.84
+  },
+  {
+   "word": "as",
+   "start": 6.88,
+   "end": 6.96
+  },
+  {
+   "word": "a",
+   "start": 7,
+   "end": 7.06
+  },
+  {
+   "word": "productivity",
+   "start": 7.1,
+   "end": 7.72
+  },
+  {
+   "word": "boost.",
+   "start": 7.82,
+   "end": 8.16
+  },
+  {
+   "word": "If",
+   "start": 8.82,
+   "end": 8.9
+  },
+  {
+   "word": "you",
+   "start": 8.94,
+   "end": 9.02
+  },
+  {
+   "word": "have",
+   "start": 9.06,
+   "end": 9.16
+  },
+  {
+   "word": "a",
+   "start": 9.2,
+   "end": 9.26
+  },
+  {
+   "word": "disability",
+   "start": 9.3,
+   "end": 9.92
+  },
+  {
+   "word": "that",
+   "start": 10,
+   "end": 10.08
+  },
+  {
+   "word": "affects",
+   "start": 10.12,
+   "end": 10.5
+  },
+  {
+   "word": "your",
+   "start": 10.56,
+   "end": 10.7
+  },
+  {
+   "word": "speech,",
+   "start": 10.82,
+   "end": 11.16
+  },
+  {
+   "word": "a",
+   "start": 11.54,
+   "end": 11.6
+  },
+  {
+   "word": "speech",
+   "start": 11.68,
+   "end": 11.92
+  },
+  {
+   "word": "impairment,",
+   "start": 11.98,
+   "end": 12.5
+  },
+  {
+   "word": "or",
+   "start": 12.8,
+   "end": 12.92
+  },
+  {
+   "word": "a",
+   "start": 12.98,
+   "end": 13.04
+  },
+  {
+   "word": "strong",
+   "start": 13.1,
+   "end": 13.3
+  },
+  {
+   "word": "accent,",
+   "start": 13.42,
+   "end": 13.84
+  },
+  {
+   "word": "or",
+   "start": 14.42,
+   "end": 14.64
+  },
+  {
+   "word": "if",
+   "start": 14.7,
+   "end": 14.82
+  },
+  {
+   "word": "dictation",
+   "start": 14.84,
+   "end": 15.42
+  },
+  {
+   "word": "gets",
+   "start": 15.46,
+   "end": 15.72
+  },
+  {
+   "word": "so",
+   "start": 15.78,
+   "end": 15.9
+  },
+  {
+   "word": "much",
+   "start": 15.98,
+   "end": 16.16
+  },
+  {
+   "word": "wrong",
+   "start": 16.26,
+   "end": 16.6
+  },
+  {
+   "word": "that",
+   "start": 16.64,
+   "end": 16.72
+  },
+  {
+   "word": "it's",
+   "start": 16.76,
+   "end": 16.96
+  },
+  {
+   "word": "easier",
+   "start": 17.04,
+   "end": 17.34
+  },
+  {
+   "word": "to",
+   "start": 17.38,
+   "end": 17.5
+  },
+  {
+   "word": "type,",
+   "start": 17.56,
+   "end": 17.9
+  },
+  {
+   "word": "Fennic",
+   "start": 18.5,
+   "end": 18.8
+  },
+  {
+   "word": "has",
+   "start": 18.84,
+   "end": 19.04
+  },
+  {
+   "word": "already",
+   "start": 19.12,
+   "end": 19.56
+  },
+  {
+   "word": "helped",
+   "start": 19.6,
+   "end": 19.9
+  },
+  {
+   "word": "people",
+   "start": 19.94,
+   "end": 20.2
+  },
+  {
+   "word": "like",
+   "start": 20.24,
+   "end": 20.48
+  },
+  {
+   "word": "you.",
+   "start": 20.58,
+   "end": 20.78
+  },
+  {
+   "word": "First,",
+   "start": 21.68,
+   "end": 22.06
+  },
+  {
+   "word": "you",
+   "start": 22.34,
+   "end": 22.44
+  },
+  {
+   "word": "read",
+   "start": 22.48,
+   "end": 22.66
+  },
+  {
+   "word": "some",
+   "start": 22.72,
+   "end": 22.88
+  },
+  {
+   "word": "phrases",
+   "start": 22.9,
+   "end": 23.3
+  },
+  {
+   "word": "aloud.",
+   "start": 23.36,
+   "end": 23.8
+  },
+  {
+   "word": "Fennic",
+   "start": 24.4,
+   "end": 24.68
+  },
+  {
+   "word": "tests",
+   "start": 24.8,
+   "end": 25.16
+  },
+  {
+   "word": "them",
+   "start": 25.2,
+   "end": 25.38
+  },
+  {
+   "word": "on",
+   "start": 25.44,
+   "end": 25.52
+  },
+  {
+   "word": "dozens",
+   "start": 25.64,
+   "end": 26.04
+  },
+  {
+   "word": "of",
+   "start": 26.08,
+   "end": 26.18
+  },
+  {
+   "word": "speech-to-text",
+   "start": 26.28,
+   "end": 27.02
+  },
+  {
+   "word": "models",
+   "start": 27.06,
+   "end": 27.4
+  },
+  {
+   "word": "and",
+   "start": 27.74,
+   "end": 27.82
+  },
+  {
+   "word": "finds",
+   "start": 27.94,
+   "end": 28.22
+  },
+  {
+   "word": "the",
+   "start": 28.26,
+   "end": 28.38
+  },
+  {
+   "word": "few",
+   "start": 28.44,
+   "end": 28.68
+  },
+  {
+   "word": "that",
+   "start": 28.72,
+   "end": 28.84
+  },
+  {
+   "word": "understand",
+   "start": 28.88,
+   "end": 29.4
+  },
+  {
+   "word": "you",
+   "start": 29.44,
+   "end": 29.54
+  },
+  {
+   "word": "best.",
+   "start": 29.6,
+   "end": 29.98
+  },
+  {
+   "word": "Not",
+   "start": 30.5,
+   "end": 30.62
+  },
+  {
+   "word": "the",
+   "start": 30.66,
+   "end": 30.72
+  },
+  {
+   "word": "most",
+   "start": 30.76,
+   "end": 30.96
+  },
+  {
+   "word": "popular",
+   "start": 31,
+   "end": 31.36
+  },
+  {
+   "word": "ones,",
+   "start": 31.42,
+   "end": 31.72
+  },
+  {
+   "word": "yours.",
+   "start": 32.28,
+   "end": 32.74
+  },
+  {
+   "word": "Then,",
+   "start": 33.44,
+   "end": 33.68
+  },
+  {
+   "word": "every",
+   "start": 33.96,
+   "end": 34.18
+  },
+  {
+   "word": "time",
+   "start": 34.22,
+   "end": 34.4
+  },
+  {
+   "word": "you",
+   "start": 34.44,
+   "end": 34.52
+  },
+  {
+   "word": "dictate,",
+   "start": 34.54,
+   "end": 35.04
+  },
+  {
+   "word": "your",
+   "start": 35.38,
+   "end": 35.56
+  },
+  {
+   "word": "words",
+   "start": 35.6,
+   "end": 35.94
+  },
+  {
+   "word": "go",
+   "start": 35.98,
+   "end": 36.08
+  },
+  {
+   "word": "to",
+   "start": 36.12,
+   "end": 36.26
+  },
+  {
+   "word": "several",
+   "start": 36.32,
+   "end": 36.58
+  },
+  {
+   "word": "of",
+   "start": 36.62,
+   "end": 36.68
+  },
+  {
+   "word": "those",
+   "start": 36.72,
+   "end": 36.92
+  },
+  {
+   "word": "models",
+   "start": 36.98,
+   "end": 37.28
+  },
+  {
+   "word": "at",
+   "start": 37.32,
+   "end": 37.44
+  },
+  {
+   "word": "once.",
+   "start": 37.56,
+   "end": 37.86
+  },
+  {
+   "word": "Each",
+   "start": 38.52,
+   "end": 38.76
+  },
+  {
+   "word": "makes",
+   "start": 38.8,
+   "end": 39.06
+  },
+  {
+   "word": "different",
+   "start": 39.1,
+   "end": 39.42
+  },
+  {
+   "word": "mistakes,",
+   "start": 39.46,
+   "end": 40
+  },
+  {
+   "word": "so",
+   "start": 40.4,
+   "end": 40.5
+  },
+  {
+   "word": "a",
+   "start": 40.56,
+   "end": 40.62
+  },
+  {
+   "word": "small,",
+   "start": 40.72,
+   "end": 41.04
+  },
+  {
+   "word": "fast,",
+   "start": 41.32,
+   "end": 41.72
+  },
+  {
+   "word": "cheap",
+   "start": 41.92,
+   "end": 42.14
+  },
+  {
+   "word": "AI",
+   "start": 42.3,
+   "end": 42.7
+  },
+  {
+   "word": "compares",
+   "start": 42.98,
+   "end": 43.44
+  },
+  {
+   "word": "their",
+   "start": 43.48,
+   "end": 43.62
+  },
+  {
+   "word": "answers",
+   "start": 43.7,
+   "end": 44.2
+  },
+  {
+   "word": "and",
+   "start": 44.22,
+   "end": 44.3
+  },
+  {
+   "word": "writes",
+   "start": 44.34,
+   "end": 44.66
+  },
+  {
+   "word": "the",
+   "start": 44.7,
+   "end": 44.78
+  },
+  {
+   "word": "best",
+   "start": 44.8,
+   "end": 45.02
+  },
+  {
+   "word": "version.",
+   "start": 45.1,
+   "end": 45.54
+  },
+  {
+   "word": "You",
+   "start": 46.24,
+   "end": 46.38
+  },
+  {
+   "word": "fix",
+   "start": 46.42,
+   "end": 46.72
+  },
+  {
+   "word": "anything",
+   "start": 46.78,
+   "end": 47.1
+  },
+  {
+   "word": "it",
+   "start": 47.14,
+   "end": 47.22
+  },
+  {
+   "word": "got",
+   "start": 47.26,
+   "end": 47.4
+  },
+  {
+   "word": "wrong,",
+   "start": 47.46,
+   "end": 47.76
+  },
+  {
+   "word": "and",
+   "start": 48.06,
+   "end": 48.14
+  },
+  {
+   "word": "the",
+   "start": 48.18,
+   "end": 48.28
+  },
+  {
+   "word": "text",
+   "start": 48.34,
+   "end": 48.6
+  },
+  {
+   "word": "lands",
+   "start": 48.68,
+   "end": 49.02
+  },
+  {
+   "word": "wherever",
+   "start": 49.06,
+   "end": 49.4
+  },
+  {
+   "word": "you're",
+   "start": 49.44,
+   "end": 49.58
+  },
+  {
+   "word": "typing.",
+   "start": 49.62,
+   "end": 50.06
+  },
+  {
+   "word": "Every",
+   "start": 50.78,
+   "end": 51.02
+  },
+  {
+   "word": "recording",
+   "start": 51.06,
+   "end": 51.58
+  },
+  {
+   "word": "and",
+   "start": 51.6,
+   "end": 51.68
+  },
+  {
+   "word": "correction",
+   "start": 51.78,
+   "end": 52.24
+  },
+  {
+   "word": "stays",
+   "start": 52.42,
+   "end": 52.7
+  },
+  {
+   "word": "on",
+   "start": 52.72,
+   "end": 52.82
+  },
+  {
+   "word": "your",
+   "start": 52.86,
+   "end": 52.98
+  },
+  {
+   "word": "Mac,",
+   "start": 53.02,
+   "end": 53.3
+  },
+  {
+   "word": "your",
+   "start": 53.88,
+   "end": 54
+  },
+  {
+   "word": "voice,",
+   "start": 54.1,
+   "end": 54.4
+  },
+  {
+   "word": "and",
+   "start": 54.62,
+   "end": 54.74
+  },
+  {
+   "word": "what",
+   "start": 54.76,
+   "end": 54.9
+  },
+  {
+   "word": "you",
+   "start": 54.94,
+   "end": 55.04
+  },
+  {
+   "word": "meant",
+   "start": 55.08,
+   "end": 55.28
+  },
+  {
+   "word": "to",
+   "start": 55.32,
+   "end": 55.44
+  },
+  {
+   "word": "say.",
+   "start": 55.48,
+   "end": 55.8
+  },
+  {
+   "word": "Over",
+   "start": 56.54,
+   "end": 56.74
+  },
+  {
+   "word": "time,",
+   "start": 56.82,
+   "end": 57.1
+  },
+  {
+   "word": "that",
+   "start": 57.4,
+   "end": 57.54
+  },
+  {
+   "word": "can",
+   "start": 57.56,
+   "end": 57.72
+  },
+  {
+   "word": "train",
+   "start": 57.78,
+   "end": 58
+  },
+  {
+   "word": "a",
+   "start": 58.04,
+   "end": 58.12
+  },
+  {
+   "word": "speech",
+   "start": 58.22,
+   "end": 58.48
+  },
+  {
+   "word": "model",
+   "start": 58.52,
+   "end": 58.72
+  },
+  {
+   "word": "of",
+   "start": 58.76,
+   "end": 58.86
+  },
+  {
+   "word": "your",
+   "start": 58.9,
+   "end": 59.02
+  },
+  {
+   "word": "own,",
+   "start": 59.1,
+   "end": 59.36
+  },
+  {
+   "word": "one",
+   "start": 59.78,
+   "end": 59.96
+  },
+  {
+   "word": "that",
+   "start": 60.02,
+   "end": 60.16
+  },
+  {
+   "word": "learned",
+   "start": 60.22,
+   "end": 60.52
+  },
+  {
+   "word": "from",
+   "start": 60.56,
+   "end": 60.72
+  },
+  {
+   "word": "you.",
+   "start": 60.84,
+   "end": 61.08
+  },
+  {
+   "word": "Next,",
+   "start": 61.9,
+   "end": 62.24
+  },
+  {
+   "word": "a",
+   "start": 62.5,
+   "end": 62.56
+  },
+  {
+   "word": "few",
+   "start": 62.6,
+   "end": 62.78
+  },
+  {
+   "word": "quick",
+   "start": 62.82,
+   "end": 63
+  },
+  {
+   "word": "questions,",
+   "start": 63.04,
+   "end": 63.58
+  },
+  {
+   "word": "then",
+   "start": 63.98,
+   "end": 64.18
+  },
+  {
+   "word": "your",
+   "start": 64.239,
+   "end": 64.36
+  },
+  {
+   "word": "voice",
+   "start": 64.4,
+   "end": 64.62
+  },
+  {
+   "word": "test.",
+   "start": 64.7,
+   "end": 65.04
+  },
+  {
+   "word": "The",
+   "start": 65.58,
+   "end": 65.64
+  },
+  {
+   "word": "better",
+   "start": 65.68,
+   "end": 65.92
+  },
+  {
+   "word": "Fennic",
+   "start": 66.04,
+   "end": 66.3
+  },
+  {
+   "word": "knows",
+   "start": 66.38,
+   "end": 66.6
+  },
+  {
+   "word": "your",
+   "start": 66.66,
+   "end": 66.74
+  },
+  {
+   "word": "voice,",
+   "start": 66.82,
+   "end": 67.14
+  },
+  {
+   "word": "the",
+   "start": 67.42,
+   "end": 67.5
+  },
+  {
+   "word": "better",
+   "start": 67.54,
+   "end": 67.78
+  },
+  {
+   "word": "it",
+   "start": 67.82,
+   "end": 67.94
+  },
+  {
+   "word": "gets,",
+   "start": 68,
+   "end": 68.34
+  },
+  {
+   "word": "and",
+   "start": 68.8,
+   "end": 69.08
+  },
+  {
+   "word": "it",
+   "start": 69.12,
+   "end": 69.24
+  },
+  {
+   "word": "keeps",
+   "start": 69.32,
+   "end": 69.58
+  },
+  {
+   "word": "learning.",
+   "start": 69.64,
+   "end": 70.04
+  },
+  {
+   "word": "The",
+   "start": 70.54,
+   "end": 70.62
+  },
+  {
+   "word": "time",
+   "start": 70.68,
+   "end": 70.9
+  },
+  {
+   "word": "you",
+   "start": 70.94,
+   "end": 71.04
+  },
+  {
+   "word": "put",
+   "start": 71.08,
+   "end": 71.24
+  },
+  {
+   "word": "in",
+   "start": 71.34,
+   "end": 71.58
+  },
+  {
+   "word": "pays",
+   "start": 71.64,
+   "end": 71.9
+  },
+  {
+   "word": "off",
+   "start": 71.98,
+   "end": 72.22
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Before you leave, please make sure the windows are closed and the back door is locked.\",\"usage\":{\"cost\":0.0003611111111111111,\"seconds\":13}}",
+  "latency" : 0.44282698631286621,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

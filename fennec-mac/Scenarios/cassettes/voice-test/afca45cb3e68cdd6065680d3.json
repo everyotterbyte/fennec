@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It's not perfect. It's good enough for now.\",\"usage\":{\"cost\":0.00059666642799999995,\"seconds\":7.1600000000000001}}",
+  "latency" : 0.23937392234802246,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

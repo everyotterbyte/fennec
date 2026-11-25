@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Sifon, please make sure the windows are closed and the back door is locked.\",\"usage\":{\"cost\":0.00051999999999999995,\"input_tokens\":128,\"output_tokens\":20,\"total_tokens\":148}}",
+  "latency" : 1.2452710866928101,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

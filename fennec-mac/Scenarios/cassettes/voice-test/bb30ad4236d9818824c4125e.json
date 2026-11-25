@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I left my case on the kitchen table again.\",\"usage\":{\"cost\":7.7777777777700004e-05,\"seconds\":7}}",
+  "latency" : 1.5400680303573608,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

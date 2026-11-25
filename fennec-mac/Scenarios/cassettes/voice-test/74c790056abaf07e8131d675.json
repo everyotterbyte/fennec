@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Don't sell my stamps. Return the lovely books and call Mom.\",\"usage\":{\"cost\":0.0011433328759999999,\"seconds\":13.720000000000001}}",
+  "latency" : 0.29397201538085938,
+  "method" : "POST",
+  "model" : "assemblyai\/universal-3-6-pro",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

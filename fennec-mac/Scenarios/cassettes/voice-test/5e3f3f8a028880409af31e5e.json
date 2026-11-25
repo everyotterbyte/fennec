@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Something about my appointment to Wednesday.\",\"usage\":{\"cost\":0.00027,\"input_tokens\":72,\"output_tokens\":9,\"total_tokens\":81}}",
+  "latency" : 0.61447501182556152,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

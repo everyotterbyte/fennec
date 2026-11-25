@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Note the self by stamps, return the lovely books, and call mom.\",\"usage\":{\"cost\":0.00022866712399999999,\"seconds\":13.720000000000001}}",
+  "latency" : 0.71528303623199463,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-mini-3b-2507",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

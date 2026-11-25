@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"If the train is delayed again tomorrow I think I'll start driving to work instead\",\"usage\":{\"cost\":0.000644111111110994,\"seconds\":10.539999999999999}}",
+  "latency" : 1.1615780591964722,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

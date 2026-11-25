@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"He's good enough for now.\",\"usage\":{\"cost\":2.3842800000000002e-05,\"seconds\":7.1600000000000001}}",
+  "latency" : 2.0493040084838867,
+  "method" : "POST",
+  "model" : "nvidia\/nemotron-3.5-asr-streaming-multilingual-0.6b",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" What is this?  Thanks.  But I...  Summer.  And...  Sugar.\",\"usage\":{\"cost\":1.9380599999999999e-05,\"seconds\":5.8200000000000003}}",
+  "latency" : 0.95558297634124756,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Thank you.  It's...  Music.  So  The devil  Um...  Oh wow.\",\"usage\":{\"cost\":2.3776200000000001e-05,\"seconds\":7.1399999999999997}}",
+  "latency" : 0.97184205055236816,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3-turbo",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

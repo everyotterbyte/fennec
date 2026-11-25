@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"It costs twenty-four dollars and ninety cents plus tax.\",\"usage\":{\"cost\":0.000165,\"input_tokens\":80,\"output_tokens\":13,\"total_tokens\":93}}",
+  "latency" : 0.70328795909881592,
+  "method" : "POST",
+  "model" : "openai\/gpt-4o-mini-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

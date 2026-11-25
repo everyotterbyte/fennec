@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"So that was a challenge. We spent every summer. It's like close friends, close by the lake.\",\"usage\":{\"cost\":0.0026666666666699998,\"seconds\":10}}",
+  "latency" : 2.6358959674835205,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

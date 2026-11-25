@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"She said I'll see there by noon\",\"usage\":{\"cost\":0.000320222222222164,\"seconds\":5.2400000000000002}}",
+  "latency" : 0.89309895038604736,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

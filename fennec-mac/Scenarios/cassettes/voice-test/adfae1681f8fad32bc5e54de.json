@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I hope you have a wonderful day.\",\"usage\":{\"cost\":0.000426,\"input_tokens\":165,\"output_tokens\":8,\"total_tokens\":173}}",
+  "latency" : 2.956805944442749,
+  "method" : "POST",
+  "model" : "google\/gemini-3.5-transcribe",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

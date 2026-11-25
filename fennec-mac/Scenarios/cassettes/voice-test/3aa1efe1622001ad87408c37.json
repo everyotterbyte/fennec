@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"If the train is delayed again tomorrow, I think I'll start driving to work instead.\",\"usage\":{\"cost\":0.0011000000000000001,\"seconds\":11}}",
+  "latency" : 0.40021395683288574,
+  "method" : "POST",
+  "model" : "fish-audio\/transcribe-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

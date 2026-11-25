@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Although the restaurant was busy, the waiter was friendly and the food came out quickly.\",\"usage\":{\"cost\":0.000562,\"seconds\":11.24}}",
+  "latency" : 1.2561829090118408,
+  "method" : "POST",
+  "model" : "mistralai\/voxtral-small-24b-2507-stt",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

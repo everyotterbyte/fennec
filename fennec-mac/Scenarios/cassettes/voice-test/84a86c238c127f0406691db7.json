@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\" Thank you.  Um...  So...  Tuna.  - Yes.  Son.  - The sequence, soon.  Breath.  And...  Yes.\",\"usage\":{\"cost\":7.4099999999999999e-05,\"seconds\":9.8800000000000008}}",
+  "latency" : 1.1964139938354492,
+  "method" : "POST",
+  "model" : "openai\/whisper-large-v3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

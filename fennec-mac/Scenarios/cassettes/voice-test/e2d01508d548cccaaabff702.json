@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Rice is often served in round bowls\",\"usage\":{\"cost\":0.000448555555555474,\"seconds\":7.3399999999999999}}",
+  "latency" : 0.66832602024078369,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2-medical",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

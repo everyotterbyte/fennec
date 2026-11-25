@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Don't self. My sons return to lovely folks and call mom.\",\"usage\":{\"cost\":0.000983266666667124,\"seconds\":13.720000000000001}}",
+  "latency" : 0.54101407527923584,
+  "method" : "POST",
+  "model" : "deepgram\/nova-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

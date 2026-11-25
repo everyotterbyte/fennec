@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I need to watch the plants before I leave.\",\"usage\":{\"cost\":0.00080000000000000004,\"seconds\":8}}",
+  "latency" : 1.5598810911178589,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

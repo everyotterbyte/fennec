@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"1 2 1 2 3 4 5 6 7 8 9 10\",\"usage\":{\"cost\":0.0021333333333360001,\"seconds\":8}}",
+  "latency" : 2.2866010665893555,
+  "method" : "POST",
+  "model" : "google\/chirp-3",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}
