@@ -2,8 +2,8 @@ import AppKit
 import FennecKit
 import SwiftUI
 
-/// Train your own model's window: Connect, Send, Train (the hand-off to the session's page) and Collect, then Done once
-/// the server deleted the session (spec › Train your own model).
+/// Train your own model's window: Send, Train (the hand-off to the session's page) and Collect, then Done once the
+/// server deleted the session (spec › Train your own model). Fennec Service connects it first.
 struct TrainView: View {
     @ObservedObject var train: Train
     @ObservedObject var dictation: Dictation
@@ -11,7 +11,6 @@ struct TrainView: View {
         if train.choosing && train.conflict != nil { TrainConflict(train: train, dictation: dictation) }
         else if train.gone { TrainDone(train: train) } else {
             switch train.step {
-            case .connect: TrainConnect(train: train)
             case .send: TrainSend(train: train)
             case .train: TrainHandOff(train: train)
             case .collect: TrainCollect(train: train)
@@ -21,11 +20,11 @@ struct TrainView: View {
 }
 
 /// "Kept until Sat 28 Nov, 14:02": when the server deletes the session if nothing happens before.
-private func keptUntil(_ session: ServerSession?) -> String? {
-    session?.expiry.map { "Kept until " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) }
-}
+func keptUntil(_ session: ServerSession?) -> String? { session?.expiry.map { "Kept until " + dayAndTime($0) } }
+/// "Sat 28 Nov, 14:02".
+func dayAndTime(_ date: Date) -> String { date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) }
 /// "37 fixes and 1 model aren’t in Fennec yet."
-private func notYet(_ session: ServerSession) -> String {
+func notYet(_ session: ServerSession) -> String {
     let fixes = session.changesUnconfirmed, models = session.modelsUnconfirmed
     let parts = [fixes > 0 ? "\(fixes.formatted()) fix\(fixes == 1 ? "" : "es")" : nil, models > 0 ? "\(models) model\(models == 1 ? "" : "s")" : nil].compactMap(\.self)
     return ListFormatter.localizedString(byJoining: parts) + (session.uncollected == 1 ? " isn’t" : " aren’t") + " in Fennec yet."
@@ -50,64 +49,7 @@ private struct StatusCard<Content: View>: View {
     }
 }
 
-// MARK: 1 Connect
-
-private struct TrainConnect: View {
-    @ObservedObject var train: Train
-    @State private var shown = false
-    @FocusState private var focus: Field?
-    private enum Field { case address, key }
-    var body: some View {
-        WizardWindow(steps: Train.steps, current: 0, title: "Connect to your server", back: "Cancel", onBack: train.close,
-                     primary: "Continue", primaryDisabled: !train.connected, ruby: true, onPrimary: train.connectDone, content: {
-            VStack(alignment: .leading, spacing: Spacing.s) {
-                HStack(spacing: Spacing.s) {
-                    Text("Server address").font(.system(size: 15, weight: .semibold))
-                    InfoButton("Your Fennec server prints its address and key when it first starts.", label: "About the address and key", help: true)
-                }
-                TextField("Server address", text: $train.address, prompt: Text(verbatim: "https://…"))
-                    .textFieldStyle(.roundedBorder).font(.system(size: 15)).autocorrectionDisabled().textContentType(.URL).labelsHidden()
-                    .focused($focus, equals: .address).frame(maxWidth: 380)
-                Text("Key").font(.system(size: 15, weight: .semibold)).padding(.top, Spacing.m)
-                HStack(spacing: Spacing.s) {
-                    Group {
-                        if shown { TextField("Key", text: $train.key, prompt: Text(verbatim: "fk_…")) }
-                        else { SecureField("Key", text: $train.key, prompt: Text(verbatim: "fk_…")) }
-                    }
-                    .textFieldStyle(.roundedBorder).font(.system(size: 15, design: .monospaced)).autocorrectionDisabled()
-                    .textContentType(nil).labelsHidden().focused($focus, equals: .key).frame(maxWidth: 380)
-                    Button(shown ? "Hide" : "Show") { shown.toggle() }.buttonStyle(FennecButtonStyle()).accessibilityLabel(shown ? "Hide the key" : "Show the key")
-                    keyButton("Paste", "⌘V", shortcut: KeyboardShortcut("v", modifiers: .command)) {
-                        if let text = NSPasteboard.general.string(forType: .string) { train.key = text.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    }
-                }.controlSize(.large)
-                status.frame(minHeight: 44, alignment: .topLeading).padding(.top, Spacing.xs)
-            }
-        })
-        .onAppear {
-            focus = train.address.isEmpty ? .address : train.key.isEmpty ? .key : nil
-            if train.checkState == nil { train.check() }
-        }
-        .onChange(of: train.checkState) { _, _ in if let text { AccessibilityNotification.Announcement(text).post() } }
-    }
-    private var text: String? {
-        switch train.checkState {
-        case .connected(let modal): modal ? "Connected. Modal is ready for training." : "Connected. Training needs a Modal token on the server’s Settings page."
-        case .failed(let message): message
-        case .checking, nil: nil
-        }
-    }
-    @ViewBuilder private var status: some View {
-        switch train.checkState {
-        case .checking: HStack(spacing: Spacing.s) { Glyph(kind: .running); Text("Checking with your server…").font(.system(size: 15)) }.accessibilityElement(children: .combine)
-        case .connected(let modal): StatusLine(kind: modal ? .done : .warning, text: text ?? "")
-        case .failed: StatusLine(kind: .failed, text: text ?? "")
-        case nil: EmptyView()
-        }
-    }
-}
-
-// MARK: 2 Send
+// MARK: 1 Send
 
 private struct TrainSend: View {
     @ObservedObject var train: Train
@@ -118,10 +60,10 @@ private struct TrainSend: View {
     }
     private var introduction: some View {
         let ready = train.sendable
-        return WizardWindow(steps: Train.steps, current: 1, title: "Send your dictations",
+        return WizardWindow(steps: Train.steps, current: 0, title: "Send your dictations",
                             aside: "\(ready.count.formatted()) dictation\(ready.count == 1 ? "" : "s") · \(length(ready.seconds))",
-                            onBack: { train.step = .connect }, primary: "Send", primaryDisabled: ready.count == 0,
-                            extra: AnyView(keyButton("Record training speech…", "⌘R", shortcut: KeyboardShortcut("r", modifiers: .command)) { Navigate.to(.training) }),
+                            back: "Cancel", onBack: train.close, primary: "Send", primaryDisabled: ready.count == 0,
+                            extra: AnyView(keyButton("Record training speech…", "⌘R", shortcut: KeyboardShortcut("r", modifiers: .command)) { Navigate.to(.recordTraining) }),
                             ruby: true, onPrimary: train.send, content: {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 HStack(alignment: .top, spacing: Spacing.s) {
@@ -138,7 +80,7 @@ private struct TrainSend: View {
         })
     }
     private var sending: some View {
-        WizardWindow(steps: Train.steps, current: 1, title: train.paused ? "Sending paused" : "Sending", back: train.paused ? "Continue" : "Pause", backKey: "b",
+        WizardWindow(steps: Train.steps, current: 0, title: train.paused ? "Sending paused" : "Sending", back: train.paused ? "Continue" : "Pause", backKey: "b",
                      backDisabled: train.preparing, onBack: { train.paused ? train.resume() : train.pause() },
                      primary: train.trouble == nil ? "Open the page" : "Try again", primaryDisabled: train.preparing,
                      extra: train.trouble == nil ? nil : AnyView(Button("Open the page", action: train.openPage).buttonStyle(FennecButtonStyle())),
@@ -154,18 +96,18 @@ private struct TrainSend: View {
         })
     }
     private var sent: some View {
-        WizardWindow(steps: Train.steps, current: 1, title: "Sent", onBack: { train.step = .connect }, primary: "Continue", onPrimary: { train.step = .train }, content: {
+        WizardWindow(steps: Train.steps, current: 0, title: "Sent", back: "Cancel", onBack: train.close, primary: "Continue", onPrimary: { train.step = .train }, content: {
             ProgressBar(label: "Sent", count: "\(train.arrived.formatted()) of \(train.total.formatted())", value: 1).frame(maxWidth: 560)
         })
     }
 }
 
-// MARK: 3 Train
+// MARK: 2 Train
 
 private struct TrainHandOff: View {
     @ObservedObject var train: Train
     var body: some View {
-        WizardWindow(steps: Train.steps, current: 2, title: "Review and train on the web", aside: keptUntil(train.session), onBack: { train.step = .send },
+        WizardWindow(steps: Train.steps, current: 1, title: "Review and train on the web", aside: keptUntil(train.session), onBack: { train.step = .send },
                      primary: "Open the page", extra: AnyView(keyButton("Collect", "⌘]", shortcut: KeyboardShortcut("]", modifiers: .command)) { train.step = .collect }),
                      onPrimary: train.openPage, content: {
             VStack(alignment: .leading, spacing: Spacing.l) {
@@ -204,7 +146,7 @@ func baseName(_ base: String) -> String {
     ["whisper-large-v3-turbo": "Whisper large-v3-turbo", "whisper-large-v3": "Whisper large-v3", "voxtral-mini-3b": "Voxtral Mini 3B"][base] ?? base
 }
 
-// MARK: 4 Collect
+// MARK: 3 Collect
 
 private struct TrainCollect: View {
     @ObservedObject var train: Train
@@ -212,7 +154,7 @@ private struct TrainCollect: View {
     private var expiring: Bool { train.session?.expiresSoon() == true }
     private var finished: Bool { train.session?.state == "finished" }
     var body: some View {
-        WizardWindow(steps: Train.steps, current: 3, title: "Collect", aside: keptUntil(train.session), onBack: { train.step = .train },
+        WizardWindow(steps: Train.steps, current: 2, title: "Collect", aside: keptUntil(train.session), onBack: { train.step = .train },
                      primary: expiring || finished ? "Collect now" : "Finish…", primaryDisabled: train.session == nil,
                      extra: train.conflicts.isEmpty ? nil : AnyView(keyButton("Choose…", "⌘K", shortcut: KeyboardShortcut("k", modifiers: .command), action: train.choose)),
                      onPrimary: { expiring || finished ? train.collect() : (finishing = true) }, content: {
@@ -337,7 +279,7 @@ struct TrainConflict: View {
     @ViewBuilder private func question(_ conflict: ServerConflict) -> some View {
         let recording = dictation.history.first { $0.id == conflict.recordingID }
         let mine = recording?.finalText ?? "", theirs = conflict.webText
-        WizardWindow(steps: Train.steps, current: 3, title: "Which text is right?", aside: "\(train.conflictIndex + 1) of \(train.conflicts.count)",
+        WizardWindow(steps: Train.steps, current: 2, title: "Which text is right?", aside: "\(train.conflictIndex + 1) of \(train.conflicts.count)",
                      back: editing == nil ? "Later" : "Cancel", onBack: { if editing == nil { train.later(); web = false } else { editing = nil } },
                      primary: editing == nil ? "Use this" : "Save", primaryDisabled: editing?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true,
                      primaryShortcut: editing == nil ? .defaultAction : KeyboardShortcut(.return, modifiers: .command),
@@ -420,7 +362,7 @@ private struct TrainDone: View {
     @ObservedObject var train: Train
     var body: some View {
         let model = train.toTurnOn
-        WizardWindow(steps: Train.steps, current: 3, title: train.finished ? "All collected" : "Session over", back: nil, primary: model.map { "Turn on \($0.name)" } ?? "Done",
+        WizardWindow(steps: Train.steps, current: 2, title: train.finished ? "All collected" : "Session over", back: nil, primary: model.map { "Turn on \($0.name)" } ?? "Done",
                      extra: model == nil ? nil : AnyView(keyButton("Done", "Esc", shortcut: .cancelAction) { train.done() }),
                      ruby: true, onPrimary: { train.done(turnOn: model != nil) }, content: {
             VStack(alignment: .leading, spacing: Spacing.l) {

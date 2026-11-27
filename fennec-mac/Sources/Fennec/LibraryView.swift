@@ -2,10 +2,12 @@ import AppKit
 import FennecKit
 import SwiftUI
 
-/// The Fennec window (spec › Fennec window): a sidebar of Home ⌘1, Dictations ⌘2 with its count to check, Models ⌘3 and
-/// Settings ⌘4.
+/// The Fennec window (spec › Fennec window): a sidebar of Home ⌘1, Dictations ⌘2 with its count to check, Models ⌘3,
+/// Training ⌘4, Fennec Service ⌘5 and Settings ⌘6.
 struct LibraryView: View {
     @ObservedObject var dictation: Dictation
+    /// Fennec server's connection and session, for Training and Fennec Service.
+    var train: Train?
     @State var section = Section.home
     @State var filter = DictationsView.Filter.all
     @State var selection = Set<String>()
@@ -16,8 +18,11 @@ struct LibraryView: View {
     /// The group of Settings another screen asked for: "Keys".
     @State var settingsGroup: String?
     enum Section: String, CaseIterable {
-        case home = "Home", dictations = "Dictations", models = "Models", settings = "Settings"
-        var icon: String { ["Home": "house", "Dictations": "text.alignleft", "Models": "square.stack.3d.up", "Settings": "slider.horizontal.3"][rawValue]! }
+        case home = "Home", dictations = "Dictations", models = "Models", training = "Training", service = "Fennec Service", settings = "Settings"
+        var icon: String {
+            ["Home": "house", "Dictations": "text.alignleft", "Models": "square.stack.3d.up", "Training": "arrow.triangle.2.circlepath", "Fennec Service": "server.rack",
+             "Settings": "slider.horizontal.3"][rawValue]!
+        }
     }
     var body: some View {
         NavigationSplitView {
@@ -32,6 +37,8 @@ struct LibraryView: View {
                     case .home: HomeView(dictation: dictation, open: open)
                     case .dictations: DictationsView(dictation: dictation, filter: $filter, selection: $selection, editing: editing)
                     case .models: ModelsView(dictation: dictation, models: dictation.models)
+                    case .training: if let train { TrainingView(dictation: dictation, train: train, models: dictation.models, open: open) }
+                    case .service: if let train { ServiceView(train: train) }
                     case .settings: SettingsView(dictation: dictation, group: $settingsGroup)
                     }
                 }
@@ -65,6 +72,8 @@ struct LibraryView: View {
         case .keys: settingsGroup = "Keys"; section = .settings
         case .settings: settingsGroup = nil; section = .settings
         case .models: section = .models
+        case .training: section = .training
+        case .service: section = .service
         default: section = .home
         }
     }

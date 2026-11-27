@@ -2,15 +2,17 @@ import AppKit
 import Combine
 import FennecKit
 
-/// Train your own model (spec › Train your own model): Connect, Send, Train on the session's web page, and Collect, with
-/// Fennec server (`fennec-server/docs/spec.md`). One lives as long as Fennec: it sends, pulls fixes and watches the
-/// session's expiry whether or not its window is open, and closing the window keeps its place. Its state is settable so
-/// the gallery can draw each screen; only its own calls change it in the app.
+/// Fennec server (`fennec-server/docs/spec.md`): the connection Fennec Service makes and ends (spec › Fennec Service),
+/// and Train your own model's Send, Train on the session's web page, and Collect (spec › Train your own model). One
+/// lives as long as Fennec: while connected it sends, pulls fixes and watches the session's expiry whether or not its
+/// window is open, and closing the window keeps its place. Its state is settable so the gallery can draw each screen;
+/// only its own calls change it in the app.
 @MainActor
 final class Train: ObservableObject {
-    enum Step: Int { case connect, send, train, collect }
-    enum Check: Equatable { case checking, connected(modal: Bool), failed(String) }
-    static let steps = ["Connect", "Send", "Train", "Collect"]
+    enum Step: Int { case send, train, collect }
+    /// What the server says of the address and key typed: `accepted` once it takes them, whether Modal is ready or not.
+    enum Check: Equatable { case checking, accepted(modal: Bool), failed(String) }
+    static let steps = ["Send", "Train", "Collect"]
     /// The Keychain account of the server's key.
     static let keyAccount = "fennec-server"
     /// How often fixes are pulled and the session read while Fennec runs, and how long a lost server is waited for.
@@ -20,8 +22,8 @@ final class Train: ObservableObject {
     /// Takes sent at once.
     static let parallel = 4
 
-    @Published var step = Step.connect
-    // Connect: the fields, checked as they change, and saved once the server accepts them.
+    @Published var step = Step.send
+    // Fennec Service's fields, checked as they change; Connect saves a pair the server accepted.
     @Published var address = "" { didSet { if address != oldValue { keepKeyToItsOrigin(); check() } } }
     @Published var key = "" { didSet { if key != oldValue { check() } } }
     @Published var checkState: Check?
@@ -63,12 +65,16 @@ final class Train: ObservableObject {
     private let transfers: URLSession
     private let downloads: URLSessionConfiguration
     private var checkTask: Task<Void, Never>?
+    /// The key last sent, and the origin it was sent to: the saved key and its address at launch, then each check's. It
+    /// never goes anywhere else.
+    private var sentTo: (key: String, origin: String?)?
     private var sendTask: Task<Void, Never>?
     private var uploadTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private var watchTask: Task<Void, Never>?
     private var deletions: AnyCancellable?
-    private var refreshing = false
+    /// The read of the session in flight: a second caller waits for it, and Disconnect cancels it.
+    private var refreshTask: Task<Void, Never>?
     private var fetches: [String: Task<Void, Never>] = [:]
     var debounce = Duration.milliseconds(400)
 
@@ -78,20 +84,28 @@ final class Train: ObservableObject {
         // A server on this Mac listens here by default (fennec-server/README.md): the field starts with it, never empty.
         address = defaults.string(forKey: DefaultsKey.serverURL) ?? "http://127.0.0.1:3211"
         key = ((try? dictation.readKey(Self.keyAccount)) ?? nil) ?? ""
+        if !key.isEmpty { sentTo = (key, (try? ServerAddress.parse(address)).flatMap(ServerAddress.origin)) }
+        client = Self.saved(defaults, key: key, api: api)
+        // A session an earlier build opened is on the server saved then.
+        if known != nil, defaults.string(forKey: DefaultsKey.serverSessionURL) == nil { defaults.set(defaults.string(forKey: DefaultsKey.serverURL), forKey: DefaultsKey.serverSessionURL) }
         if let uploads = try? dictation.store.sessionUploads(), uploads.session != nil { total = uploads.uploads.count; arrived = uploads.uploads.count { $0.arrived } }
-        step = client == nil ? .connect : known == nil ? .send : total > arrived ? .send : .train
+        step = known == nil || total > arrived ? .send : .train
     }
 
-    /// The saved server, once Connect has checked it.
-    var client: ServerClient? {
-        guard let text = defaults.string(forKey: DefaultsKey.serverURL), let url = try? ServerAddress.parse(text),
-              let key = (try? dictation.readKey(Self.keyAccount)) ?? nil, !key.isEmpty else { return nil }
+    /// The saved server, once Fennec Service has checked it: Fennec is connected. Set at launch, by Connect and by
+    /// Disconnect (and by the gallery).
+    @Published var client: ServerClient?
+    private static func saved(_ defaults: UserDefaults, key: String, api: URLSession) -> ServerClient? {
+        guard let text = defaults.string(forKey: DefaultsKey.serverURL), let url = try? ServerAddress.parse(text), !key.isEmpty else { return nil }
         return ServerClient(base: url, key: key, session: api)
     }
-    /// The session Fennec sent, until the server deletes it.
-    private var known: String? {
+    /// The session Fennec sent, until the server deletes it, and the server it is on.
+    private(set) var known: String? {
         get { defaults.string(forKey: DefaultsKey.serverSession) }
-        set { defaults.set(newValue, forKey: DefaultsKey.serverSession) }
+        set {
+            defaults.set(newValue, forKey: DefaultsKey.serverSession)
+            defaults.set(newValue == nil ? nil : client?.base.absoluteString, forKey: DefaultsKey.serverSessionURL)
+        }
     }
     /// The manifest's `client_id`: made when a send starts and kept until the session ends, so a session opened by a
     /// reply that was lost is still recognised as Fennec's own.
@@ -101,8 +115,8 @@ final class Train: ObservableObject {
     }
     var store: Store { dictation.store }
 
-    /// At launch: sends what is left, pulls fixes and reads the session now and every five minutes; a sent dictation
-    /// deleted in Fennec is withdrawn as soon as Dictations reloads. Models of the voice go on with their held-out dictations.
+    /// At launch: while connected, sends what is left, pulls fixes and reads the session now and every five minutes; a
+    /// sent dictation deleted in Fennec is withdrawn as soon as Dictations reloads. Models of the voice go on with their held-out dictations.
     func start() {
         guard watchTask == nil else { return }
         // Models collected by an earlier build get their catalog ID back by name, only where exactly one package has it.
@@ -120,10 +134,9 @@ final class Train: ObservableObject {
         }
     }
 
-    // MARK: Connect
+    // MARK: Connecting
 
-    /// Checks the address and key as they change: the address's form, `/health`, then a call with the key. A pair the
-    /// server accepts is saved, the key in the Keychain.
+    /// Checks the address and key as they change: the address's form, `/health`, then a call with the key.
     func check() {
         checkTask?.cancel()
         let typed = address, value = key.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -135,31 +148,51 @@ final class Train: ObservableObject {
             try? await Task.sleep(for: debounce)
             guard !Task.isCancelled else { return }
             let client = ServerClient(base: url, key: value, session: api)
+            sentTo = (value, ServerAddress.origin(url))
             do {
                 let health = try await client.health()
                 _ = try await client.currentSession()
                 guard !Task.isCancelled else { return }
-                try writeKey(Self.keyAccount, value)
-                defaults.set(url.absoluteString, forKey: DefaultsKey.serverURL)
-                checkState = .connected(modal: health.modalConnected)
+                checkState = .accepted(modal: health.modalConnected)
             } catch is CancellationError { return } catch {
                 guard !Task.isCancelled else { return }
                 checkState = .failed((error as? ServerError)?.status == 0 ? "Your server can’t be reached. Check the address and that it’s running." : error.localizedDescription)
             }
         }
     }
-    /// The saved key belongs to the origin (scheme, host and port) it was saved for: an address elsewhere clears the key
-    /// field, so the saved key is never sent there. A key typed or pasted for the new address is the speaker's choice.
+    /// A key that was sent belongs to the origin (scheme, host and port) it was sent to: an address elsewhere clears the
+    /// key field, so it is never sent there. A key typed or pasted for the new address is the speaker's choice.
     private func keepKeyToItsOrigin() {
-        guard !key.isEmpty, let saved = (try? dictation.readKey(Self.keyAccount)) ?? nil, key == saved else { return }
+        guard !key.isEmpty, let sentTo, key == sentTo.key else { return }
         let here = (try? ServerAddress.parse(address)).flatMap(ServerAddress.origin)
-        let there = defaults.string(forKey: DefaultsKey.serverURL).flatMap { try? ServerAddress.parse($0) }.flatMap(ServerAddress.origin)
-        if here == nil || here != there { key = "" }
+        if here == nil || here != sentTo.origin { key = "" }
     }
-    var connected: Bool { if case .connected = checkState { return true }; return false }
-    func connectDone() {
-        step = known == nil || total > arrived ? .send : .train
+    /// The address of the server Fennec's session is on, when connecting to the accepted one would leave it behind:
+    /// that server's response would end it here, its uploads and what isn't collected yet with it.
+    var sessionElsewhere: String? {
+        guard known != nil, let there = defaults.string(forKey: DefaultsKey.serverSessionURL), let url = try? ServerAddress.parse(address),
+              (try? ServerAddress.parse(there)).flatMap(ServerAddress.origin) != ServerAddress.origin(url) else { return nil }
+        return there
+    }
+    /// Connect: the fields the server accepted (any edit checks them again) are saved, the key in the Keychain, and the
+    /// session is read at once.
+    func connect() {
+        guard case .accepted = checkState, let url = try? ServerAddress.parse(address) else { return }
+        do { try writeKey(Self.keyAccount, key.trimmingCharacters(in: .whitespacesAndNewlines)) } catch { checkState = .failed(error.localizedDescription); return }
+        defaults.set(url.absoluteString, forKey: DefaultsKey.serverURL)
+        client = ServerClient(base: url, key: key.trimmingCharacters(in: .whitespacesAndNewlines), session: api)
         Task { await refresh() }
+    }
+    /// Disconnect: the key leaves the Keychain and the address the preferences, and nothing more is sent or pulled; work
+    /// still running stops. The session, its uploads and its fixes stay, on the server and here, so connecting again
+    /// carries on with it (ticked models are ticked again there).
+    func disconnect() {
+        do { try writeKey(Self.keyAccount, "") } catch { trouble = error.localizedDescription; return }
+        defaults.removeObject(forKey: DefaultsKey.serverURL); client = nil
+        for task in [checkTask, sendTask, refreshTask] + Array(fetches.values) { task?.cancel() }
+        checkTask = nil; sendTask = nil; refreshTask = nil; preparing = false; stopUploads()
+        key = ""; checkState = nil; trouble = nil; session = nil; models = []; chosen = []; progress = [:]; dictation.serverExpiring = nil
+        close()
     }
 
     // MARK: Send
@@ -194,6 +227,8 @@ final class Train: ObservableObject {
                 let root = store.root, snapshot = takes
                 let built = try await Task.detached(priority: .userInitiated) { try SessionManifest.build(snapshot, root: root, clientID: id) }.value
                 try store.prepareSession(built.uploads)
+                // Disconnected meanwhile: nothing is sent.
+                try Task.checkCancellation()
                 // The same `client_id` again answers the session it opened.
                 var opened = try await client.open(manifest: built.body)
                 if opened == nil {
@@ -266,7 +301,8 @@ final class Train: ObservableObject {
         Task { await refresh() }
     }
     /// Pause: stops sending and keeps the place.
-    func pause() { paused = true; uploadTask?.cancel(); uploadTask = nil; retryTask?.cancel(); retryTask = nil }
+    func pause() { paused = true; stopUploads() }
+    private func stopUploads() { uploadTask?.cancel(); uploadTask = nil; retryTask?.cancel(); retryTask = nil }
     func resume() { paused = false; trouble = nil; upload() }
     /// Try again: the step's failed call, at once.
     func tryAgain() {
@@ -285,9 +321,15 @@ final class Train: ObservableObject {
     }
     /// Reads the session, sends what is left, pulls fixes and lists the models. A session gone from the server is over.
     func refresh() async {
-        guard !refreshing, let client else { return }
-        refreshing = true
-        defer { refreshing = false; dictation.serverExpiring = session?.expiresSoon() == true ? session?.expiry : nil }
+        if let refreshTask { return await refreshTask.value }
+        guard let client else { return }
+        let task = Task { await read(client) }
+        refreshTask = task
+        await task.value
+        if refreshTask == task { refreshTask = nil }
+    }
+    private func read(_ client: ServerClient) async {
+        defer { if !Task.isCancelled { dictation.serverExpiring = session?.expiresSoon() == true ? session?.expiry : nil } }
         do {
             // A session being deleted is over: nothing more can be sent to it or collected from it, and it is never
             // taken for Fennec's own. Its last record stays on the server until its upload links expire.
@@ -312,7 +354,7 @@ final class Train: ObservableObject {
             await pull(client, session: current.id)
             await listModels(client, session: current.id)
         } catch is CancellationError {} catch {
-            trouble = error.localizedDescription
+            if !Task.isCancelled { trouble = error.localizedDescription }
         }
     }
     /// The server no longer has the session Fennec sent (finished and collected, expired, or deleted on its page): its
@@ -320,7 +362,7 @@ final class Train: ObservableObject {
     /// choices still to make stay.
     private func end() {
         finished = finished || session?.state == "finished"
-        uploadTask?.cancel(); uploadTask = nil; retryTask?.cancel(); retryTask = nil
+        stopUploads()
         for fetch in fetches.values { fetch.cancel() }
         // Finished (read-only from then on) with no fix left to collect at the last read: Fennec has every fix.
         try? store.forgetSession(collected: session?.state == "finished" && session?.changesUnconfirmed == 0); clientID = nil

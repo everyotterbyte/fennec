@@ -104,14 +104,17 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
     for the marks' underlines and `LineClipView` for whole-line scrolling.
   - `LibraryView.swift`: the Fennec window: its sidebar and routing.
-    `HomeView.swift`: Home.
+    `HomeView.swift`: Home. `TrainingView.swift`: Training, the server's
+    card and the command line's. `ServiceView.swift`: Fennec Service,
+    connecting to a Fennec server and disconnecting.
   - `Need.swift`: `Need`, the problems Home, the menu and the badge show
     (a server session about to expire among them); what each suggestion says
-    and does; and Export for training.
+    and does; and Export for training and Import a trained model.
   - `Train.swift`, `TrainViews.swift`: Train your own model with a Fennec
-    server: Connect, Send, the hand-off to the session's page, Collect, Which
-    text is right? and Done; `Train` also sends, pulls fixes and watches the
-    session while Fennec runs.
+    server: Send, the hand-off to the session's page, Collect, Which text is
+    right? and Done; `Train` also holds the connection (Fennec Service's
+    check, Connect and Disconnect) and, while connected, sends, pulls fixes
+    and watches the session while Fennec runs.
   - `DictationsView.swift`: Dictations: list, detail, To check, player,
     error marks, Delete sheet.
   - `ModelsView.swift`: Models: the table, row details, the Swift Charts

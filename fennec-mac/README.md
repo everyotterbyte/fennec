@@ -12,11 +12,11 @@ muscular dystrophy. [core.md](../core.md) says what it is for and how it works.
   from all the transcripts. You correct the suggestion and it is pasted.
 - **Your voice, measured.** Setup's voice test runs your speech through every
   model and picks the ones that hear you best.
-- **Your own model.** Train your own model sends your corrected dictations
-  to your own [Fennec server](../fennec-server/), where you check them and
-  train a model of your voice; Fennec brings back your fixes and the model.
-  Or export them for [fennec-trainer](../fennec-trainer/)'s command line and
-  import the model it makes.
+- **Your own model.** Training offers two ways: export your corrected
+  dictations for [fennec-trainer](../fennec-trainer/)'s command line and
+  import the model it makes, or, once Fennec Service connects your own
+  [Fennec server](../fennec-server/), send them there, check them and train
+  a model of your voice; Fennec brings back your fixes and the model.
 
 Everything is built. The live checks still open are the unticked items in
 the spec's [Acceptance criteria](docs/spec.md#acceptance-criteria).
@@ -38,9 +38,9 @@ Copy the app to Applications before granting permissions:
 `ditto .build/Fennec.app /Applications/Fennec.app`.
 
 You need an [OpenRouter](https://openrouter.ai) key for the cloud speech
-models and the combining LLM. Keys live only in the Keychain. Training a
-model of your voice needs a [Fennec server](../fennec-server/) running; enter
-its address and key in Train your own model.
+models and the combining LLM. Keys live only in the Keychain. A
+[Fennec server](../fennec-server/) is optional; to train there, enter its
+address and key on Fennec Service and Connect.
 
 ## Use
 

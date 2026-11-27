@@ -68,7 +68,7 @@ extension Suggestions.Next {
     /// The menu's line under Worth doing next.
     var item: String? {
         switch self {
-        case .dictate: nil; case .tune: "Tune: Compare Models on Your Dictations…"; case .train: "Train Your Own Model…"; case .turnOn(let name): "Turn On \(name)"
+        case .dictate: nil; case .tune: "Tune: Compare Models on Your Dictations…"; case .train: "Train Your Own Model"; case .turnOn(let name): "Turn On \(name)"
         }
     }
     /// What Home's card and the notification say.
@@ -85,12 +85,17 @@ extension Suggestions.Next {
         switch self {
         case .dictate: return
         case .tune: Navigate.to(.tune)
-        case .train: Navigate.to(.train)
+        case .train: Navigate.to(.training)
         case .turnOn: if let id = dictation.suggestions.newest?.id, let model = dictation.models.catalog.first(where: { $0.id == id }) { dictation.models.setEnabled(model, true) }
         }
     }
 }
 
+/// Import a trained model…: asks for the package, then checks and adds it.
+@MainActor func importTrainedModel(_ models: Models) {
+    let panel = NSOpenPanel(); panel.title = "Import a trained model"; panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.treatsFilePackagesAsDirectories = true
+    if panel.runModal() == .OK, let url = panel.url { models.importPackage(url) }
+}
 /// Export for training…: asks where, exports every take marked for training, then shows the folder.
 @MainActor func exportForTraining(_ store: Store) throws {
     let panel = NSSavePanel(); panel.title = "Export for training"; panel.nameFieldStringValue = "Fennec export \(Date().formatted(.iso8601.year().month().day()))"; panel.canCreateDirectories = true

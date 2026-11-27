@@ -23,8 +23,10 @@ that trains a model of the speaker's voice. The two only exchange files in
 documented formats: dictations going out for training, and fine-tuned models
 coming in ([Exchange with fennec-trainer](#exchange-with-fennec-trainer)).
 Training through a [Fennec server](../../fennec-server/docs/spec.md) the
-speaker runs is the same exchange over its API, only when the speaker
-connects one ([Sessions with Fennec server](#sessions-with-fennec-server)).
+speaker runs is the same exchange over its API, only once the speaker
+connects one on [Fennec Service](#fennec-service), an optional extra that
+nothing else in Fennec needs
+([Sessions with Fennec server](#sessions-with-fennec-server)).
 
 ## Who it's for and design constraints
 
@@ -352,9 +354,9 @@ selected before Paste).
 
 ### Fennec window
 
-One window, 1000 × 680 pt, with a sidebar of four sections: **Home** ⌘1,
-**Dictations** ⌘2 (with a count of dictations to check), **Models** ⌘3 and
-**Settings** ⌘4. **Open Fennec** opens Home and a recovered recording opens
+One window, 1000 × 680 pt, with a sidebar of six sections: **Home** ⌘1,
+**Dictations** ⌘2 (with a count of dictations to check), **Models** ⌘3,
+**Training** ⌘4, **Fennec Service** ⌘5 and **Settings** ⌘6. **Open Fennec** opens Home and a recovered recording opens
 Dictations › To check.
 
 #### Home
@@ -379,7 +381,7 @@ Is it working, what's next, and how a dictation is made right now.
     ⓘ. **Tune…**
   - **Train** when the speech for training reaches 30 minutes, or, after a
     model of your voice, when the new minutes reach as many as it learned
-    from. **Train your own model…**
+    from. **Train your own model** opens [Training](#training).
   - **Turn on** an imported model of your voice that isn't on.
   The same suggestion appears in the menu bar menu.
 - **How your dictation is made:** three cards joined by chevrons. 1, "N
@@ -391,8 +393,8 @@ Is it working, what's next, and how a dictation is made right now.
   linking to Dictations. Paused models and an LLM that can't combine say so.
 - **The loop:** "A model of your voice" (before one exists) or "The next
   version of your own model", with a bar of speech for training ("0 of 30
-  min", or "New speech since Fennec v1 18 of 32 min") and **Train your own
-  model…**. The ⓘ says every pasted dictation starts as For training, a model
+  min", or "New speech since Fennec v1 18 of 32 min") and **Training**,
+  which opens [Training](#training). The ⓘ says every pasted dictation starts as For training, a model
   doesn't change by itself, and Fennec says when it is worth training.
 - **Footer:** **How Fennec works** opens the explainer.
 
@@ -459,11 +461,9 @@ never fire while a text field has the focus; the text editor's own **Save**
 Who listens, how well each hears this speaker, who combines, and the
 speaker's own model, in one table.
 
-- **Header:** **Export for training…** and **Import a trained model…**
-  (fennec-trainer's command-line way, [Train your own
-  model](#train-your-own-model)), **Train your own model…** and **Tune…**
-  (primary once there are dictations). A rejected key shows as a
-  problem card above the table, with **Replace the key…**.
+- **Header:** **Tune…** (primary once there are dictations); training is on
+  [Training](#training). A rejected key shows as a problem card above the
+  table, with **Replace the key…**.
 - **Tools:** a search field over names and labs, and **Table** / **Chart**.
   Scores are on the speaker's dictations, over all time.
 - **Table columns:** Use, Model, Lab, where it runs (Cloud, This Mac, Yours ·
@@ -517,6 +517,65 @@ Also in Models:
 - **Prices:** duration prices are starting per-minute rates; token-priced
   models show their input/output rates in details and are never labelled
   free.
+
+#### Training
+
+The speech for training and the two ways to train a model of the voice. The
+"Speech for training" bar as on Home's loop, then two cards side by side:
+
+- **On your Fennec server** (ⓘ: Fennec sends your dictations to your server;
+  on its web page you fix the text and train; Fennec brings back your fixes
+  and your models). Not connected: "Not connected" (and "A session is still
+  on your server", with the warning glyph, while Fennec has one) and
+  **Connect…**, which opens [Fennec Service](#fennec-service). Connected: the session's place
+  when there is one ("Sent 1,906 of 3,214", or what isn't in Fennec yet and
+  "Kept until Sat 28 Nov at 14:02"), and **Train your own model…**, which
+  opens [Train your own model](#train-your-own-model) where it was.
+- **With the command line** (ⓘ: fennec-trainer trains a model from the
+  export on your own machine and makes a package to import here):
+  **Export for training…** writes the [export](#dictations-out) to a folder
+  chosen in a save panel and shows it in Finder; **Import a trained model…**
+  checks a package chosen in an open panel as
+  [Fine-tuned models in](#fine-tuned-models-in) says and adds the speaker's
+  model to Models, marked Yours. What happened shows under the cards.
+
+#### Fennec Service
+
+Where Fennec connects to a Fennec server, and disconnects from it. Today the
+only one is the speaker's own server; a hosted service would be a second way
+to connect here. One card, **Your server**, with an ⓘ (a Fennec server you
+run trains models of your voice; it prints its address and key when it first
+starts):
+
+- **Not connected:** **Server address**, filled with `http://127.0.0.1:3211`
+  until one is saved, and **Key**, a secure field with **Show** and
+  **Paste** ⌘V, as Setup's key. Fennec checks them as they change and says
+  why when they fail: "Enter your server's address." (a key but no address),
+  "Use an https:// address, or a server on this Mac.", "Your server can't be
+  reached. Check the address and that it's running.", "Your server didn't
+  accept this key." or another API version. Once the server takes them:
+  "Your server accepts this key." and **Connect** ↩, which saves them (the
+  key in the Keychain) and reads the session at once. Nothing is saved before
+  Connect. A key a check sent belongs to that address as the saved key does:
+  another address clears it. When Fennec's session is on another server,
+  Connect asks first, "Connect to another server?" (connecting here ends it
+  in Fennec, and what isn't sent or collected from it stays behind), with
+  **Connect** (destructive) and **Cancel**.
+- **Connected:** "Connected to" the address, and the server asked again when
+  the page opens, each time: "Modal is ready for training.", "Training needs a Modal
+  token on the server's Settings page." (warning glyph), or why it can't be
+  reached. **Disconnect…** removes the key from the Keychain and the address
+  from the preferences, and Fennec stops sending, pulling fixes and watching
+  the session, and work already running (a send being prepared, a read of the
+  session, downloads) stops without changing anything; ticked models are
+  unticked. The badge and Home's expiry problem go with it. The session
+  stays, on the server and in Fennec, so connecting to the same server again
+  carries on. It reads the session first, then asks when something would be
+  left behind, "Disconnect from your server?" (sending stopped part-way, what
+  isn't in Fennec yet and the day to connect again by, or that Fennec couldn't
+  read the session), with **Disconnect** (destructive) and **Cancel**;
+  otherwise it disconnects at once. A Keychain error keeps the connection and
+  shows on the card.
 
 #### Settings
 
@@ -710,46 +769,34 @@ Dictations no longer counts for its sentence.
 #### Train your own model
 
 Trains a model of the speaker's voice with their own
-[Fennec server](../../fennec-server/docs/spec.md): Fennec sends the
+[Fennec server](../../fennec-server/docs/spec.md), once
+[Fennec Service](#fennec-service) has connected it: Fennec sends the
 dictations, the speaker fixes them and starts training on the session's web
-page, and Fennec brings back the fixes and the models. It opens from Home's
-suggestion, the loop on Home, Models' **Train your own model…** and the menu
-bar menu, and at Collect from the expiry problem. Steps: Connect, Send,
-Train, Collect, in a window titled Train your own model. One Train lives as
-long as Fennec: at launch and every five minutes while Fennec runs, whether
-or not its window is open, it sends what is left, pulls fixes and reads the
-session, and every 15 seconds while the window is open. Closing the window
-keeps its place. How each step talks to the
-server is in [Sessions with Fennec server](#sessions-with-fennec-server).
+page, and Fennec brings back the fixes and the models. It opens from
+Training's **Train your own model…**, and at Collect from the expiry problem;
+without a connection, Fennec Service opens instead. Steps: Send, Train,
+Collect, in a window titled Train your own model. One Train lives as long as
+Fennec: while connected, at launch and every five minutes, whether or not its
+window is open, it sends what is left, pulls fixes and reads the session, and
+every 15 seconds while the window is open. Closing the window keeps its
+place. How each step talks to the server is in
+[Sessions with Fennec server](#sessions-with-fennec-server).
 
-1. **Connect:** "Connect to your server", **Server address** with a "?" (the
-   server prints its address and key when it first starts), filled with
-   `http://127.0.0.1:3211` until one is saved, and **Key**, a
-   secure field with **Show** and **Paste** ⌘V, as Setup's key. Fennec checks
-   them as they change and says why when they fail: "Enter your server's
-   address." (a key but no address), "Use an https:// address,
-   or a server on this Mac.", "Your server can't be reached. Check the address
-   and that it's running.", "Your server didn't accept this key." or another
-   API version. Once they work: "Connected. Modal is ready for training." (or
-   "Connected. Training needs a Modal token on the server's Settings page.",
-   with the warning glyph); they are saved and **Continue** opens Send.
-   **Cancel** Esc closes. Later opens skip this step; Back from Send returns to
-   it.
-2. **Send:** "Send your dictations", what would be sent as the aside ("3,214
+1. **Send:** "Send your dictations", what would be sent as the aside ("3,214
    dictations · 9 h 40 min"), three numbered points (Fennec sends your
    dictations to your server, with a "?": nothing goes to Modal until you
    train, and dictations no model answered stay here; on its web page you fix
    the text and train; Fennec brings back your fixes and your models),
    **Record training speech…** ⌘R, which opens
    [Record training speech](#record-training-speech) in its own window on
-   Train's step bar, and **Send**. While Fennec prepares and sends: "Sending",
+   Train's step bar, **Cancel** Esc, which closes, and **Send**. While Fennec prepares and sends: "Sending",
    one bar ("Sent 1,906 of 3,214", the count shown once), **Pause** ⌘B in
    Back's place (then "Sending paused" and **Continue** ⌘B) and **Open the
    page** ↩, so review can start at once. A server that can't be reached shows
    "Your server can't be reached." with **Try again** ↩, and Fennec tries again
    every 30 seconds by itself. Closing the window, a lost server or quitting
    continues where it stopped. Once every take has arrived, Train opens.
-3. **Train:** "Review and train on the web", the aside "Kept until Sat 28
+2. **Train:** "Review and train on the web", the aside "Kept until Sat 28
    Nov, 14:02", and a card of what the server reports: the takes sent (or
    "1,906 of 3,214 sent"), how many are left to look at (the server's
    `left_to_look_at`, the number the page shows: "117 left to look at" or
@@ -758,7 +805,7 @@ server is in [Sessions with Fennec server](#sessions-with-fennec-server).
    the reason", "… was cancelled", "…: no better than the base model").
    **Open the page** ↩ opens the session's page in the default browser,
    signed in by a one-time link. **Collect** ⌘] goes on.
-4. **Collect:** "Collect", the deadline as the aside, and one line with what
+3. **Collect:** "Collect", the deadline as the aside, and one line with what
    isn't in Fennec yet ("37 fixes and 1 model aren't in Fennec yet", the
    server's count, as its page shows it). **Fixes:** "412 saved in Fennec" and,
    when some couldn't be applied, "2 changed in Fennec since you sent them"
@@ -789,7 +836,7 @@ server is in [Sessions with Fennec server](#sessions-with-fennec-server).
      text** ⌘E edits the highlighted text by hand (**Save** ⌘↩, **Cancel**
      Esc). **Later** ⌘[ keeps Fennec's text and asks again next time. Nothing
      is overwritten silently.
-5. **Done:** once the server has deleted the session, "All collected" (or
+4. **Done:** once the server has deleted the session, "All collected" (or
    "Session over" when it expired or was deleted on the page first): the
    fixes saved, each model imported and "Your server deleted the session"
    ("Your server deleted the session before it was finished", with the
@@ -797,13 +844,6 @@ server is in [Sessions with Fennec server](#sessions-with-fennec-server).
    still to choose, with **Choose…** ⌘K. **Turn on** the
    imported model ↩, with **Done** Esc, or only **Done**. The next Train starts
    at Send.
-
-**Export for training…** and **Import a trained model…** in Models' header
-are fennec-trainer's command-line way, unchanged: Export writes the
-[export](#dictations-out) to a folder chosen in a save panel and shows it in
-Finder; Import checks a package chosen in an open panel as
-[Fine-tuned models in](#fine-tuned-models-in) says and adds the speaker's
-model to Models, marked Yours.
 
 The speech for training is the minutes of approved dictations For training,
 training speech included, rounded down. The minutes recorded before a
@@ -1450,7 +1490,7 @@ models' transcripts with deliberate disagreements, 40 agreed, 6 with names
 two models misheard, 4 finals with a wrong word the models got right, 3 To
 check as rewritten and 2 as recovered, one no model answered, 4 with
 Bulgarian text, 2 training speech, one left out, one cancelled). The run:
-Dictations at launch; Connect typed; Send, with the server's file store
+Dictations at launch; Fennec Service's Connect typed; Send, with the server's file store
 stopped part-way (run.sh pauses it) and Fennec killed and launched again,
 carrying on to every take arrived; two sent texts edited and one dictation
 deleted in Fennec (withdrawn from the server); Open the page, whose
@@ -1605,7 +1645,9 @@ keys or displays they name.
 - [ ] Record training speech never stops on silence or advances by itself, resumes at the first sentence without a kept take in this round, Undo and Remove reject the take again, That's enough asks about an open take, and nothing is sent.
 - [ ] A kept training sentence is an approved For-training recording whose final is the sentence, listed in Dictations as Training speech with status Kept, counted in the speech for training, exported, and absent from every score; no model runs on it.
 - [ ] Export for training… writes a folder matching the format above, changing nothing in the app's data, and Import a trained model… adds the speaker's model.
-- [ ] Train's Connect refuses an address that isn't HTTPS or this Mac, says why a server or key fails, saves the key only in the Keychain, and later opens skip it.
+- [ ] Fennec Service refuses an address that isn't HTTPS or this Mac, says why a server or key fails, saves nothing before Connect and the key only in the Keychain; Train your own model opens Fennec Service when not connected.
+- [ ] Disconnect removes the key and the address, stops sending, pulling and the expiry problem (also for work already running), asks first when something would be left behind, and connecting to the same server again carries on with the same session; Connect asks first when the session is on another server, and a key a check sent never goes to another address.
+- [ ] Without a server, nothing in Fennec asks for one: Home's Train suggestion and loop open Training, and its command-line card exports and imports.
 - [x] Send sends exactly the approved For-training dictations and those To check because rewritten or recovered, each with its newest final's version and reviewed state; the page lists every one with its audio.
 - [ ] Sending survives closing the window, stopping the server and quitting Fennec, continues where it stopped, and never sends an arrived take again; the bar counts once.
 - [ ] Open the page opens the session's page signed in, in the default browser.

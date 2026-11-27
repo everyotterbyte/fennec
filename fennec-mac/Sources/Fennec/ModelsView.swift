@@ -4,8 +4,7 @@ import FennecKit
 import SwiftUI
 
 /// Models (spec › Models): who listens, how well each hears this speaker, who combines, and the speaker's own model, in
-/// one table or one chart. Tune… opens Tune and Train your own model… its wizard; Export for training… and Import a trained
-/// model… are fennec-trainer's command-line way.
+/// one table or one chart. Tune… opens Tune; training is on its own page, Training.
 struct ModelsView: View {
     @ObservedObject var dictation: Dictation
     @ObservedObject var models: Models
@@ -49,9 +48,6 @@ struct ModelsView: View {
             HStack(spacing: Spacing.s) {
                 Text("Models").font(.windowTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Export for training…") { do { try exportForTraining(dictation.store) } catch { self.error = error.localizedDescription } }.buttonStyle(FennecButtonStyle())
-                Button("Import a trained model…", action: importModel).buttonStyle(FennecButtonStyle()).disabled(models.importing)
-                Button("Train your own model…") { Navigate.to(.train) }.buttonStyle(FennecButtonStyle())
                 Button("Tune…") { Navigate.to(.tune) }.buttonStyle(FennecButtonStyle(dictation.history.contains(where: \.scores) ? .primary : .secondary))
             }
             if dictation.key == .rejected {
@@ -269,10 +265,6 @@ struct ModelsView: View {
             }
             cost = try dictation.store.combiningCost(method: combining)
         } catch { self.error = error.localizedDescription }
-    }
-    private func importModel() {
-        let panel = NSOpenPanel(); panel.title = "Import a trained model"; panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.treatsFilePackagesAsDirectories = true
-        if panel.runModal() == .OK, let url = panel.url { models.importPackage(url) }
     }
 }
 

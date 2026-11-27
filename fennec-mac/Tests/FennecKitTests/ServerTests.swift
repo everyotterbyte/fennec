@@ -604,12 +604,12 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(data.train.gone)
     }
 
-    @Test @MainActor func connectChecksHealthAndTheKeyThenSavesThem() async throws {
+    @Test @MainActor func theFieldsAreCheckedAndConnectSavesThem() async throws {
         _ = FakeServer.reset()
         let data = try TrainFixture(); defer { data.cleanup() }
         data.defaults.removeObject(forKey: DefaultsKey.serverURL); data.keys = [:]
         data.relaunch()
-        #expect(data.train.step == .connect && data.train.client == nil)
+        #expect(data.train.client == nil)
         data.train.debounce = .zero
         data.train.address = "http://192.168.1.20:3211"; data.train.key = "fk_test"
         #expect(data.train.checkState == .failed("Use an https:// address, or a server on this Mac."))
@@ -617,7 +617,10 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         try await wait { data.train.checkState == .failed("Your server didn’t accept this key.") }
         #expect(data.keys.isEmpty)
         data.train.key = "fk_test"
-        try await wait { data.train.checkState == .connected(modal: true) }
+        try await wait { data.train.checkState == .accepted(modal: true) }
+        // Accepted, but only Connect saves.
+        #expect(data.keys.isEmpty && data.train.client == nil)
+        data.train.connect()
         #expect(data.keys["fennec-server"] == "fk_test" && data.defaults.string(forKey: DefaultsKey.serverURL) == "http://127.0.0.1:3211")
         #expect(data.train.client != nil)
     }
@@ -629,7 +632,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(data.train.key == "fk_test")
         // Another spelling of the same origin keeps the key.
         data.train.address = "http://127.0.0.1:3211/"
-        try await wait { data.train.checkState == .connected(modal: true) }
+        try await wait { data.train.checkState == .accepted(modal: true) }
         #expect(data.train.key == "fk_test")
         // Another host clears it, and nothing is sent there.
         data.train.address = "http://localhost:3211"
@@ -639,8 +642,51 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(server.with { $0.hosts }.allSatisfy { !$0.hasPrefix("localhost") })
         // A key typed for the new address is the speaker's to send.
         data.train.key = "fk_test"
-        try await wait { data.train.checkState == .connected(modal: true) }
+        try await wait { data.train.checkState == .accepted(modal: true) }
+        data.train.connect()
         #expect(data.defaults.string(forKey: DefaultsKey.serverURL) == "http://localhost:3211")
+        // The read Connect started ends here, not in the next test.
+        await data.train.refresh()
+    }
+
+    @Test @MainActor func aKeyCheckedButNotSavedIsNeverSentToAnotherAddress() async throws {
+        let server = FakeServer.reset()
+        let data = try TrainFixture(); defer { data.cleanup() }
+        data.defaults.removeObject(forKey: DefaultsKey.serverURL); data.keys = [:]
+        data.relaunch()
+        data.train.debounce = .zero
+        data.train.address = "http://127.0.0.1:3211"; data.train.key = "fk_test"
+        try await wait { data.train.checkState == .accepted(modal: true) }
+        // Not connected yet: another address still clears the key that went to this one.
+        data.train.address = "http://localhost:3211"
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(data.train.key.isEmpty && data.train.checkState == nil)
+        #expect(server.with { $0.hosts }.allSatisfy { !$0.hasPrefix("localhost") })
+    }
+
+    @Test @MainActor func disconnectForgetsTheServerAndConnectingAgainCarriesOnWithTheSession() async throws {
+        let server = FakeServer.reset()
+        let data = try TrainFixture(); defer { data.cleanup() }
+        data.defaults.set("ses_1", forKey: DefaultsKey.serverSession)
+        server.with { $0.session = FakeServer.session(sent: 1, arrived: 1, expires: Date().addingTimeInterval(3_600), changes: 2) }
+        await data.train.refresh()
+        #expect(data.train.session != nil && data.app.serverExpiring != nil)
+        data.train.chosen = ["mod_1"]
+        data.train.disconnect()
+        #expect(data.train.chosen.isEmpty)
+        #expect(data.train.client == nil && data.keys["fennec-server"]?.isEmpty != false && data.defaults.string(forKey: DefaultsKey.serverURL) == nil)
+        #expect(data.train.session == nil && data.app.serverExpiring == nil && !Need.all(data.app, microphone: .authorized).contains(.session))
+        // Nothing is asked of the server any more.
+        let calls = server.with { $0.hosts.count }
+        await data.train.refresh()
+        #expect(server.with { $0.hosts.count } == calls)
+        // The session is still Fennec's: connecting again reads it.
+        #expect(data.defaults.string(forKey: DefaultsKey.serverSession) == "ses_1")
+        data.train.debounce = .zero
+        data.train.address = "http://127.0.0.1:3211"; data.train.key = "fk_test"
+        try await wait { data.train.checkState == .accepted(modal: true) }
+        data.train.connect()
+        try await wait { data.train.session?.id == "ses_1" }
     }
 
     @Test @MainActor func theAddressStartsAtThisMacAndAKeyAloneSaysWhatIsMissing() throws {

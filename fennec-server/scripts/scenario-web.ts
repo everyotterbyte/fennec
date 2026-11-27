@@ -36,7 +36,10 @@ async function step(page: Page, name: string) {
   console.log(`web: ${name}`);
 }
 
-const browser = await chromium.launch();
+// 1. The hand-off: the app's one-time link opens the page signed in. The browser opens only then, so a headed one
+// (FENNEC_HEADED=1, to watch the page while the run goes) never covers the app before it.
+const link = new URL(await waitFor("page-link", 600));
+const browser = await chromium.launch({ headless: process.env.FENNEC_HEADED !== "1" });
 const size = { width: 1440, height: 900 };
 const context = await browser.newContext({ viewport: size, baseURL: WEB, recordVideo: { dir: run, size } });
 const page = await context.newPage();
@@ -44,8 +47,6 @@ const detail = page.locator("section.detail[aria-label=Take]");
 const button = (name: RegExp) => detail.getByRole("button", { name });
 const status = page.locator(".gridfoot .last");
 try {
-  // 1. The hand-off: the app's one-time link opens the page signed in.
-  const link = new URL(await waitFor("page-link", 600));
   await page.goto(`/${link.hash}`);
   await page.locator("header.top").waitFor();
   await page.locator("[role=row].cur").waitFor();
@@ -67,7 +68,7 @@ try {
     const editor = page.locator("textarea[data-editor]");
     const before = await editor.inputValue();
     if (text === null) {
-      const heard = detail.getByRole("button", { name: "What each model heard" });
+      const heard = detail.getByRole("button", { name: "What each model heard", exact: true });
       if ((await heard.getAttribute("aria-expanded")) === "false") await heard.click();
       await detail.getByRole("button", { name: /^Start from what/ }).first().click();
     } else await editor.fill(text);

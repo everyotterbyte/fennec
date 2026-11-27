@@ -59,7 +59,7 @@ struct HomeView: View {
                                                value: Double(dictation.suggestions.dictations) / Double(Suggestions.tuneDictations)))
             default:
                 NextCard(kicker: "Worth doing next", line: next.line(dictation.suggestions), info: info(next),
-                         action: { switch next { case .tune: "Tune…"; case .train: "Train your own model…"; default: "Turn it on" } }(),
+                         action: { switch next { case .tune: "Tune…"; case .train: "Train your own model"; default: "Turn it on" } }(),
                          run: { next.run(dictation) }, notNow: { dictation.notNow() })
             }
         }
@@ -72,8 +72,8 @@ struct HomeView: View {
             guard let tune, tune.count > 0 else { return since + " Fennec compares the cloud models on them." }
             return since + " Fennec sends them to the \(tune.modelCount) cloud models that haven’t heard them and compares. About \(tune.minutes) minute\(tune.minutes == 1 ? "" : "s") and \(dollars(tune.durationCost))\(tune.hasTokenPrices ? ", plus usage for token-priced models" : "")."
         case .train:
-            return s.newest.map { "\(Int(s.minutes)) new minutes of speech for training since \($0.name), as many as it learned from. Fennec sends your dictations to your Fennec server, which trains it." }
-                ?? "\(Int(s.minutes)) minutes of speech for training: enough for a first model of your voice. Fennec sends your dictations to your Fennec server, which trains it."
+            return s.newest.map { "\(Int(s.minutes)) new minutes of speech for training since \($0.name), as many as it learned from. Train it on your Fennec server or with the command line." }
+                ?? "\(Int(s.minutes)) minutes of speech for training: enough for a first model of your voice. Train it on your Fennec server or with the command line."
         case .turnOn: return "You imported it, but it isn’t one of the models that listen yet."
         case .dictate: return ""
         }
@@ -142,7 +142,7 @@ struct HomeView: View {
             }
             ProgressBar(label: s.newest.map { "New speech since \($0.name)" } ?? "Speech for training", count: s.minutesText, value: s.progress).frame(maxWidth: 320)
             Spacer()
-            Button("Train your own model…") { Navigate.to(.train) }.buttonStyle(.fennecLink).font(.system(size: 13))
+            Button("Training") { open(.training) }.buttonStyle(.fennecLink).font(.system(size: 13))
         }.padding(Spacing.l).cardStyle()
     }
 

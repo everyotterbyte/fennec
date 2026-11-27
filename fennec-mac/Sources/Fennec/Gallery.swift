@@ -428,43 +428,57 @@ enum Gallery {
         let models = [try model("mod_2", "voxtral-mini-3b", "physio-voxtral", 3_100_000_000, 0.138, 0.054, "2026-11-26T09:00:00Z"),
                       try model("mod_1", "whisper-large-v3-turbo", "physio-turbo", 1_600_000_000, 0.112, 0.061, "2026-11-25T18:00:00Z")]
         var imported = whisper; imported.id = "imported:gallery.fennecmodel"; imported.name = "physio-turbo"
+        let connected = train.client
+        func reset() {
+            train.checkState = nil; train.trouble = nil; train.preparing = false; train.paused = false; train.gone = false; train.finished = false; train.choosing = false
+            train.client = connected; train.address = "http://127.0.0.1:3211"; train.key = "fk_gallery"
+            train.session = session; train.total = 0; train.arrived = 0; defaults.removeObject(forKey: DefaultsKey.serverSession)
+            train.models = models; train.chosen = []; train.progress = [:]; train.imported = [:]; train.saved = 412
+            train.conflicts = (try? store.conflicts()) ?? []
+        }
         func screen(_ name: String, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) {
-            ("train-\(name)", {
-                train.checkState = nil; train.trouble = nil; train.preparing = false; train.paused = false; train.gone = false; train.finished = false; train.choosing = false
-                train.session = session; train.total = 0; train.arrived = 0; defaults.removeObject(forKey: DefaultsKey.serverSession)
-                train.models = models; train.chosen = []; train.progress = [:]; train.imported = [:]; train.saved = 412
-                train.conflicts = (try? store.conflicts()) ?? []
-                prepare()
-                return AnyView(TrainView(train: train, dictation: dictation).frame(width: 880, height: 720))
+            ("train-\(name)", { reset(); prepare(); return AnyView(TrainView(train: train, dictation: dictation).frame(width: 880, height: 720)) })
+        }
+        /// Fennec Service or Training in the Fennec window; `connected` false leaves the saved server out.
+        func page(_ name: String, _ section: LibraryView.Section, connected: Bool = true, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) {
+            ("window-\(name)", {
+                reset(); if !connected { train.client = nil }; prepare()
+                return AnyView(LibraryView(dictation: dictation, train: train, section: section, detail: section == .service ? AnyView(ServiceView(train: train, recheck: false)) : nil)
+                    .frame(width: 1_000, height: 680))
             })
         }
         func sending(arrived: Int) { defaults.set("ses_gallery", forKey: DefaultsKey.serverSession); train.total = 3_214; train.arrived = arrived; train.step = .send }
         func collecting() { train.step = .collect; train.chosen = ["mod_2"]; train.progress = ["mod_2": 0.39]; train.imported = ["mod_1": imported] }
         return [
-            screen("1-connect") { train.step = .connect; train.address = "http://127.0.0.1:3211"; train.key = "" },
-            screen("1-connected") { train.step = .connect; train.address = "http://127.0.0.1:3211"; train.key = "fk_example"; train.checkState = .connected(modal: true) },
-            screen("1-no-modal") { train.step = .connect; train.address = "http://127.0.0.1:3211"; train.key = "fk_example"; train.checkState = .connected(modal: false) },
-            screen("1-refused") { train.step = .connect; train.address = "http://192.168.1.20:3211"; train.key = "fk_example"; train.checkState = .failed("Use an https:// address, or a server on this Mac.") },
-            screen("2-send") { train.step = .send; train.session = nil },
-            screen("2-preparing") { sending(arrived: 0); train.preparing = true },
-            screen("2-sending") { sending(arrived: 1_906) },
-            screen("2-paused") { sending(arrived: 1_906); train.paused = true },
-            screen("2-offline") { sending(arrived: 1_906); train.trouble = "Your server can’t be reached." },
-            screen("3-train") { train.step = .train },
-            screen("4-collect") { collecting(); train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: session.expiresAt, takes: takes, changesUnconfirmed: 0, runs: session.runs, modelsUnconfirmed: 1) },
-            screen("4-expiring") {
+            page("service-connect", .service, connected: false) { train.address = "http://127.0.0.1:3211"; train.key = "" },
+            page("service-accepted", .service, connected: false) { train.address = "http://127.0.0.1:3211"; train.key = "fk_example"; train.checkState = .accepted(modal: true) },
+            page("service-refused", .service, connected: false) { train.address = "http://192.168.1.20:3211"; train.key = "fk_example"; train.checkState = .failed("Use an https:// address, or a server on this Mac.") },
+            page("service-connected", .service) { train.checkState = .accepted(modal: true) },
+            page("service-no-modal", .service) { train.checkState = .accepted(modal: false) },
+            page("service-offline", .service) { train.checkState = .failed("Your server can’t be reached. Check the address and that it’s running.") },
+            page("training", .training, connected: false) { train.session = nil },
+            page("training-ready", .training) { train.session = nil },
+            page("training-session", .training) {},
+            screen("1-send") { train.step = .send; train.session = nil },
+            screen("1-preparing") { sending(arrived: 0); train.preparing = true },
+            screen("1-sending") { sending(arrived: 1_906) },
+            screen("1-paused") { sending(arrived: 1_906); train.paused = true },
+            screen("1-offline") { sending(arrived: 1_906); train.trouble = "Your server can’t be reached." },
+            screen("2-train") { train.step = .train },
+            screen("3-collect") { collecting(); train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: session.expiresAt, takes: takes, changesUnconfirmed: 0, runs: session.runs, modelsUnconfirmed: 1) },
+            screen("3-expiring") {
                 collecting(); train.progress = [:]
                 train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(5 * 3_600)), takes: takes,
                                               changesUnconfirmed: 37, runs: session.runs, modelsUnconfirmed: 1)
             },
-            screen("4-no-models") { train.step = .collect; train.models = []; train.conflicts = []; train.saved = 0 },
-            screen("4-conflict") { train.step = .collect; train.choosing = true; train.conflictIndex = 0 },
-            ("train-4-conflict-edit", {
+            screen("3-no-models") { train.step = .collect; train.models = []; train.conflicts = []; train.saved = 0 },
+            screen("3-conflict") { train.step = .collect; train.choosing = true; train.conflictIndex = 0 },
+            ("train-3-conflict-edit", {
                 train.step = .collect; train.choosing = true; train.conflictIndex = 0; train.conflicts = (try? store.conflicts()) ?? []
                 return AnyView(TrainConflict(train: train, dictation: dictation, editing: "Please book the physio for Thursday at 10 am.").frame(width: 880, height: 720))
             }),
-            screen("5-done") { train.step = .collect; train.gone = true; train.finished = true; train.imported = ["mod_2": { var voxtral = imported; voxtral.name = "physio-voxtral"; return voxtral }()]; train.saved = 449; train.conflicts = [] },
-            screen("5-session-over") { train.step = .collect; train.gone = true; train.saved = 12 }
+            screen("4-done") { train.step = .collect; train.gone = true; train.finished = true; train.imported = ["mod_2": { var voxtral = imported; voxtral.name = "physio-voxtral"; return voxtral }()]; train.saved = 449; train.conflicts = [] },
+            screen("4-session-over") { train.step = .collect; train.gone = true; train.saved = 12 }
         ]
     }
     /// Still frames of both artworks in each state, at the panel's 104 pt and Home's 72 pt.
