@@ -1,0 +1,97 @@
+# Fennec server: `docker compose up` (see README.md). Every port is bound to 127.0.0.1.
+name: fennec-server
+
+services:
+  secrets:
+    build: { context: ., dockerfile: docker/init.Dockerfile }
+    image: fennec-server-init
+    command: ["secrets"]
+    # The image inherits the backend's VOLUME /convex/data; mounting it here keeps Docker from
+    # making an anonymous volume for it.
+    volumes: [secrets:/secrets, backend:/convex/data:ro]
+
+  store:
+    image: dxflrs/garage:v2.5.0
+    command: ["/garage", "server", "--single-node"]
+    environment:
+      GARAGE_RPC_SECRET_FILE: /secrets/garage-rpc
+      GARAGE_ADMIN_TOKEN_FILE: /secrets/garage-admin
+      RUST_LOG: warn # at info it logs every request, signed links included
+    volumes:
+      - ./docker/garage.toml:/etc/garage.toml:ro
+      - secrets:/secrets:ro
+      - store-meta:/var/lib/garage/meta
+      - store-data:/var/lib/garage/data
+    ports: ["127.0.0.1:3900:3900"]
+    depends_on: { secrets: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  backend:
+    image: ghcr.io/convex/convex-backend:cf39368b85da10d95522e27960d57833c048ea56
+    environment:
+      INSTANCE_NAME: fennec-server
+      CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
+      CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
+      DISABLE_BEACON: "true" # no usage beacon to Convex
+      REDACT_LOGS_TO_CLIENT: "true"
+      # Old versions of a document (a deleted take's text included) leave the database after this many
+      # seconds; Convex's default is 14 days. See docs/spec.md#deletion.
+      DOCUMENT_RETENTION_DELAY: "120"
+      INDEX_RETENTION_DELAY: "60"
+      # Table summaries (row counts and shapes) are checkpointed and brought up to date by reading the
+      # log since the last checkpoint; with Convex's defaults that checkpoint ages past the 120 s above
+      # and every later update fails (`out_of_retention` every 10 s). Checkpoint well inside it.
+      TABLE_SUMMARY_MAX_AGE_WITH_WRITES: "30"
+      TABLE_SUMMARY_MAX_CHECKPOINT_AGE: "60"
+      RUST_LOG: warn
+    volumes: [backend:/convex/data]
+    ports: ["127.0.0.1:3210:3210", "127.0.0.1:3211:3211"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3210/version"]
+      interval: 2s
+      start_period: 60s
+    restart: unless-stopped
+
+  # Deploys the training code this server ships (../fennec-trainer, built in) to the user's Modal
+  # account when a Modal token is added in Settings (convex/settings.ts). No port: only the backend
+  # reaches it, with the secret in the secrets volume.
+  deployer:
+    build:
+      context: .
+      dockerfile: docker/deployer.Dockerfile
+      additional_contexts: { trainer: ../fennec-trainer }
+    image: fennec-server-deployer
+    volumes: [secrets:/secrets:ro]
+    depends_on: { secrets: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  init:
+    build: { context: ., dockerfile: docker/init.Dockerfile }
+    image: fennec-server-init
+    command: ["deploy"]
+    environment:
+      PUBLIC_STORE_URL: http://127.0.0.1:3900
+      PUBLIC_WEB_URL: http://127.0.0.1:8770
+      # For development and the end-to-end run only: a trainer of your own, which then wins over the
+      # one deployed from Settings.
+      TRAINER_URL: ${FENNEC_TRAINER_URL:-}
+      TRAINER_SECRET: ${FENNEC_TRAINER_SECRET:-}
+    volumes: [secrets:/secrets:ro, backend:/convex/data:ro]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+      store: { condition: service_started }
+      backend: { condition: service_healthy }
+      deployer: { condition: service_started }
+
+  web:
+    build: { context: ., dockerfile: docker/web.Dockerfile }
+    image: fennec-server-web
+    ports: ["127.0.0.1:8770:80"]
+    depends_on: { init: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+volumes:
+  secrets:
+  store-meta:
+  store-data:
+  backend:

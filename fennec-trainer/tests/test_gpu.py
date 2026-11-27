@@ -94,8 +94,8 @@ def test_a_run_that_finished_remotely_is_fetched_not_retrained(tmp_path, volume,
     assert not any(f.startswith("data/") for f in volume.files)  # a finished run is never sent again
 
 
-def test_the_container_imports_gpu_without_uv_lock(tmp_path):
+def test_the_container_imports_gpu_and_server_without_uv_lock(tmp_path):
     """Modal's container gets only the `fennec_trainer` package, no uv.lock."""
     shutil.copytree(gpu.__file__.removesuffix("/gpu.py"), tmp_path / "fennec_trainer", ignore=shutil.ignore_patterns("__pycache__"))
     in_container = "import modal; modal.is_local = lambda: False"
-    subprocess.run([sys.executable, "-c", f"{in_container}; import fennec_trainer.gpu"], cwd=tmp_path, check=True)
+    subprocess.run([sys.executable, "-c", f"{in_container}; import fennec_trainer.gpu, fennec_trainer.server"], cwd=tmp_path, check=True)

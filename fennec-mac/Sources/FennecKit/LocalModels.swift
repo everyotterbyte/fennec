@@ -8,14 +8,25 @@ public actor LocalModels {
     private var whispers: [String: OpaquePointer] = [:]
     private var sherpas: [String: OpaquePointer] = [:]
     private var voxtrals: [String: OpaquePointer] = [:]
+    /// Models a batch holds loaded, and those to unload once it lets go.
+    private var holds: [String: Int] = [:]
+    private var unloadLater = Set<String>()
     public init() {}
     isolated deinit { for context in whispers.values { whisper_free(context) }; for recognizer in sherpas.values { SherpaOnnxDestroyOfflineRecognizer(recognizer) }; for session in voxtrals.values { transcribe_session_free(session) } }
+    /// Keeps a model loaded for a batch until `release`: an unload asked for meanwhile waits for it.
+    public func hold(_ id: String) { holds[id, default: 0] += 1 }
+    public func release(_ id: String) {
+        holds[id] = (holds[id] ?? 1) - 1
+        if holds[id] == 0 { holds[id] = nil; if unloadLater.remove(id) != nil { unload(id) } }
+    }
     public func unload(_ id: String) {
+        if holds[id] != nil { unloadLater.insert(id); return }
         if let context = whispers.removeValue(forKey: id) { whisper_free(context) }
         if let recognizer = sherpas.removeValue(forKey: id) { SherpaOnnxDestroyOfflineRecognizer(recognizer) }
         if let session = voxtrals.removeValue(forKey: id) { transcribe_session_free(session) }
     }
     public func prepare(_ model: Model, directory: URL) throws {
+        unloadLater.remove(model.id)
         if model.engine == .whisper {
             guard whispers[model.id] == nil else { return }
             let file = try ModelInstaller.find("ggml-model.bin", in: directory)

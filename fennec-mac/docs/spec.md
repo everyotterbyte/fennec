@@ -1,8 +1,7 @@
 # Spec: Fennec, the macOS dictation app (Swift)
 
 What the app does, screen by screen. The [style guide](style-guide.md) says
-how it looks. Everything here is built except the
-[Train your own model](#train-your-own-model) wizard.
+how it looks. Everything here is built.
 
 ## Goal
 
@@ -23,6 +22,9 @@ downloads in `~/Library/Application Support/Fennec`, and never reads or starts
 that trains a model of the speaker's voice. The two only exchange files in
 documented formats: dictations going out for training, and fine-tuned models
 coming in ([Exchange with fennec-trainer](#exchange-with-fennec-trainer)).
+Training through a [Fennec server](../../fennec-server/docs/spec.md) the
+speaker runs is the same exchange over its API, only when the speaker
+connects one ([Sessions with Fennec server](#sessions-with-fennec-server)).
 
 ## Who it's for and design constraints
 
@@ -55,7 +57,7 @@ about accuracy. It is developed with one patient with muscular dystrophy
 9. As the speaker, I want to choose which models run, download local models, add API keys for cloud models and add my fine-tuned models.
 10. As the speaker, I want to look back at past dictations and see what each model heard and its error rate against my corrected text.
 11. As the speaker, I want each model's accuracy on my real dictation, compared fairly, so I can see which ones are worth running.
-12. As the speaker, I want to export my dictations so fennec-trainer can train a model of my voice on them.
+12. As the speaker, I want to send my dictations to my Fennec server, fix them and train a model of my voice there, and get the fixes and the model back; or export them for fennec-trainer's command line.
 13. As a new user, I want Setup to show how Fennec works, take my key and find the models that hear me best with a voice test I can stop once it is sure.
 14. As the speaker, I want Fennec to ask me only about the dictations that look wrong, one at a time, and never change my text by itself.
 15. As the speaker, I want to see what is worth doing next, without it ever looking like a problem.
@@ -108,7 +110,8 @@ Every screen follows the [style guide's principles](style-guide.md#principles).
 A menu bar icon whose shape shows the state: idle, listening, working, and a
 badge only for a problem, something that stops or loses dictation: Setup
 not finished, the microphone not allowed, the OpenRouter key rejected or out
-of credit, or a recording to recover. Pasting not allowed is not a problem
+of credit, a recording to recover, or a Fennec server session that will be
+deleted within a day with fixes or models not yet in Fennec. Pasting not allowed is not a problem
 here, since approval copies the text instead.
 Suggestions never badge it. Its menu:
 
@@ -119,7 +122,7 @@ Suggestions never badge it. Its menu:
 - When something is due, a short section: under **Needs you**, one item per
   problem that opens its fix (Finish Setup…, Allow the Microphone…,
   OpenRouter Didn't Accept Your Key…, OpenRouter Is Out of Credit…, Review a
-  Recovered Recording…); otherwise under **Worth doing next**, Home's
+  Recovered Recording…, Collect From Your Server…); otherwise under **Worth doing next**, Home's
   suggestion (Tune: Compare Models on Your Dictations…).
 - **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,, **Quit Fennec**
   ⌘Q.
@@ -456,8 +459,10 @@ never fire while a text field has the focus; the text editor's own **Save**
 Who listens, how well each hears this speaker, who combines, and the
 speaker's own model, in one table.
 
-- **Header:** **Import a trained model…**, **Train your own model…** and
-  **Tune…** (primary once there are dictations). A rejected key shows as a
+- **Header:** **Export for training…** and **Import a trained model…**
+  (fennec-trainer's command-line way, [Train your own
+  model](#train-your-own-model)), **Train your own model…** and **Tune…**
+  (primary once there are dictations). A rejected key shows as a
   problem card above the table, with **Replace the key…**.
 - **Tools:** a search field over names and labs, and **Table** / **Chart**.
   Scores are on the speaker's dictations, over all time.
@@ -483,7 +488,14 @@ speaker's own model, in one table.
   dictations, Learned from (for the speaker's model: minutes, date, base),
   Needs (disk and memory), From (lab, licence, source) and Price; for models
   on this Mac, **Remove the download…** (or **Remove this model…**).
-  Readiness and errors are in the details too.
+  Readiness and errors are in the details too. For a model from a Fennec
+  server with held-out dictations, once its score counts one of them, On
+  your dictations has an ⓘ ("Includes
+  dictations held out from its training. It never learned from them.");
+  while Fennec runs it on them, Now reads "Comparing on held-out dictations
+  3 of 28"; and when it is not in use, "On the same 28" lists it ("This
+  model"), the models in use and Combined, each with its words wrong, on the
+  dictations all of them heard.
 - **Chart:** words wrong against seconds to answer, one mark per model:
   circles for the models in use (compared on the same dictations), squares
   for the others (tried on other dictations, so not ranked against the
@@ -633,15 +645,15 @@ Home's suggestion.
 #### Record training speech
 
 Records the 160 training sentences (about 30 minutes); nothing is sent to
-any model. It opens from Train's first step or from Setup's Your model step,
-keeps the opener's step bar (Train's at Export, Setup's at Your model), and
+any model. It opens from Train's Send step or from Setup's Your model step,
+keeps the opener's step bar (Train's at Send, Setup's at Your model), and
 goes back to it.
 
 - **Introduction:** "Record training speech", two numbered points (read 160
   sentences aloud, about 30 minutes; take a break whenever you like and
   Fennec keeps your place, with a "?": recording never stops on silence,
   nothing recorded here is sent to any model and it stays on this Mac until
-  exported for training, That's enough stops early), the microphone pop-up
+  sent or exported for training, That's enough stops early), the microphone pop-up
   and **Start** (**Allow microphone…** while it isn't allowed, with
   "Fennec can't use the microphone yet."). After a break the title is
   "Continue recording", the aside "N of 160 kept", the speech card replaces
@@ -697,49 +709,101 @@ Dictations no longer counts for its sentence.
 
 #### Train your own model
 
-This wizard is not built yet. Until it is, **Train your own model…** (Home's
-suggestion and loop, Models and the menu) asks whether to **Export for
-training…**, which writes the [export](#dictations-out) to a folder chosen in
-a save panel, or **Record training speech…**, which opens
-[Record training speech](#record-training-speech) in its own window on
-Train's step bar. **Import a trained model…** in Models imports a package
-chosen in an open panel.
+Trains a model of the speaker's voice with their own
+[Fennec server](../../fennec-server/docs/spec.md): Fennec sends the
+dictations, the speaker fixes them and starts training on the session's web
+page, and Fennec brings back the fixes and the models. It opens from Home's
+suggestion, the loop on Home, Models' **Train your own model…** and the menu
+bar menu, and at Collect from the expiry problem. Steps: Connect, Send,
+Train, Collect, in a window titled Train your own model. One Train lives as
+long as Fennec: at launch and every five minutes while Fennec runs, whether
+or not its window is open, it sends what is left, pulls fixes and reads the
+session, and every 15 seconds while the window is open. Closing the window
+keeps its place. How each step talks to the
+server is in [Sessions with Fennec server](#sessions-with-fennec-server).
 
-Optional. Training happens outside the app: Fennec exports the speech, shows
-the command that trains on it and imports the model it makes. It opens from
-Home's suggestion, the loop on Home, Models or the menu bar menu. Steps:
-Export, Train, Import.
+1. **Connect:** "Connect to your server", **Server address** with a "?" (the
+   server prints its address and key when it first starts), filled with
+   `http://127.0.0.1:3211` until one is saved, and **Key**, a
+   secure field with **Show** and **Paste** ⌘V, as Setup's key. Fennec checks
+   them as they change and says why when they fail: "Enter your server's
+   address." (a key but no address), "Use an https:// address,
+   or a server on this Mac.", "Your server can't be reached. Check the address
+   and that it's running.", "Your server didn't accept this key." or another
+   API version. Once they work: "Connected. Modal is ready for training." (or
+   "Connected. Training needs a Modal token on the server's Settings page.",
+   with the warning glyph); they are saved and **Continue** opens Send.
+   **Cancel** Esc closes. Later opens skip this step; Back from Send returns to
+   it.
+2. **Send:** "Send your dictations", what would be sent as the aside ("3,214
+   dictations · 9 h 40 min"), three numbered points (Fennec sends your
+   dictations to your server, with a "?": nothing goes to Modal until you
+   train, and dictations no model answered stay here; on its web page you fix
+   the text and train; Fennec brings back your fixes and your models),
+   **Record training speech…** ⌘R, which opens
+   [Record training speech](#record-training-speech) in its own window on
+   Train's step bar, and **Send**. While Fennec prepares and sends: "Sending",
+   one bar ("Sent 1,906 of 3,214", the count shown once), **Pause** ⌘B in
+   Back's place (then "Sending paused" and **Continue** ⌘B) and **Open the
+   page** ↩, so review can start at once. A server that can't be reached shows
+   "Your server can't be reached." with **Try again** ↩, and Fennec tries again
+   every 30 seconds by itself. Closing the window, a lost server or quitting
+   continues where it stopped. Once every take has arrived, Train opens.
+3. **Train:** "Review and train on the web", the aside "Kept until Sat 28
+   Nov, 14:02", and a card of what the server reports: the takes sent (or
+   "1,906 of 3,214 sent"), how many are left to look at (the server's
+   `left_to_look_at`, the number the page shows: "117 left to look at" or
+   "None left to look at"), and each run
+   ("Voxtral Mini 3B is training · step 120 of 400", "… is ready", "… failed ·
+   the reason", "… was cancelled", "…: no better than the base model").
+   **Open the page** ↩ opens the session's page in the default browser,
+   signed in by a one-time link. **Collect** ⌘] goes on.
+4. **Collect:** "Collect", the deadline as the aside, and one line with what
+   isn't in Fennec yet ("37 fixes and 1 model aren't in Fennec yet", the
+   server's count, as its page shows it). **Fixes:** "412 saved in Fennec" and,
+   when some couldn't be applied, "2 changed in Fennec since you sent them"
+   with **Choose…** ⌘K. **Models:** a row per finished model: a tick to
+   download, its base and name with the date, words wrong before → yours on
+   the run's held-out takes (figures before their bars, as in Models), its
+   size, and its state: Not yet, the download's progress with **Cancel**,
+   Imported, or Failed (the reason as its help). Ticking downloads it;
+   unticking stops, keeping what arrived. **Finish…** ↩ asks "Finish this
+   session?" ("Your server deletes it once Fennec has your fixes.", and the
+   models not in Fennec that will be lost), with **Finish** (destructive) and
+   **Cancel**: the unticked models are declined, then the session is
+   finished. After that the line reads "Finished. Your server deletes the
+   session once Fennec has everything." and the button is **Collect now**.
+   - **Expiring:** from a day before the server deletes a session with
+     something not yet in Fennec, a card with the To check card's look at the
+     top ("Your server deletes this session on Saturday at 14:02" and what
+     isn't in Fennec yet), and **Collect now** ↩, which pulls the fixes and
+     downloads every ticked model not yet in. Home's problem card, the menu's
+     **Collect From Your Server…** and the menu bar badge show it too.
+   - **Which text is right?** One at a time ("1 of 2"), with the dictation's
+     date and length and Dictations' player, and the two texts as reading
+     rows in the choice size: **⌘1** Fennec's ("Keep · in Fennec") and **⌘2**
+     the web's ("Fixed on the web"), each with the words the other doesn't
+     have marked as replaced words. ⌘1 and ⌘2 pick a text at once; ↑ and ↓
+     move the highlight, Return (**Use this** ↩) chooses the highlighted text
+     and a click picks a row; Tab moves between controls. **Edit the
+     text** ⌘E edits the highlighted text by hand (**Save** ⌘↩, **Cancel**
+     Esc). **Later** ⌘[ keeps Fennec's text and asks again next time. Nothing
+     is overwritten silently.
+5. **Done:** once the server has deleted the session, "All collected" (or
+   "Session over" when it expired or was deleted on the page first): the
+   fixes saved, each model imported and "Your server deleted the session"
+   ("Your server deleted the session before it was finished", with the
+   warning glyph, when it expired or was deleted on the page), and any text
+   still to choose, with **Choose…** ⌘K. **Turn on** the
+   imported model ↩, with **Done** Esc, or only **Done**. The next Train starts
+   at Send.
 
-1. **Export:** "Train your own model", the speech card and a "?" (training
-   happens outside the app, with
-   [fennec-trainer](../../fennec-trainer/) on a
-   rented GPU; exporting changes nothing in Fennec). **Export…** opens a
-   save panel, writes the [export](#dictations-out) to the folder chosen and
-   opens the next step; a failure says why, with **Try again**. **Record
-   training speech…** ⌘R, a plain button, opens
-   [Record training speech](#record-training-speech) for more speech first.
-2. **Train:** "Train your model", a **Base model** pop-up (Whisper
-   large-v3-turbo, the default; Whisper large-v3; Voxtral Mini 3B) and the
-   command, with the export's real path and a name filled in, and **Copy**
-   ⌘C:
-
-   ```sh
-   uv run fennec-train whisper-large-v3-turbo '<export folder>' --name <name>
-   ```
-
-   The "?" links fennec-trainer, which trains and packages in that one
-   command, and says what to expect: it prints the model's scores and the
-   package's path when it finishes. **Continue** opens Import.
-3. **Import:** "Add your model". Fennec finds the newest package in
-   `~/fennec-trainer/fennec/` by itself and names it; with none there, or
-   for another one, **Choose…** ⌘O opens an open panel. **Import** checks
-   the package as [Fine-tuned models in](#fine-tuned-models-in) says, adds
-   the speaker's model to Models, marked Yours, and offers to turn it on
-   (**Turn it on** ↩ or **Done** Esc). A problem says why, with **Choose…**
-   as the default.
-
-Closing the window keeps the place; the wizard reopens at the step it was
-on.
+**Export for training…** and **Import a trained model…** in Models' header
+are fennec-trainer's command-line way, unchanged: Export writes the
+[export](#dictations-out) to a folder chosen in a save panel and shows it in
+Finder; Import checks a package chosen in an open panel as
+[Fine-tuned models in](#fine-tuned-models-in) says and adds the speaker's
+model to Models, marked Yours.
 
 The speech for training is the minutes of approved dictations For training,
 training speech included, rounded down. The minutes recorded before a
@@ -825,7 +889,8 @@ a download, and completing, cancelling or removing one.
   Network errors, rate limits and 5xx errors are retried twice, after the
   provider's Retry-After hint when it gives one; a hint over 90 seconds
   fails at once.
-- **Local** models run one at a time and stay loaded between dictations while
+- **Local** models run one at a time, a dictation's requests ahead of
+  background ones waiting, and stay loaded between dictations while
   enabled. Loading happens at launch and when a model is enabled, not at the
   hotkey; load time isn't counted in latency.
 - A model failing never stops the others or the guess.
@@ -838,10 +903,47 @@ Removing a download deletes only the model files, never results.
 
 ### Fine-tuned models
 
-fennec-trainer trains fine-tunes; the app imports them as model packages
-([format](#fine-tuned-models-in)). An imported model appears in Models as its
+fennec-trainer trains fine-tunes, on its own or for a Fennec server; the app
+imports them as model packages ([format](#fine-tuned-models-in)), chosen in
+an open panel or downloaded from the server. An imported model appears in Models as its
 own entry, marked Yours, scored separately from its base and only on
-dictations recorded after its `created_at`. Import checks the format version,
+dictations recorded after its `created_at` or held out from its training.
+A model collected from a Fennec server comes with the session's held-out
+takes, which none of its models trained on. A model with a list keeps it,
+even an empty one or one whose dictations were all deleted since; one still
+waiting for it has none. A model with no list (imported from the command
+line, or from a server whose session was finished with every fix collected
+before it listed them; never one whose session ended otherwise, since a fix
+Fennec never saw may have changed what it trained on) gets its held-out
+dictations from fennec-trainer's own rule, which Fennec mirrors
+(`TrainerSplit.swift`, fennec_trainer/export.py `_slice` with Whisper's
+English normalizer, the same vectors pinned in both projects' tests;
+changing it needs both). The rule is used conservatively, so it never
+counts a dictation the model could have trained on: the dictations that
+score, recorded before its `created_at`, with processed audio, whose newest
+final is no newer than it, never fixed on a Fennec server's page, and every
+text of which (each final, and any web guess) the rule puts in held-out,
+each made only of characters every Unicode version agrees on (Latin,
+combining accents, general punctuation, €); texts are told apart by their
+bytes, as the trainer hashes them (NFC and NFD differ). Texts are sliced off
+the main actor before a comparison, and the result is kept until anything
+is written. As soon as it is imported (or,
+for one imported before the server knew them, when they arrive), Fennec runs
+it on this Mac on each of those dictations that is still in Fennec and
+scores (approved, For training, not to check, not training speech), on the
+processed audio the models in use heard then, one at a time, each only
+after 5 seconds without a dictation or a batch; a dictation's own requests
+to models on this Mac go ahead of the ones waiting. A model not in use is
+loaded for it only when it fits in memory beside the models in use on this
+Mac (otherwise it waits for the next launch), and the comparison holds it
+loaded until it is done, even if the model is turned off meanwhile; then it
+is unloaded unless it is in use. A model removed meanwhile stops, even while
+it waits; three failures in a row (a model's or its audio's) stop it until
+the next run, and a failure to read or save its answer stops it at once. Its answers are saved as any
+model's, and Models' scores refresh when it ends, so Models compares it at
+once with the cloud models that heard those dictations. A dictation that
+failed is asked again at the next launch or when new held-out dictations
+arrive. Import checks the format version,
 that the runtime is one the app has, the base is in the catalog and every
 file's SHA256, and refuses a name that already exists.
 
@@ -866,7 +968,7 @@ failed save leaves the active version unchanged.
 |---|---|
 | GPT-6 Luna | OpenAI Responses API (`gpt-6-luna`, low reasoning effort, `store: false`) with an OpenAI key; otherwise OpenRouter (`openai/gpt-6-luna`) |
 | Claude Haiku 4.5 | Anthropic Messages API (`claude-haiku-4-5`, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-4.5`) |
-| Consensus | No LLM: the transcripts aligned word by word; each position takes the word most models have, and an even split takes the speaker's own model's word, or else the word of the model with the fewest words wrong on dictations. Always the fallback |
+| Consensus | No LLM: the transcripts aligned word by word; each position takes the word most models have, and an even split takes the speaker's own model's word, or else the word of the model with the fewest words wrong on dictations (the speaker's own model only on those it never learned from, as [Scoring](#scoring) counts). Always the fallback |
 
 A saved direct key always takes precedence; a failing direct request falls
 back to Consensus like any other failure, not to OpenRouter. The review
@@ -926,10 +1028,11 @@ Everything lives in `~/Library/Application Support/Fennec`:
 |---|---|
 | `fennec.db` | SQLite (the system library) |
 | `recordings/<yyyy-mm-dd>/` | Raw and processed WAVs |
-| `models/` | Downloaded and imported local models |
+| `models/` | Downloaded and imported local models; a model being downloaded from a Fennec server in `.server-<model ID>/` |
 | `prompts/` | Combining prompts saved from **Edit its instructions…** |
 
-Preferences are in `UserDefaults`, API keys in the Keychain. The database
+Preferences are in `UserDefaults` (a Fennec server's address, the session
+sent to it and that send's `client_id` among them), API keys and the server's key in the Keychain. The database
 stores paths relative to the data folder, so the folder can be backed up and
 restored as one piece.
 
@@ -954,7 +1057,9 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   `length` in the guess, the `sources` behind it, the `readings` offered with
   theirs, and the `outcome` `kept`, `picked` (with the `picked` reading) or
   `not looked at`; model sources are catalog IDs, the LLM its name),
-  created_at.
+  created_at, and the text version (`text_version`): the ID of the Fennec
+  server change it was made from, or empty, when the version is the final's
+  own ID.
 - `corrections`: an older dictation's guess-again and say-it-again events
   (see [Older databases](#older-databases)); nothing new is written here.
 - `accuracy_sets`: test sets recorded in Setup's voice test: set ID, name and
@@ -967,12 +1072,37 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   kept take; keeping another take of the phrase marks the earlier one
   `cancelled` (rejected). Cancelled, rejected and unreviewed takes keep their
   audio and are never scored. Set counts include only kept takes.
+- `reviewed_versions`: recording and text version approved on a Fennec
+  server's page, sent as `reviewed` in a later session.
+- `server_takes`: the open session's uploads: recording, session ID (empty
+  while it is being opened), the processed WAV's path, size and SHA-256,
+  whether it arrived, and whether its dictation was deleted since and is to
+  be withdrawn.
+- `server_changes`: every change from the web, by its ID: session, recording,
+  kind, base version, when, and what became of it (`applied`, `conflict`
+  with the web's text, `kept` or `gone`), and whether the server was told.
+- `server_models`: the session's models Fennec imported or declined, by
+  their ID, what each was imported as (its catalog ID), whether its held-out
+  list came (`listed`, saved before it is confirmed), will never come with
+  every fix collected (`ended`) or otherwise (`lost`), and whether the
+  server was told. Models an earlier build collected from a session that is
+  over get `ended` when no fix of that session is left unresolved (each
+  confirmed, none still to choose), `lost` otherwise, once, when the column
+  is added; at launch each such model without a catalog ID gets it back from
+  the one package of the name it was imported under.
+- `heldout_takes`: per speaker's model (its catalog ID), the recordings held
+  out from its training, from the server's `heldout_takes`, only those still
+  in Fennec; deleting a dictation or removing the model deletes its rows. The
+  ones worked out by the trainer's rule are not stored.
 
 A dictation's history is only added to. Running a recording through the
 models again adds rows; approving it again or editing the final text in
 Dictations adds a final, and the newest final is the reference. Answering To
-check or changing a use changes only the recording's use and flag. Two
-things delete rows: **Delete…** in Dictations, which the speaker confirms,
+check or changing a use changes only the recording's use and flag. A fix
+from a Fennec server, or the web's text chosen in a conflict, adds a final
+too, and a use or reviewed change changes only the use, the flag and the
+reviewed versions. Two things delete rows: **Delete…** in Dictations, which the speaker confirms (and with it the
+dictation's server rows),
 and Undo or Remove of a kept training sentence, which deletes that take's
 final and `training-sentence` consolidation and keeps its audio, cancelled.
 
@@ -980,7 +1110,9 @@ final and `training-sentence` consolidation and keeps its audio, cancelled.
 version gains each recording's use and To check flag: its for-training flag
 maps yes to For training and no to Left out, voice test takes become Left
 out, and unreviewed recoveries and dictations no model answered are to
-check. A dictation stored as scoring-only is treated as Left out. It may
+check. A dictation stored as scoring-only is treated as Left out. Every
+database gains the Fennec server tables, empty, and finals' text version,
+empty, so every existing final keeps its own ID as its version. It may
 hold say-it-again clips (recordings that point to the dictation they correct) and guess-again and say-it-again events in
 `corrections`: What you changed lists them, exports put the clips under
 `respeaks`, Delete removes them with their dictation, and they are never
@@ -1006,8 +1138,9 @@ moves to its OpenRouter route.
 - **Models table and chart:** the models in use are compared on the same
   dictations, only those where every one of them succeeded, and the count is
   shown. The speaker's own model is scored only on
-  dictations recorded after its `created_at`, so the comparison set starts
-  there when it is in use. The Combined row and the chart's diamond score the
+  dictations recorded after its `created_at` and those held out from its
+  training ([Fine-tuned models](#fine-tuned-models)), so the comparison set
+  starts there when it is in use, with its held-out dictations. The Combined row and the chart's diamond score the
   guess shown in review on that same set, and show unavailable when it has
   none. Every other model is scored on the dictations it has heard. Under 30
   dictations a score is marked early.
@@ -1048,7 +1181,9 @@ error they miss counts in the guess's favour.
 
 The only contracts between Fennec and
 [fennec-trainer](../../fennec-trainer/). Both are
-folders with a `manifest.json` carrying a `format` version.
+folders with a `manifest.json` carrying a `format` version. A Fennec server
+carries the same data over its API ([Sessions with Fennec
+server](#sessions-with-fennec-server)).
 
 ### Fine-tuned models in
 
@@ -1089,7 +1224,7 @@ diagnostics do not write dictations or training data.
 
 ### Dictations out
 
-Train your own model's **Export** writes a folder with the raw and processed
+Models' **Export for training…** writes a folder with the raw and processed
 WAVs of all approved dictations For training (none still to check), and a
 `manifest.json`. `respeaks` is empty except for an older dictation's
 say-it-again clips ([Older databases](#older-databases)):
@@ -1116,6 +1251,126 @@ trains on its corrected text and processed audio, and records the export's
 manifest SHA256 with the adapter. Each export holds every approved
 dictation, so the latest one is the whole dataset.
 
+### Sessions with Fennec server
+
+Fennec is a client of the server's app-facing API,
+[contract 1](../../fennec-server/docs/spec.md#the-api), which fennec-server
+owns and documents; it is not repeated here. The app's side:
+
+- **The connection.** The address is `https://`, or `http://` only to this
+  Mac (`localhost`, a `127.x.x.x` address or `::1`), with no user, query or
+  fragment; every link the server hands out (upload, download, the page) is
+  held to the same rule. The address is in preferences, the key in the
+  Keychain (account `fennec-server`, in memory under test mode). The saved
+  key belongs to the origin (scheme, host and port) it was saved for: editing
+  the address to another origin clears the key field, so the saved key is
+  never sent there. Calls carry the key only to that address, and neither
+  they nor uploads follow a redirect; a download carries no key and follows a
+  redirect only to an address the same rule allows. No key, link or
+  response body is logged, and error messages never repeat dictated text.
+- **What a session sends.** Approved dictations For training (training speech
+  included) and dictations To check because the text was rewritten or the
+  recording recovered; never one no model answered, nor test-set takes. Per
+  take: the dictation's ID, `created_at`, the newest final's text (empty for a
+  recovered recording) and its `text_version` (the final's ID, the server
+  change it was made from, or `none` without a final), `approved` with no
+  reason or `to_review` with `rewrote` or `recovered`, `reviewed` when that
+  text version was approved on the web in an earlier session, each model's
+  newest answer (at most 16), and the processed WAV's length, size and
+  SHA-256; a recovered recording gets its processed audio made first. The
+  language is `en`. A take outside the API's limits (no audio, over an hour,
+  over 32 MiB, a text over 20,000 characters) stays here.
+- **Sending.** The takes' uploads are saved before the session is opened.
+  Each take not yet arrived gets its upload link, is sent with exactly the
+  link's headers, then `uploaded` with its size and SHA-256; four go at a
+  time, and each is marked as the server confirms it, so nothing that arrived
+  is sent again. A dictation deleted while the manifest is being made is
+  saved as withdrawn, so it is withdrawn once the session opens. A stored
+  file the server's check refuses, or an expired link, is sent once more;
+  `409 arrived` counts as arrived. A lost server is tried again every 30
+  seconds and at the next launch.
+- **A lost reply to opening.** A send makes a random `client_id` (a
+  lowercase UUID, 36 characters), kept in preferences until the session
+  ends, and the manifest carries it. When the reply to `POST /session` is
+  lost, Try again or the next launch reads `GET /session`: a session with
+  Fennec's `client_id` is Fennec's own, and sending carries on with the
+  uploads saved before it was opened. A `409 session_exists` for a session
+  with another `client_id` (or none) is someone else's: "Your server already
+  has a session. Finish or delete it on its page first."
+- **Withdrawing.** A dictation that was sent and is then deleted in Fennec
+  is marked to withdraw, in the deletion's transaction, and is no longer
+  sent; once the session is open Fennec calls `DELETE
+  /session/takes/{take_id}` as soon as Dictations reloads, and at every
+  pull, so training doesn't wait for audio that will never arrive. `404`
+  (gone already) and `409` (`dataset_frozen`: training fixed the takes)
+  end it quietly; a server that can't be reached is asked again later.
+- **Changes.** Pulled at launch, every five minutes, when the window opens,
+  every 15 seconds while it is open (so the Train card's runs and Collect's
+  fixes and models follow the page) and on Collect now. Changes saved but not yet confirmed are confirmed first,
+  so the server makes newer ones against them; then every page is read and
+  applied, text before use before reviewed, each in its own transaction, and
+  only the saved ones are confirmed. A **text** change becomes a new final
+  (the newest final's guess and marks with the web's text, versioned by the
+  change's ID) only while the newest final is still its `base_text_version`;
+  one Fennec already has is saved as it is; otherwise it is a conflict, kept
+  with the web's text until the speaker chooses, and a newer fix of the same
+  dictation replaces it. A text change with no visible characters is never
+  saved nor confirmed (the server never sends one). A text change alone
+  leaves To check as it is. A **use** change sets the dictation's use. A
+  **reviewed** change remembers as reviewed the final that results in
+  Fennec: the one made from its `text_change_id`, or `base_text_version`
+  when that is null. A text change still to choose is reviewed once its text
+  is taken; one declined never becomes a final, so nothing is reviewed. Use
+  and reviewed answer To check (rewrote or recovered), so a web edit the
+  speaker then approved on the web clears To check. A recovered recording
+  that gets the web's text is approved with a `web` guess of it. A change for
+  a dictation deleted since is saved as it is; a kind Fennec doesn't know is
+  never applied or confirmed.
+- **Confirming.** Each saved change is confirmed `applied`. Keeping Fennec's
+  text in a conflict, or saving one edited by hand, confirms it `declined`
+  with the dictation's newest text and its version as they are when it is
+  sent, so the server's copy follows Fennec's. Later confirms nothing.
+  Confirmations go to the session the change came from. A change whose
+  confirmation was lost comes back: it is saved already, nothing changes,
+  and it is confirmed again with the same outcome.
+- **Models.** Downloading asks for fresh links, checks them against the
+  manifest's files (path, size, SHA-256) and the free disk space for the bytes
+  still to come (what a partial file lacks, and the whole of one that must
+  restart), and writes into `models/.server-<model ID>/` with range
+  requests, continuing a partial file; a download that sends more than the
+  file's size is stopped before the extra is written, each file's size and
+  SHA-256 are checked and a file that doesn't match is deleted. The package's `manifest.json` is written as the server
+  sent it, the folder is imported as **Import a trained model…** imports
+  (validated, its files moved in), and the model is confirmed. A model whose
+  package is in Models already (same name and files: Fennec quit after
+  importing it and before noting it) is noted and confirmed without a
+  download; it is marked confirmed only once the server has heard, and
+  otherwise the next pull confirms it. Quitting mid-download keeps the partial files, and ticking the
+  model again continues them. A model in Fennec gets the model's
+  `heldout_takes` noted for it, under the catalog ID it was imported as (for
+  one imported before Fennec kept that, the one package with the name it was
+  imported under and the same files, noted from then on; none when there
+  isn't exactly one); an imported model is confirmed only after they are
+  saved,
+  whenever the server lists them, and is compared on them ([Fine-tuned
+  models](#fine-tuned-models)). An imported model is confirmed only once
+  they are known (`[]` or a list, not `null`): right after the import Fennec
+  reads the models again and notes them first; while they are unknown, it
+  stays unconfirmed and a later pull confirms it (the session's expiry still
+  ends it). Finish
+  confirms the models not ticked, which declines them, then finishes.
+- **Expiry and the end.** A session with fixes or models not yet in Fennec
+  that the server deletes within 24 hours (its `expires_at`) is a problem
+  ([Menu bar](#menu-bar)) until it is collected. When the server no longer
+  has the session Fennec sent (finished and collected, expired, or deleted on
+  its page; a session the server is deleting counts as gone, and is never
+  taken for Fennec's own), the session is over: sending stops, its uploads, `client_id` and
+  partial model downloads (`models/.server-*`) are forgotten, and Done shows.
+  Its imported models still without a held-out list never get one: they are
+  `ended` when the session was last seen finished with no fix left to
+  collect, and `lost` otherwise ([Fine-tuned models](#fine-tuned-models)).
+  Dictations, the fixes saved and the texts still to choose stay.
+
 ## Scenarios
 
 End-to-end visual checks: a scenario drives the real debug app through a
@@ -1127,6 +1382,7 @@ the scenarios, `run.sh` and the cassettes.
 
 ```sh
 sh Scenarios/run.sh voice-test|dictation|training-speech --audio <folder> [--phrases N] [--speed 1] [--fault 402=audio/transcriptions] [--record]
+sh Scenarios/run.sh train [--real-trainer]
 ```
 
 `--record` calls OpenRouter for what the cassette doesn't have yet, with the
@@ -1140,7 +1396,8 @@ own and are cleared before and after a run), runs the scenario and writes
 of the screen, cropped to the largest window the steps screenshotted), one PNG per step, `steps.json`
 (the options, the provider calls by kind, the models chosen on Results when
 there are some, and each step's name, screenshot and offset in seconds into the video),
-`cassette.log` and the redacted `xcodebuild.log`. The test data folder and the
+`cassette.log` and the redacted `xcodebuild.log`. The Train scenario adds
+`web-video.webm`, Playwright's video of the server's page. The test data folder and the
 full-screen result bundle are deleted. A default run takes about 37 MB, so
 only the newest 10 runs are kept, along with any that have comments.
 
@@ -1176,6 +1433,44 @@ sentence, Previous to a kept take, Remove and ⌘Z, a break and Continue, and
 That's enough with a take open (Keep it), on to Finish. Nothing is
 transcribed; its cassette holds only the key and model checks.
 
+**train** is Train your own model against a real Fennec server, with its
+web page in the same run:
+
+```sh
+sh Scenarios/run.sh train [--real-trainer]   # FENNEC_SERVER_KEY set; fennec-server's Docker setup running
+```
+
+It needs [fennec-server](../../fennec-server/README.md)'s Docker setup
+running with `.env` naming its fake trainer (`--real-trainer`: a real one,
+one training run, about $0.25), and that setup's key in `FENNEC_SERVER_KEY`;
+it deletes the server's session first and needs no `--audio`. The debug app
+starts from 64 synthetic dictations (`Fennec --seed-dictations <folder>`:
+`say` speaks each one, recorded and processed as the app records them, three
+models' transcripts with deliberate disagreements, 40 agreed, 6 with names
+two models misheard, 4 finals with a wrong word the models got right, 3 To
+check as rewritten and 2 as recovered, one no model answered, 4 with
+Bulgarian text, 2 training speech, one left out, one cancelled). The run:
+Dictations at launch; Connect typed; Send, with the server's file store
+stopped part-way (run.sh pauses it) and Fennec killed and launched again,
+carrying on to every take arrived; two sent texts edited and one dictation
+deleted in Fennec (withdrawn from the server); Open the page, whose
+one-time link a debug switch (`FENNEC_PAGE_LINKS`) hands to the run's own
+browser. Playwright (`fennec-server/scripts/scenario-web.ts`) then reviews
+on the page: answers To check, fixes texts from what the models heard (two
+of them the ones edited in Fennec), types a recovered recording's text,
+approves Second look, leaves takes out, and trains on Whisper
+large-v3-turbo with Go. Back in Fennec, Collect brings the fixes, Which
+text is right? keeps Fennec's text (⌘1) for one and takes the web's (a
+click) for the other, and the model downloads, is checked and imported; the page
+then shows Fennec's kept text, Finish… and Done follow, and the page shows
+the session deleting. With `--real-trainer` the download is stopped and
+continued, and after Done the model is turned on and transcribes the
+dictation no model answered (Dictations › To check › Run the models and
+review). The app's and the page's
+screenshots are numbered in one order (the page's are `…-web-…`), and
+`steps.json` adds what the server counted when Fennec was killed and what
+Train left in the store (counts only).
+
 Debug builds only, none of it compiled into a release build
 (`Sources/FennecKit/TestMode.swift`, `FileCapture` in `Recorder.swift`):
 
@@ -1208,6 +1503,13 @@ Debug builds only, none of it compiled into a release build
   after 30 seconds passes the app's 90-second request timeout. `FENNEC_CASSETTE_FAULTS`, such as
   `402=audio/transcriptions,timeout=whisper-1`, answers calls whose URL or
   model contains the text with that status or a timeout.
+- `FENNEC_SERVER_URL` and `FENNEC_SERVER_KEY`: a Fennec server, saved at
+  launch as Connect saves it (the key in memory), so a run reaches the server
+  without typing; Train opens at Send. The cassette never covers the server.
+- `FENNEC_PAGE_LINKS`, a file: Open the page writes the session page's
+  one-time link there instead of opening the browser.
+- `--seed-dictations <empty folder>`: fills a new data folder with the
+  synthetic dictations above, through the store's own calls, and quits.
 
 **Review.** `python3 Scenarios/review.py [run-folder]` (the newest run
 when omitted) serves the run on 127.0.0.1 and opens `review.html`: the
@@ -1270,7 +1572,9 @@ keys or displays they name.
 - [ ] Importing a valid model package adds a Yours row; a bad checksum, unknown base, unknown runtime or duplicate name is refused with the reason.
 - [x] The memory warning appears when the enabled local models don't fit together.
 - [ ] Models shows one table with the Lab column: in use, the combining row, then folded cloud and local groups; search matches names and labs; clicking a row opens its details.
-- [ ] The models in use are compared on the same dictations with the count shown, the speaker's model only on dictations after its `created_at`, and scores under 30 dictations are marked early; table, chart and a hand-computed WER agree.
+- [ ] The models in use are compared on the same dictations with the count shown, the speaker's model only on dictations after its `created_at` or held out from its training, and scores under 30 dictations are marked early; table, chart and a hand-computed WER agree.
+- [ ] A model collected from a Fennec server is run on this Mac on the session's held-out dictations right after it is imported (or when the server first lists them), one at a time and waiting while a dictation runs; its details show the progress, its words wrong appear with the count, and when it is not in use "On the same N" compares it with the models in use.
+- [ ] A model with no server list (imported from the command line, or its session gone) is compared on the dictations the trainer's rule held out, only those whose text hasn't changed since the model was made; a server's list wins, and a server model still waiting for one waits.
 - [ ] Edit its instructions… saves a new prompt version used by the next dictation.
 - [ ] Settings holds the shortcut, text size, sounds, microphone, pasting, keys, login, data and Setup, on one page.
 - [ ] Open Fennec when I log in registers Fennec as a login item, and turning it off removes it.
@@ -1300,7 +1604,16 @@ keys or displays they name.
 - [ ] Tune needs 10 usable dictations, shows the cost before Start and sends nothing until then; it compares only the chosen models (those in use always), never pays twice for a model on a dictation, goes on when one model fails, waits offline or without credit, stops by itself when settled, at 50 or when the dictations run out, and opens Results; Pause and closing keep every answer; Use these models turns on exactly the ticked cloud models, and Cancel changes nothing.
 - [ ] Record training speech never stops on silence or advances by itself, resumes at the first sentence without a kept take in this round, Undo and Remove reject the take again, That's enough asks about an open take, and nothing is sent.
 - [ ] A kept training sentence is an approved For-training recording whose final is the sentence, listed in Dictations as Training speech with status Kept, counted in the speech for training, exported, and absent from every score; no model runs on it.
-- [ ] Train your own model exports a folder matching the format above, changing nothing in the app's data; its command runs as copied with the export's real path and the chosen base model; Import finds the newest package in `~/fennec-trainer/fennec/` by itself, adds the speaker's model and offers to turn it on; closing the window reopens it at the same step.
+- [ ] Export for training… writes a folder matching the format above, changing nothing in the app's data, and Import a trained model… adds the speaker's model.
+- [ ] Train's Connect refuses an address that isn't HTTPS or this Mac, says why a server or key fails, saves the key only in the Keychain, and later opens skip it.
+- [x] Send sends exactly the approved For-training dictations and those To check because rewritten or recovered, each with its newest final's version and reviewed state; the page lists every one with its audio.
+- [ ] Sending survives closing the window, stopping the server and quitting Fennec, continues where it stopped, and never sends an arrived take again; the bar counts once.
+- [ ] Open the page opens the session's page signed in, in the default browser.
+- [ ] A fix made on the page becomes a new final in Fennec; one made against an older text shows in Which text is right? with both texts and is never applied silently; keeping Fennec's text declines it with Fennec's text, and the page then shows Fennec's; an edit approved on the page answers To check, an edit alone does not; nothing is confirmed before it is saved, and pulling twice changes nothing.
+- [ ] A sent dictation deleted in Fennec disappears from the page before training starts; a lost reply to Send carries on with the session it opened; a session that expires or is deleted on its page mid-send ends in Session over with every dictation kept.
+- [x] A chosen model downloads, survives an interruption, is checked, imported and confirmed, and Done offers to turn it on.
+- [ ] A session with something uncollected that expires within a day shows on Home, in the menu and as the badge, and Collect now collects it; Finish declines the models not chosen and Done shows once the server deleted the session.
+- [ ] Closing Train's window reopens it at the same step.
 
 ### Accessibility
 

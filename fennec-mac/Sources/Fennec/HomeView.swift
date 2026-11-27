@@ -72,8 +72,8 @@ struct HomeView: View {
             guard let tune, tune.count > 0 else { return since + " Fennec compares the cloud models on them." }
             return since + " Fennec sends them to the \(tune.modelCount) cloud models that haven’t heard them and compares. About \(tune.minutes) minute\(tune.minutes == 1 ? "" : "s") and \(dollars(tune.durationCost))\(tune.hasTokenPrices ? ", plus usage for token-priced models" : "")."
         case .train:
-            return s.newest.map { "\(Int(s.minutes)) new minutes of speech for training since \($0.name), as many as it learned from. Training happens in fennec-trainer; Fennec exports what it needs." }
-                ?? "\(Int(s.minutes)) minutes of speech for training: enough for a first model of your voice. Training happens in fennec-trainer; Fennec exports what it needs."
+            return s.newest.map { "\(Int(s.minutes)) new minutes of speech for training since \($0.name), as many as it learned from. Fennec sends your dictations to your Fennec server, which trains it." }
+                ?? "\(Int(s.minutes)) minutes of speech for training: enough for a first model of your voice. Fennec sends your dictations to your Fennec server, which trains it."
         case .turnOn: return "You imported it, but it isn’t one of the models that listen yet."
         case .dictate: return ""
         }
@@ -87,7 +87,7 @@ struct HomeView: View {
         return HStack(alignment: .top, spacing: Spacing.s) {
             card(1, paused ? "\(listening.count) of \(active.count) models can listen" : "\(active.count) model\(active.count == 1 ? "" : "s") listen\(active.count == 1 ? "s" : "")",
                  info: phrases.map { "Words wrong on the same \($0) test phrases. The test set is the starting choice; your real dictations confirm it." }
-                    ?? "Words wrong on the same \(scores.values.first?.count ?? 0) dictations\(dictation.models.own.keys.contains { dictation.models.enabled.contains($0) } ? ", all since your own model was trained" : "").") {
+                    ?? "Words wrong on the same \(scores.values.first?.count ?? 0) dictations\(dictation.models.own.keys.contains { dictation.models.enabled.contains($0) } ? ", none of them speech your own model learned from" : "").") {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     ForEach(active) { model in
                         HStack {
@@ -142,7 +142,7 @@ struct HomeView: View {
             }
             ProgressBar(label: s.newest.map { "New speech since \($0.name)" } ?? "Speech for training", count: s.minutesText, value: s.progress).frame(maxWidth: 320)
             Spacer()
-            Button("Train your own model…") { trainYourOwnModel(dictation.store) }.buttonStyle(.fennecLink).font(.system(size: 13))
+            Button("Train your own model…") { Navigate.to(.train) }.buttonStyle(.fennecLink).font(.system(size: 13))
         }.padding(Spacing.l).cardStyle()
     }
 

@@ -116,13 +116,89 @@ extension Store {
         }
     }
 
+    /// The speaker's own models' held-out dictations, by catalog ID: their training never saw them, so each counts for
+    /// its model though it was recorded before the model was made.
+    public func heldoutTakes() throws -> [String: Set<String>] {
+        Dictionary(grouping: try query("SELECT model_id, recording_id FROM heldout_takes") { (Self.string($0, 0), Self.string($0, 1)) }, by: \.0).mapValues { Set($0.map(\.1)) }
+    }
+    /// Each of the speaker's own models in `since` (its `created_at`) with its held-out dictations. A model a Fennec server
+    /// gave a list for has that list (even when empty), and one still waiting for it has none. Any other (imported from
+    /// the command line, or its finished session ended without a list) gets those fennec-trainer's rule puts in held-out
+    /// (`TrainerSlice`), conservatively: dictations that score, recorded before it, with processed audio, whose newest
+    /// final is no newer than it, never fixed on a Fennec server's page, and whose every text (each final, and any web
+    /// guess) the rule holds out and can be trusted on. Resolved once until anything is written; a text not yet sliced is skipped meanwhile
+    /// (`unslicedTexts`).
+    public func heldoutTakes(since: [String: String]) throws -> [String: Set<String>] {
+        try heldoutTakes(since: since) { try testRecordings(sets: [TestSet.dictationsID]) }
+    }
+    /// The texts the rule still has to slice for `since`'s models: slice them off the main actor, then `addSlices`.
+    public func unslicedTexts(since: [String: String]) throws -> Set<Data> {
+        _ = try heldoutTakes(since: since)
+        return heldoutCache?.unsliced ?? []
+    }
+    public func addSlices(_ new: [Data: TrainerSlice?]) { slices.merge(new) { $1 } }
+
+    private func heldoutTakes(since: [String: String], among scored: () throws -> [Recording]) throws -> [String: Set<String>] {
+        let key = "\(changes) \(slices.count) " + since.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
+        if let cache = heldoutCache, cache.key == key { return cache.held }
+        let listed = try heldoutTakes()
+        var held = listed.filter { since[$0.key] != nil }, unsliced = Set<Data>()
+        // Server models: nil while waiting; `listed` keeps its list; `ended` may use the rule; `lost` never does.
+        let states = Dictionary(try query("SELECT catalog_id, heldout FROM server_models WHERE state = 'imported' AND catalog_id IS NOT NULL") {
+            (Self.string($0, 0), Self.optionalString($0, 1))
+        }) { $1 }
+        let open = since.keys.filter { model in listed[model] == nil && (states[model].map { $0 == "ended" } ?? true) }
+        if !open.isEmpty {
+            let takes = try scored().filter { !$0.isTrainingSpeech && $0.parentID == nil && $0.scores }, ids = try Self.each(takes.map(\.id))
+            // Every text each dictation has had, and its newest final's time.
+            var texts: [String: [String]] = [:], newest: [String: String] = [:]
+            for (id, text, at) in try query("SELECT recording_id, text, created_at FROM finals WHERE recording_id IN (SELECT value FROM json_each(?)) ORDER BY id", [ids], row: {
+                (Self.string($0, 0), Self.string($0, 1), Self.string($0, 2))
+            }) { texts[id, default: []].append(text); newest[id] = at }
+            for (id, text) in try query("SELECT recording_id, text FROM consolidations WHERE method = 'web' AND text IS NOT NULL AND recording_id IN (SELECT value FROM json_each(?))", [ids], row: {
+                (Self.string($0, 0), Self.string($0, 1))
+            }) { texts[id, default: []].append(text) }
+            // A dictation fixed on the web may have trained on a text Fennec never kept (a fix declined, or replaced by a
+            // newer one before it was chosen): it never counts.
+            let unseen = Set(try query("SELECT DISTINCT recording_id FROM server_changes WHERE kind = 'text' AND recording_id IN (SELECT value FROM json_each(?))", [ids]) {
+                Self.string($0, 0)
+            })
+            let audio = Set(try query("SELECT DISTINCT recording_id FROM processed_audio WHERE recording_id IN (SELECT value FROM json_each(?))", [ids]) { Self.string($0, 0) })
+            for model in open {
+                // As Fennec writes its own times (fixed width, UTC), so they compare as text.
+                guard let made = since[model].flatMap(ISO8601DateFormatter.server).map(ISO8601DateFormatter().string) else { continue }
+                let rule = takes.filter { take in
+                    guard audio.contains(take.id), !unseen.contains(take.id), take.createdAt < made, let final = newest[take.id], final <= made,
+                          let all = texts[take.id], !all.isEmpty else { return false }
+                    let found = all.map { text in
+                        let bytes = Data(text.utf8)
+                        if slices[bytes] == nil { unsliced.insert(bytes) }
+                        return slices[bytes] ?? nil
+                    }
+                    return found.allSatisfy { $0 == .heldout }
+                }.map(\.id)
+                if !rule.isEmpty { held[model] = Set(rule) }
+            }
+        }
+        heldoutCache = (key, held, unsliced)
+        return held
+    }
+    /// Notes a model's held-out dictations, those still in Fennec; answers how many were new.
+    @discardableResult public func addHeldout(model: String, recordings: [String]) throws -> Int {
+        let before = try heldoutTakes()[model]?.count ?? 0
+        try run("INSERT OR IGNORE INTO heldout_takes SELECT ?, value FROM json_each(?) WHERE value IN (SELECT id FROM recordings)", [.text(model), try Self.each(recordings)])
+        return (try heldoutTakes()[model]?.count ?? 0) - before
+    }
+    /// The model was removed: its notes go with it.
+    public func forgetHeldout(model: String) throws { try run("DELETE FROM heldout_takes WHERE model_id = ?", [.text(model)]) }
+
     /// The guess shown in review, scored like a model.
     public static let guess = "LLM guess"
     /// Words wrong per model on `sets` (spec › Scoring), each take against its reference. Fair: only takes where every
     /// model succeeded, and for a model with a `since` (the speaker's own, its `created_at`) only takes recorded after
-    /// it. `Store.guess`, the guess shown in review, is scored on that same set without narrowing it; its `totals` are
+    /// it or held out from its training. `Store.guess`, the guess shown in review, is scored on that same set without narrowing it; its `totals` are
     /// when it reached the speaker: the slowest of the transcripts it was made from, plus the LLM. Not fair: each model on every take it heard
-    /// after its `since`.
+    /// after its `since` or held out from it.
     public func scores(models: [String], fair: Bool = true, sets: Set<String> = [TestSet.dictationsID], since: [String: String] = [:]) throws -> [String: Score] {
         let takes = try testRecordings(sets: sets), ids = takes.map(\.id)
         let heard = models.filter { $0 != Self.guess }
@@ -138,7 +214,7 @@ extension Store {
         let inputLatency = Dictionary(try query("SELECT id, latency FROM transcriptions WHERE id IN (SELECT value FROM json_each(?))", [try Self.each(shown.values.flatMap(\.inputs))]) {
             (sqlite3_column_int64($0, 0), sqlite3_column_double($0, 1))
         }) { $1 }
-        let latest = try latestResults(ids)
+        let latest = try latestResults(ids), heldout = try heldoutTakes(since: since) { sets == [TestSet.dictationsID] ? takes : try testRecordings(sets: [TestSet.dictationsID]) }
         for take in takes {
             var results: [String: (text: String, latency: Double)] = [:]
             for case let (model, text?, latency, _) in latest[take.id] ?? [] where results[model] == nil { results[model] = (text, latency) }
@@ -148,10 +224,12 @@ extension Store {
                 results[Self.guess] = (shown.text, shown.latency)
                 reached = shown.latency + (shown.inputs.compactMap { inputLatency[$0] }.max() ?? 0)
             }
-            func after(_ model: String) -> Bool { take.createdAt >= since[model] ?? "" }
+            func after(_ model: String) -> Bool { take.createdAt >= since[model] ?? "" || heldout[model]?.contains(take.id) == true }
             if fair, !heard.allSatisfy({ results[$0] != nil && after($0) }) { continue }
             for model in models where after(model) {
-                if let result = results[model] { scores[model]?.add(reference: take.finalText!, hypothesis: result.text, latency: result.latency) }
+                guard let result = results[model] else { continue }
+                scores[model]?.add(reference: take.finalText!, hypothesis: result.text, latency: result.latency)
+                if take.createdAt < since[model] ?? "" { scores[model]?.heldout += 1 }
             }
             if fair, let reached, models.contains(Self.guess) { scores[Self.guess]?.totals.append(reached) }
         }

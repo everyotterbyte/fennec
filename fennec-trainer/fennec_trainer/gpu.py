@@ -47,12 +47,21 @@ export_image = (base_image.apt_install("git", "cmake", "g++", "make")
 @app.function(image=export_image, cpu=4, memory=32768, volumes={REMOTE: volume}, timeout=3600,
               single_use_containers=True)
 def _export_voxtral(name: str) -> dict:
+    models.MODELS_DIR = REMOTE / "models"
+    try:
+        return package_voxtral(name)
+    finally:
+        volume.commit()
+
+
+def package_voxtral(name: str) -> dict:
+    """Merge a Voxtral adapter in models.MODELS_DIR and package it there, in a
+    container built from `export_image`; return the package's manifest."""
     import subprocess
 
     import torch
     from peft import PeftModel
 
-    models.MODELS_DIR = REMOTE / "models"
     base = "voxtral-mini-3b"
     adapter = models.adapter_dir(base, name)
     trained = json.loads((adapter / "manifest.json").read_text())
@@ -71,41 +80,38 @@ def _export_voxtral(name: str) -> dict:
     stage = package.with_name(package.name + ".partial")
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            merged = Path(tmp) / "merged"
-            _, model_cls = models.hf_classes(models.BASES[base])
-            model = model_cls.from_pretrained(models.base_dir(base), dtype=torch.bfloat16)
-            model = PeftModel.from_pretrained(model, adapter)
-            # Includes the adapted audio encoder AND language decoder.
-            model.merge_and_unload(safe_merge=True).save_pretrained(merged, save_original_format=True, max_shard_size="5GB")
-            # The converter consumes upstream (Transformers 4) names/config.
-            # Transformers 5 restores checkpoint names when saving, but writes
-            # a newer config schema. Retain the exact original architecture,
-            # frontend and tokenizer instead of reserializing those assets.
-            for filename in ("config.json", "preprocessor_config.json", "tekken.json"):
-                shutil.copyfile(models.base_dir(base) / filename, merged / filename)
-            del model
-            import gc
-            gc.collect()
-            reference = Path(tmp) / "model-BF16.gguf"
-            subprocess.run(["python", "/opt/transcribe/scripts/convert-voxtral.py", str(merged), str(reference),
-                            "--repo-id", trained["base_repo"], "--variant", "voxtral-mini-3b-2507"], check=True)
-            target = stage / "model.gguf"
-            subprocess.run(["/opt/transcribe/build/bin/transcribe-quantize", str(reference), str(target),
-                            "--quant", "Q4_K_M"], check=True)
-        manifest = {"format": 1, "name": f"Voxtral Mini 3B {name} Q4_K_M",
-                    "base": "mistralai/Voxtral-Mini-3B-2507", "runtime": "transcribe.cpp",
-                    "files": [{"path": "model.gguf", "bytes": target.stat().st_size, "sha256": export.sha256(target)}],
-                    "trained_on": [Path(trained["export"]["path"]).name], "heldout_wer": None, "created_at": models.now_iso(),
-                    "training": {"adapter": name, "base_revision": revision, "quantization": "Q4_K_M",
-                                 "adapter_sha256": adapter_digest,
-                                 "converter_revision": TRANSCRIBE_REVISION}}
-        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        stage.rename(package)
-        return manifest
-    finally:
-        volume.commit()
+    with tempfile.TemporaryDirectory() as tmp:
+        merged = Path(tmp) / "merged"
+        _, model_cls = models.hf_classes(models.BASES[base])
+        model = model_cls.from_pretrained(models.base_dir(base), dtype=torch.bfloat16)
+        model = PeftModel.from_pretrained(model, adapter)
+        # Includes the adapted audio encoder AND language decoder.
+        model.merge_and_unload(safe_merge=True).save_pretrained(merged, save_original_format=True, max_shard_size="5GB")
+        # The converter consumes upstream (Transformers 4) names/config.
+        # Transformers 5 restores checkpoint names when saving, but writes
+        # a newer config schema. Retain the exact original architecture,
+        # frontend and tokenizer instead of reserializing those assets.
+        for filename in ("config.json", "preprocessor_config.json", "tekken.json"):
+            shutil.copyfile(models.base_dir(base) / filename, merged / filename)
+        del model
+        import gc
+        gc.collect()
+        reference = Path(tmp) / "model-BF16.gguf"
+        subprocess.run(["python", "/opt/transcribe/scripts/convert-voxtral.py", str(merged), str(reference),
+                        "--repo-id", trained["base_repo"], "--variant", "voxtral-mini-3b-2507"], check=True)
+        target = stage / "model.gguf"
+        subprocess.run(["/opt/transcribe/build/bin/transcribe-quantize", str(reference), str(target),
+                        "--quant", "Q4_K_M"], check=True)
+    manifest = {"format": 1, "name": f"Voxtral Mini 3B {name} Q4_K_M",
+                "base": "mistralai/Voxtral-Mini-3B-2507", "runtime": "transcribe.cpp",
+                "files": [{"path": "model.gguf", "bytes": target.stat().st_size, "sha256": export.sha256(target)}],
+                "trained_on": [Path(trained["export"]["path"]).name], "heldout_wer": None, "created_at": models.now_iso(),
+                "training": {"adapter": name, "base_revision": revision, "quantization": "Q4_K_M",
+                             "adapter_sha256": adapter_digest,
+                             "converter_revision": TRANSCRIBE_REVISION}}
+    (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    stage.rename(package)
+    return manifest
 
 
 def export_voxtral(name: str) -> Path:
@@ -159,14 +165,13 @@ def train(folder: Path, base: str, name: str, *, log=print, **options) -> dict:
             log(f"'{name}' is already trained: {local_dir}")
             return manifest
     takes, skipped = export.read(folder)
-    train_rows, dev_rows, heldout_rows, skipped["near_dev_or_heldout"] = export.prepare(takes)
-    log(f"uploading the audio of {len(train_rows)} training, {len(dev_rows)} dev and {len(heldout_rows)} held-out takes…")
-    selection = {"export": {"path": str(folder.expanduser().resolve()), "manifest_sha256": export.fingerprint(folder)},
-                 "skipped": skipped, **{k: [{"id": t["id"], "text": t["text"]} for t in rows]
-                                         for k, rows in (("train", train_rows), ("dev", dev_rows), ("heldout", heldout_rows))}}
+    selection, selected = export.select(
+        takes, skipped, {"path": str(folder.expanduser().resolve()), "manifest_sha256": export.fingerprint(folder)})
+    log(f"uploading the audio of {len(selection['train'])} training, {len(selection['dev'])} dev and "
+        f"{len(selection['heldout'])} held-out takes…")
     with volume.batch_upload(force=True) as batch:
         batch.put_file(io.BytesIO(json.dumps(selection).encode()), f"data/{base}-{name}/takes.json")
-        for take in train_rows + dev_rows + heldout_rows:
+        for take in selected:
             batch.put_file(io.BytesIO(take["wav"]), f"data/{base}-{name}/{take['id']}.wav")
     log(f"training on a Modal {GPU}; it keeps running if this terminal closes (rerun this command to fetch the result)")
     with modal.enable_output(), app.run(detach=True):

@@ -4,7 +4,8 @@ import FennecKit
 import SwiftUI
 
 /// Models (spec › Models): who listens, how well each hears this speaker, who combines, and the speaker's own model, in
-/// one table or one chart. Tune… opens Tune; Train your own model… opens today's closest screens until its wizard exists.
+/// one table or one chart. Tune… opens Tune and Train your own model… its wizard; Export for training… and Import a trained
+/// model… are fennec-trainer's command-line way.
 struct ModelsView: View {
     @ObservedObject var dictation: Dictation
     @ObservedObject var models: Models
@@ -19,6 +20,8 @@ struct ModelsView: View {
     @State private var scoredOn = TestSet.dictationsID
     @State private var fair: [String: Score] = [:]
     @State private var heard: [String: Score] = [:]
+    /// For each of the speaker's own models with held-out dictations, not in use: the models in use on the same dictations.
+    @State private var against: [String: [String: Score]] = [:]
     @State private var cost: Double?
     @State private var editingPrompt = false
     @State private var removing: Model?
@@ -26,7 +29,7 @@ struct ModelsView: View {
     @AppStorage(DefaultsKey.combining) private var combining = "openai"
 
     private var paused: Bool { dictation.key == .rejected || dictation.key == .noCredit }
-    /// The speaker's model is scored on dictations after it was made.
+    /// The speaker's model is scored on dictations after it was made, and on those held out from its training.
     private var since: [String: String] { scoredOn == TestSet.dictationsID ? models.own.mapValues(\.created_at) : [:] }
     private var inUse: [Model] { models.active }
     private func matches(_ model: Model) -> Bool { search.isEmpty || "\(model.name) \(model.labName)".localizedCaseInsensitiveContains(search) }
@@ -46,8 +49,9 @@ struct ModelsView: View {
             HStack(spacing: Spacing.s) {
                 Text("Models").font(.windowTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
+                Button("Export for training…") { do { try exportForTraining(dictation.store) } catch { self.error = error.localizedDescription } }.buttonStyle(FennecButtonStyle())
                 Button("Import a trained model…", action: importModel).buttonStyle(FennecButtonStyle()).disabled(models.importing)
-                Button("Train your own model…") { trainYourOwnModel(dictation.store) }.buttonStyle(FennecButtonStyle())
+                Button("Train your own model…") { Navigate.to(.train) }.buttonStyle(FennecButtonStyle())
                 Button("Tune…") { Navigate.to(.tune) }.buttonStyle(FennecButtonStyle(dictation.history.contains(where: \.scores) ? .primary : .secondary))
             }
             if dictation.key == .rejected {
@@ -68,7 +72,9 @@ struct ModelsView: View {
         .sheet(isPresented: $editingPrompt) { PromptEditor(root: dictation.store.root) }
         .confirmationDialog(removing.map { $0.isOwn ? "Remove \($0.name)?" : "Remove the download of \($0.name)?" } ?? "",
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { model in
-            Button("Remove", role: .destructive) { models.remove(model) }
+            Button("Remove", role: .destructive) {
+                models.remove(model) { if model.isOwn { try? dictation.store.forgetHeldout(model: model.id) } }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { model in
             Text(model.isOwn ? "Its files are removed. Your recordings and what it heard are kept." : "You can download it again later.")
@@ -99,7 +105,7 @@ struct ModelsView: View {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     Section {
                         heading("Transcribing every dictation", info: scoredOn == TestSet.dictationsID
-                                ? "Compared on the same \(fair.values.first?.count ?? 0) dictations\(models.own.keys.contains { models.enabled.contains($0) } ? ", all made since your own model was trained, so none is scored on speech it learned from" : ""). Under 30 dictations a score is marked early: too few to trust."
+                                ? "Compared on the same \(fair.values.first?.count ?? 0) dictations\(models.own.keys.contains { models.enabled.contains($0) } ? ", none of them speech your own model learned from" : ""). Under 30 dictations a score is marked early: too few to trust."
                                 : "Every model heard the same phrases of this test set.")
                         ForEach(inUse.filter(matches)) { row($0, on: true) }
                         if models.memory > Int64(ProcessInfo.processInfo.physicalMemory) {
@@ -173,7 +179,8 @@ struct ModelsView: View {
             }.buttonStyle(.plain).overlay(alignment: .top) { if !open { Divider().padding(.leading, 52) } }
                 .accessibilityElement(children: .contain).accessibilityLabel("\(model.name), details").accessibilityValue(open ? "Open" : "")
             if open {
-                ModelDetails(dictation: dictation, models: models, model: model, score: score, unit: unit, package: models.own[model.id], remove: { removing = model })
+                ModelDetails(dictation: dictation, models: models, model: model, score: score, unit: unit, package: models.own[model.id],
+                             against: against[model.id], remove: { removing = model })
                     .padding(.leading, 52).padding(.vertical, Spacing.s).id(model.id + "-details")
             }
         }.id(model.id)
@@ -256,6 +263,10 @@ struct ModelsView: View {
             scoredOn = try dictation.store.testSets().first { $0.count > 0 }?.id ?? TestSet.dictationsID
             fair = try dictation.store.scores(models: inUse.map(\.id) + [Store.guess], sets: [scoredOn], since: since)
             heard = try dictation.store.scores(models: (cloudOff + localOff).map(\.id), fair: false, sets: [scoredOn], since: since)
+            against = [:]
+            for id in try dictation.store.heldoutTakes(since: since).keys where scoredOn == TestSet.dictationsID && heard[id]?.wer != nil {
+                against[id] = try dictation.store.scores(models: [id] + inUse.map(\.id) + [Store.guess], since: since)
+            }
             cost = try dictation.store.combiningCost(method: combining)
         } catch { self.error = error.localizedDescription }
     }
@@ -276,12 +287,26 @@ private struct ModelDetails: View {
     let score: Score?
     let unit: String
     let package: ModelPackage?
+    /// For the speaker's model with held-out dictations, not in use: it and the models in use on the same dictations.
+    let against: [String: Score]?
     let remove: () -> Void
     var body: some View {
         let reasons = models.limitations(model)
         VStack(alignment: .leading, spacing: Spacing.s) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Spacing.l, verticalSpacing: 6) {
-                line("On your \(unit)", score.flatMap { s in s.wer.map { "\(percent($0)) wrong over \(s.count) \(unit)\(package == nil ? "" : ", none it learned from")" } } ?? "Not tried yet")
+                GridRow {
+                    Text("On your \(unit)").foregroundStyle(Palette.secondaryLabel)
+                    HStack(spacing: 4) {
+                        Text(score.flatMap { s in s.wer.map { "\(percent($0)) wrong over \(s.count) \(unit)\(package == nil ? "" : ", none it learned from")" } } ?? "Not tried yet").textSelection(.enabled)
+                        if (score?.heldout ?? 0) > 0 { InfoButton("Includes dictations held out from its training. It never learned from them.") }
+                    }
+                }
+                if let against, let count = against[model.id]?.count, count > 0 {
+                    line("On the same \(count)", ([model.id] + models.active.map(\.id) + [Store.guess]).compactMap { id in
+                        against[id]?.wer.map { "\(id == model.id ? "This model" : id == Store.guess ? "Combined" : models.catalog.first { $0.id == id }?.name ?? id) \(percent($0))" }
+                    }.joined(separator: " · "))
+                }
+                if let comparing = dictation.comparing, comparing.model == model.id { line("Now", "Comparing on held-out dictations \(comparing.done) of \(comparing.of)") }
                 if let package {
                     let learned = Suggestions(recordings: dictation.history, own: [.init(id: model.id, name: package.name, createdAt: package.created_at, on: true)]).learnedFrom
                     let date = (try? Date(package.created_at, strategy: .iso8601))?.formatted(date: .abbreviated, time: .omitted) ?? package.created_at

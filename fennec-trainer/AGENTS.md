@@ -16,7 +16,10 @@ before changing a command, and keep it in sync.
 It talks to the app only through formats the
 [app spec](../fennec-mac/docs/spec.md#exchange-with-fennec-trainer)
 owns: the app's training export comes in and a `.fennecmodel` package goes
-out, both through the one command, `fennec-train`.
+out, through the one command, `fennec-train`. A Fennec server trains through
+the same code over HTTPS: the
+[server interface](docs/fine-tuning.md#the-server-interface), which this
+project owns, deployed as a Modal app.
 
 ## Code map
 
@@ -28,26 +31,37 @@ what the container runs, at `uv.lock`'s versions.
 - `cli.py`: the command: trains, then packages.
 - `export.py`: reads and validates a Fennec training export in place,
   converts each take to 16 kHz mono in memory, and splits the takes into
-  train, dev and held-out (on the Mac).
+  train, dev and held-out (on the Mac, or in the server interface's container).
 - `evaluate.py`: text normalization for scoring.
 - `models.py`: the three bases (one table: repo, family, LoRA layers, the
   whisper.cpp file), how to run them, and where bases, adapters and packages
   live.
 - `finetune.py`: LoRA training (in the container).
-- `package.py`: the Whisper package's whisper.cpp merge (on the Mac).
+- `package.py`: the Whisper package's whisper.cpp merge (on the Mac, or in a
+  server run's container).
 - `align.py`: cuts training takes over Whisper's 30 seconds in pauses, by
   force-aligning the corrected text to the audio.
 - `gpu.py`: training and the Voxtral export on Modal: what is uploaded, the
   remote functions, fetching their results, and skipping training when the
   adapter is already here.
+- `server.py`: the server interface: one HTTPS endpoint (takes, freezing,
+  runs, signed download links, session deletion) and the run's GPU function,
+  which trains and packages with the modules above.
+- `deploy.py`: `python -m fennec_trainer.deploy --app NAME` deploys
+  `server.py` with the secret in `FENNEC_TRAINER_SECRET`.
 
 Tests read small synthetic exports (`tests/conftest.py`) and use a fake Modal
-volume; they need no keys, models or network.
+volume; they need no keys, models or network. `tests/live_server.py` is the
+server interface's live check on Modal; it costs credit and pytest never
+collects it.
 
 Adapters (`finetunes/`), packages (`fennec/`) and whisper.cpp bases
 (`whispercpp/`) live in `FENNEC_TRAINER_HOME`, default `~/fennec-trainer`. On
 the Modal volume `fennec-trainer` the same folders sit under `models/`, beside
-`models/hf/` (base models) and each run's takes in `data/`.
+`models/hf/` (base models) and each run's takes in `data/`. A server
+session's volume `<app>-<session_id>` holds `takes/`, `data/`, `finetunes/`
+and `fennec/`; the app's base cache `<app>-bases` holds `hf/` and
+`whispercpp/`.
 
 ## Rules
 
@@ -61,6 +75,8 @@ the Modal volume `fennec-trainer` the same folders sit under `models/`, beside
   root cause.
 - Never simplify away: input validation, error handling that prevents data
   loss, security, or anything the spec asks for.
-- Exports and adapters are never changed, overwritten or deleted.
+- Exports and adapters the CLI writes are never changed, overwritten or
+  deleted. A server session's volume, its adapters included, is deleted
+  whole when the session ends: only the downloaded package outlives it.
 - Credentials (Hugging Face, Modal) stay in those tools' own login files,
   never the repo.

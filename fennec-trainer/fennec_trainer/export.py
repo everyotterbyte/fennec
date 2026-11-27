@@ -63,21 +63,32 @@ def read(folder: Path) -> tuple[list[dict], dict]:
                 if (not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts
                         or not relative.startswith("audio/") or not (folder / relative).resolve().is_relative_to(folder)):
                     raise ValueError(f"Unsafe processed_audio path for {identifier}")
-                info = sf.info(folder / relative)
-                if info.format != "WAV" or info.frames <= 0 or info.subtype not in ("PCM_16", "PCM_24", "PCM_32"):
-                    raise ValueError(f"Expected a nonempty PCM WAV: {relative}")
+                check_wav(folder / relative, relative)
             entries.append((identifier, text, relative))
     takes, skipped = [], {"silent": 0, "no_processed_audio": 0}
     for identifier, text, relative in entries:
         if relative is None:
             skipped["no_processed_audio"] += 1
             continue
-        data, rate = sf.read(folder / relative, dtype="float32", always_2d=True)
-        if not data.any():  # digital silence: a disconnected mic
+        if (wav := load_16k(folder / relative)) is None:
             skipped["silent"] += 1
             continue
-        takes.append({"id": identifier, "text": text, "wav": _to_16k(data, rate)})
+        takes.append({"id": identifier, "text": text, "wav": wav})
     return takes, skipped
+
+
+def check_wav(source, label: str) -> None:
+    """A path or file object must hold a nonempty PCM WAV."""
+    info = sf.info(source)
+    if info.format != "WAV" or info.frames <= 0 or info.subtype not in ("PCM_16", "PCM_24", "PCM_32"):
+        raise ValueError(f"Expected a nonempty PCM WAV: {label}")
+
+
+def load_16k(source) -> bytes | None:
+    """A checked WAV (path or file object) as 16 kHz mono WAV bytes, or None
+    for digital silence (every sample zero: a disconnected mic)."""
+    data, rate = sf.read(source, dtype="float32", always_2d=True)
+    return _to_16k(data, rate) if data.any() else None
 
 
 def _to_16k(data, rate: int) -> bytes:
@@ -121,3 +132,13 @@ def prepare(takes: list[dict]) -> tuple[list[dict], list[dict], list[dict], int]
     if not train or not split["dev"] or not split["heldout"]:
         raise ValueError(f"Too few usable takes ({len(takes)}) to fill training, dev and held-out; export more dictations.")
     return train, split["dev"], split["heldout"], len(split["train"]) - len(train)
+
+
+def select(takes: list[dict], skipped: dict, source: dict) -> tuple[dict, list[dict]]:
+    """The `takes.json` training reads (the slices' IDs and texts, where the
+    takes came from, the skips) and the takes it lists, in slice order."""
+    train, dev, heldout, skipped["near_dev_or_heldout"] = prepare(takes)
+    selection = {"export": source, "skipped": skipped,
+                 **{k: [{"id": t["id"], "text": t["text"]} for t in rows]
+                    for k, rows in (("train", train), ("dev", dev), ("heldout", heldout))}}
+    return selection, train + dev + heldout

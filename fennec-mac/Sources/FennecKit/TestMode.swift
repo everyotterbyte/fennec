@@ -10,6 +10,13 @@ public enum TestMode {
     public static let home = environment["FENNEC_TEST_HOME"]
     /// A folder of WAVs the microphone plays instead, one per recording, in filename order.
     public static let audio = home == nil ? nil : environment["FENNEC_TEST_AUDIO"]
+    /// A Fennec server's address and key, saved at launch as Connect saves them (the key in memory), so a test run reaches
+    /// a server without typing them.
+    public static let serverURL = home == nil ? nil : environment["FENNEC_SERVER_URL"]
+    public static let serverKey = home == nil ? nil : environment["FENNEC_SERVER_KEY"]
+    /// A file that gets the session page's newest one-time link instead of the browser, so a test run's own browser
+    /// (Playwright) opens the page the hand-off made.
+    public static let pageLinks = home == nil ? nil : environment["FENNEC_PAGE_LINKS"]
     static let keys = Mutex<[String: String]>([:])
 }
 

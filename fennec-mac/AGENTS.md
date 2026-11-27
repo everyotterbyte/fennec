@@ -13,8 +13,11 @@ check. The [README](README.md) has the build and test commands.
 
 Fine-tuned models come from [fennec-trainer](../fennec-trainer/):
 the app exports dictations for training and imports the `.fennecmodel`
-package it makes. The formats are in the spec's
-[Exchange with fennec-trainer](docs/spec.md#exchange-with-fennec-trainer).
+package it makes, or sends them to the speaker's
+[Fennec server](../fennec-server/), which trains with it, and collects the
+fixes and models from there. The formats are in the spec's
+[Exchange with fennec-trainer](docs/spec.md#exchange-with-fennec-trainer);
+the server's API is in [its spec](../fennec-server/docs/spec.md#the-api).
 
 ## Code map
 
@@ -29,8 +32,14 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     helpers and crash recovery. Its extensions: `Store+Recordings.swift`,
     recordings (with their use and To check flag), transcripts, finals and
     older corrections; `Store+Scoring.swift`, results, scores, words you had
-    to fix and the test sets; `Store+Export.swift`, the export, deletion and
-    its journal.
+    to fix, the test sets and the speaker's models' held-out dictations; `Store+Export.swift`, the export, deletion and
+    its journal; `Store+Server.swift`, a Fennec server session's takes and
+    their versions, its uploads and the takes to withdraw, applying its
+    changes, their confirmations and conflicts, and the models collected.
+  - `Server.swift`: Fennec server's API client (`ServerClient`), the
+    HTTPS-or-this-Mac rule (`ServerAddress`), the session's manifest
+    (`SessionManifest`) and resumable, checksummed model downloads
+    (`RangeDownload`).
   - `Suggestions.swift`: what is worth doing next (Dictate, Turn on, Train,
     Tune) and its thresholds.
   - `Audio.swift`: WAV writing, resampling and processed audio.
@@ -42,8 +51,15 @@ with a stable identity so macOS keeps its permission grants across rebuilds
   - `Network.swift`, `Downloads.swift`: cloud speech providers and LLMs with
     bounded retries, key checks (Setup's `OpenRouterKey`), and checksummed
     model downloads.
-  - `TestMode.swift` (debug builds only): the test-run switches, in-memory
-    keys and `Cassette`, the provider calls recorded once and replayed.
+  - `TestMode.swift` (debug builds only): the test-run switches (a Fennec
+    server among them), in-memory keys and `Cassette`, the provider calls
+    recorded once and replayed. `TestDictations.swift` (debug builds only):
+    the synthetic dictations of `--seed-dictations <folder>`, spoken by `say`
+    and recorded through the store, for Train's scenario and by-hand runs.
+  - `TrainerSplit.swift`, `TrainerSpellings.swift`: fennec-trainer's split of
+    a take by its text, with Whisper's English normalizer and spelling list
+    ported, so Fennec can tell a model's held-out dictations without a
+    server; change it only together with the trainer.
   - `Scoring.swift`, `Combiner.swift`: strict and normalized WER, word
     alignment and word-level consensus (`Words`), `TestResults` (each
     model's results on a take), `VoiceRanking` (Setup's and Tune's live
@@ -55,21 +71,22 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     screens send the person: a window or a section of the Fennec window),
     `DefaultsKey` (every preference key), and `--check-installation`. `FoxIcon.swift`: the menu
     bar's fox.
-  - `Dictation.swift`: the dictation flow: states, problems, combining, and
-    walking, picking and undoing the review's marks.
+  - `Dictation.swift`: the dictation flow: states, problems, combining,
+    walking, picking and undoing the review's marks, batches of past
+    dictations, and the speaker's models run on their held-out dictations.
   - `DesignSystem.swift`: the style guide's colour (`Palette`), spacing,
     radius and type tokens, `FennecTheme`, the shared components every
     screen is built from and the number formats; colours come from
     `Palette` or the system, never literals.
   - `Gallery.swift` (debug builds only): `--gallery <dir>` renders every
-    component and Setup's, Tune's, the panel's and the window's screens to
-    PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
+    component and Setup's, Tune's, Train's, the panel's and the window's
+    screens to PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
     `.build/debug/Fennec --gallery <dir>`.
   - `Wizard.swift`: `WizardWindow`, the frame Setup and the wizards share,
     `WizardPoint`, the microphone row and picker, and `RecordingColumn`.
   - `Recorder.swift`: capture behind the `AudioCapture` protocol, and in
     debug builds `FileCapture`, the test runs' microphone fed from WAVs.
-  - `Models.swift`: enabled models and the local queue.
+  - `Models.swift`: enabled models and the local queue (a dictation first).
   - `Setup.swift`, `SetupViews.swift`: Setup's steps, the voice test's
     introduction, session and Results, and the key check.
     `ExplainerView.swift`: the explainer's locked-down web view.
@@ -88,10 +105,13 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     for the marks' underlines and `LineClipView` for whole-line scrolling.
   - `LibraryView.swift`: the Fennec window: its sidebar and routing.
     `HomeView.swift`: Home.
-  - `Need.swift`: `Need`, the problems Home, the menu and the badge show;
-    what each suggestion says and does; Export for training; and
-    `trainYourOwnModel`, which stands in for the unbuilt Train wizard (the
-    export or Record training speech).
+  - `Need.swift`: `Need`, the problems Home, the menu and the badge show
+    (a server session about to expire among them); what each suggestion says
+    and does; and Export for training.
+  - `Train.swift`, `TrainViews.swift`: Train your own model with a Fennec
+    server: Connect, Send, the hand-off to the session's page, Collect, Which
+    text is right? and Done; `Train` also sends, pulls fixes and watches the
+    session while Fennec runs.
   - `DictationsView.swift`: Dictations: list, detail, To check, player,
     error marks, Delete sheet.
   - `ModelsView.swift`: Models: the table, row details, the Swift Charts
@@ -104,15 +124,18 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     as native paths and animated.
   - `Prompts.swift`: the bundled and saved combining prompts.
   - `Resources/`: the catalog, the combining prompt, the test and training
-    sets, Ruby's rig and artwork, and the runtimes' licences.
+    sets, Ruby's rig and artwork, and the runtimes' and Whisper normalizer's licences.
 - `Scenarios/`: end-to-end visual runs of the debug app with XCUITest
   (an Xcode project with only a UI test target, `run.sh` and the
   cassettes); on demand only, never in CI ([spec](docs/spec.md#scenarios)).
+  `TrainScenario.swift` runs against fennec-server's Docker setup, with
+  `fennec-server/scripts/scenario-web.ts` driving the page in the same run.
   `review.py` opens a run for a person to comment on; the spec says how to
   act on its `comments.json`.
 - `Tests/FennecKitTests/`: Swift Testing suites with fake capture, fake
   models and mocked URL loading. They need no keys, downloads or microphone.
-  `Fixtures.swift` has what they share: a store in a temporary folder
+  `ServerTests.swift` answers the server's API and file store from
+  memory. `Fixtures.swift` has what they share: a store in a temporary folder
   (`DataFixture`), the app on it (`AppFixture`), the voice test's fake
   models (`SetupFixture`), `FakeCapture` and `wait`.
 
@@ -138,7 +161,8 @@ The app keeps its database, recordings and models in its own data folder
 ([spec](docs/spec.md#data)) and never reads fennec-trainer's data. A debug
 build honours `FENNEC_TEST_HOME` (an absolute path) as an isolated data
 root, with keys in memory and no global shortcut, so parallel checks never
-touch real dictations, keys or the installed app; `sh build.sh debug` gives
+touch real dictations, keys or the installed app; with it,
+`FENNEC_SERVER_URL` and `FENNEC_SERVER_KEY` connect it to a Fennec server; `sh build.sh debug` gives
 the debug app its own bundle identifier and so its own preferences. Tests
 use temporary roots. Scenario runs add a file-fed microphone and the
 provider cassette ([spec](docs/spec.md#scenarios)).

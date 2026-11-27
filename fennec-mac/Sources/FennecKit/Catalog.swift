@@ -134,7 +134,8 @@ public enum ModelFiles {
         guard !base.requiredFiles.isEmpty, base.requiredFiles.allSatisfy(names.contains) else { throw FennecError("The package is missing files required by \(manifest.runtime).") }
         return manifest
     }
-    public static func importPackage(_ source: URL, root: URL, catalog: [Model], existingNames: [String]) throws -> (ModelPackage, URL) {
+    /// `move`: the source is Fennec's own download, so its files are moved in rather than copied.
+    public static func importPackage(_ source: URL, root: URL, catalog: [Model], existingNames: [String], move: Bool = false) throws -> (ModelPackage, URL) {
         let manifest = try validate(source, catalog: catalog, existingNames: existingNames)
         let destination = root.appendingPathComponent("imported-\(UUID().uuidString).fennecmodel")
         let stage = root.appendingPathComponent(".import-\(UUID().uuidString)")
@@ -143,7 +144,8 @@ public enum ModelFiles {
         for file in manifest.files {
             let target = try child(file.path, in: stage)
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: child(file.path, in: source), to: target)
+            if move { try FileManager.default.moveItem(at: child(file.path, in: source), to: target) }
+            else { try FileManager.default.copyItem(at: child(file.path, in: source), to: target) }
         }
         try JSONEncoder().encode(manifest).write(to: stage.appendingPathComponent("manifest.json"), options: .atomic)
         _ = try validate(stage, catalog: catalog, existingNames: existingNames)

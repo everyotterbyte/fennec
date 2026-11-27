@@ -12,14 +12,14 @@ muscular dystrophy. [core.md](../core.md) says what it is for and how it works.
   from all the transcripts. You correct the suggestion and it is pasted.
 - **Your voice, measured.** Setup's voice test runs your speech through every
   model and picks the ones that hear you best.
-- **Your own model.** Corrected dictations export as training data for a
-  fine-tuned model of your voice, trained with
-  [fennec-trainer](../fennec-trainer/) and
-  imported back into Fennec.
+- **Your own model.** Train your own model sends your corrected dictations
+  to your own [Fennec server](../fennec-server/), where you check them and
+  train a model of your voice; Fennec brings back your fixes and the model.
+  Or export them for [fennec-trainer](../fennec-trainer/)'s command line and
+  import the model it makes.
 
-Everything but the Train your own model wizard is built. The live checks
-still open are the unticked items in the spec's
-[Acceptance criteria](docs/spec.md#acceptance-criteria).
+Everything is built. The live checks still open are the unticked items in
+the spec's [Acceptance criteria](docs/spec.md#acceptance-criteria).
 
 ## Build
 
@@ -38,7 +38,9 @@ Copy the app to Applications before granting permissions:
 `ditto .build/Fennec.app /Applications/Fennec.app`.
 
 You need an [OpenRouter](https://openrouter.ai) key for the cloud speech
-models and the combining LLM. Keys live only in the Keychain.
+models and the combining LLM. Keys live only in the Keychain. Training a
+model of your voice needs a [Fennec server](../fennec-server/) running; enter
+its address and key in Train your own model.
 
 ## Use
 
@@ -58,7 +60,15 @@ the app build on a self-hosted Mac only for branches of this repository; a
 pull request from a fork gets only the secret and link checks, so run both
 commands locally before opening one. `sh Scenarios/run.sh voice-test` (or
 `dictation`, `training-speech`) drives a debug build end to end for a video
-and screenshots; it takes over the screen.
+and screenshots; it takes over the screen. To point a debug build
+(`sh build.sh debug`) at a Fennec server, launch it with
+`FENNEC_TEST_HOME=<empty folder>`, `FENNEC_SERVER_URL=http://127.0.0.1:3211`
+and `FENNEC_SERVER_KEY=<key>`; `.build/FennecDebug.app/Contents/MacOS/Fennec
+--seed-dictations <empty folder>` fills such a folder with synthetic
+dictations first. `sh Scenarios/run.sh train` runs the app, a
+[Fennec server](../fennec-server/README.md#with-the-mac-app-and-the-trainer)
+in Docker and its page together, with a fake trainer, or the real one
+(fennec-trainer on Modal) with `--real-trainer`.
 
 - [Spec](docs/spec.md): what the app does, screen by screen.
 - [Style guide](docs/style-guide.md): how it looks and talks.

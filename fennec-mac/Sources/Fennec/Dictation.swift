@@ -11,7 +11,10 @@ final class Dictation: ObservableObject {
     enum Problem: Equatable { case microphone, offline, keyRejected, noCredit }
     /// A model's progress: Waiting, Running, Done or Failed, with its latency or a short reason, and the full error.
     struct Chip: Identifiable { let model: Model; var status: String; var value = ""; var detail = ""; var id: String { model.id } }
-    @Published var phase = Phase.idle
+    @Published var phase = Phase.idle { didSet { if phase == .idle, oldValue != .idle { idleSince = Date() } } }
+    /// When the last dictation or batch ended; background work on this Mac starts only after `quiet` seconds of it.
+    private(set) var idleSince = Date()
+    var quiet = 5.0
     @Published var text = "" { didSet { if text != oldValue { replacedRange = nil; highlighted = nil; relocate() } } }
     @Published var message = ""
     @Published var levels = [Double](repeating: -60, count: 129)
@@ -22,8 +25,14 @@ final class Dictation: ObservableObject {
     /// The OpenRouter key as its last check or dictation found it: nil before either; `.rejected` and `.noCredit` are problems.
     @Published var key: OpenRouterKey.Status?
     @Published private(set) var suggestions = Suggestions(recordings: [])
+    /// When Fennec server deletes a session with fixes or models not yet in Fennec, from a day before (Train sets it).
+    @Published var serverExpiring: Date?
     var busy: Bool { !inFlight.isEmpty }
-    @Published private(set) var backfilling = false
+    @Published private(set) var backfilling = false { didSet { if oldValue, !backfilling { idleSince = Date() } } }
+    /// The speaker's own model being run on its held-out dictations, and how far it got.
+    @Published private(set) var comparing: (model: String, done: Int, of: Int)?
+    private var comparison: Task<Void, Never>?
+    private var compareAgain = false
     private var backfillCost = 0.0
     private(set) var cancelBackfillRequested = false
     private var lastBackfillHistoryRefresh = Date.distantPast
@@ -93,6 +102,8 @@ final class Dictation: ObservableObject {
         try store.recover()
         if !store.recoveryErrors.isEmpty { message = "A recording needs recovery attention. Its files are kept; see Dictations." }
         try loadHistory()
+        // A model imported from a package is compared on its held-out dictations at once.
+        self.models.imported = { [weak self] in self?.compareHeldout() }
         modelObserver = self.models.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         // Importing, removing or turning on a model of your voice changes Turn on and Train; the publishers deliver new values before they are stored.
         packageObserver = self.models.$packages.combineLatest(self.models.$enabled).dropFirst().sink { [weak self] packages, enabled in
@@ -213,6 +224,70 @@ final class Dictation: ObservableObject {
         } catch {}
         return backfillCost
     }
+    /// Runs each of the speaker's own models on its held-out dictations (spec › Models) that still score and have no
+    /// answer of it, one at a time on this Mac, each only after a few quiet seconds without a dictation or a batch. A
+    /// model not in use is loaded for it (when it fits in memory beside the models in use) and the batch holds it
+    /// loaded until it is done; a model removed meanwhile stops. A failure is saved like any result and asked again at
+    /// the next run: at launch, or when new held-out dictations arrive.
+    func compareHeldout() {
+        guard comparison == nil else { compareAgain = true; return }
+        comparison = Task {
+            repeat {
+                compareAgain = false
+                let since = models.own.mapValues(\.created_at)
+                // Texts the trainer's rule has yet to slice, sliced off the main actor first (normalizing is slow).
+                if let texts = try? store.unslicedTexts(since: since), !texts.isEmpty {
+                    store.addSlices(await Task.detached(priority: .utility) {
+                        Dictionary(uniqueKeysWithValues: texts.map { ($0, TrainerSlice.of(String(decoding: $0, as: UTF8.self))) })
+                    }.value)
+                    refreshHistory()
+                }
+                for (id, held) in ((try? store.heldoutTakes(since: since)) ?? [:]).sorted(by: { $0.key < $1.key }) {
+                    await compare(id, on: held)
+                }
+            } while compareAgain
+            comparison = nil; comparing = nil
+        }
+    }
+    private func compare(_ id: String, on held: Set<String>) async {
+        guard let model = models.catalog.first(where: { $0.id == id }), models.limitations(model).isEmpty, fits(model),
+              let takes = try? store.testRecordings(sets: [TestSet.dictationsID]).filter({ held.contains($0.id) }),
+              let done = try? store.resulted(takes.map(\.id), succeeded: true) else { return }
+        let todo = takes.filter { done[$0.id]?.contains(id) != true }
+        guard !todo.isEmpty else { return }
+        comparing = (id, takes.count - todo.count, takes.count)
+        await models.local.hold(id)
+        // Removed or cancelled meanwhile: it stops, checked while it waits too.
+        func gone() -> Bool { Task.isCancelled || models.directory(model) == nil || !models.catalog.contains { $0.id == id } }
+        var failures = 0, loaded = false
+        for take in todo {
+            while !gone(), phase != .idle || backfilling || Date().timeIntervalSince(idleSince) < quiet { try? await Task.sleep(for: .milliseconds(500)) }
+            guard !gone(), let directory = models.directory(model) else { break }
+            if !loaded, inferenceOverride == nil {
+                // Asked again just before the load: turned off since, or other models loaded meanwhile.
+                guard fits(model) else { break }
+                do { try await models.local.prepare(model, directory: directory); loaded = true } catch { break }
+            }
+            // On the audio the models in use heard: new audio would hide their answers. A store failure stops it.
+            let processed: (id: Int64, path: String, duration: Double)?
+            do { processed = try store.latestProcessed(take.id) } catch { break }
+            if processed != nil {
+                if let input = try? await prepare(take) {
+                    // Its answer or failure is saved; only saving it can throw.
+                    do { failures = try await transcribe(model, input: input).error == nil ? 0 : failures + 1 } catch { break }
+                } else { failures += 1 }
+                if failures == 3 { break }
+            }
+            comparing = (id, (comparing?.done ?? 0) + 1, takes.count)
+        }
+        await models.local.release(id)
+        if !models.enabled.contains(id) { await models.local.unload(id) }
+        comparing = nil; refreshHistory()
+    }
+    /// A model in use is loaded already; another must fit in memory beside the models in use on this Mac.
+    private func fits(_ model: Model) -> Bool {
+        models.enabled.contains(model.id) || models.memory + (model.memory ?? 0) <= Int64(ProcessInfo.processInfo.physicalMemory)
+    }
     struct BatchInput: Sendable {
         let take: Recording
         let models: Set<String>
@@ -248,7 +323,7 @@ final class Dictation: ObservableObject {
         do {
             let ask = { @MainActor @Sendable [self] () async throws -> Inference in
                 if let inferenceOverride { return try await inferenceOverride(model, input.audio) }
-                if model.isLocal { return try await models.queue.transcribe(model, audio: input.audio, apple: models.apple, local: models.local) }
+                if model.isLocal { return try await models.queue.transcribe(model, audio: input.audio, apple: models.apple, local: models.local, live: live) }
                 guard let provider = model.provider, let key = try Keys.get(provider) else { throw FennecError("Needs key") }
                 return try await CloudSpeech.transcribe(model, audio: input.audio, key: key, duration: input.duration, http: live ? HTTP() : HTTP(timeout: max(90, min(300, input.duration * 2))))
             }
@@ -488,7 +563,7 @@ final class Dictation: ObservableObject {
     }
     /// Most trusted first: the speaker's own fine-tuned models, then the fewest words wrong on dictations.
     private func ranked(_ inputs: [Transcript]) -> [Int] {
-        let wer = ((try? store.scores(models: inputs.map(\.model), fair: false)) ?? [:]).compactMapValues(\.wer)
+        let wer = ((try? store.scores(models: inputs.map(\.model), fair: false, since: models.own.mapValues(\.created_at))) ?? [:]).compactMapValues(\.wer)
         func rank(_ i: Int) -> (Int, Double, Int) { (Model.isOwn(inputs[i].model) ? 0 : 1, wer[inputs[i].model] ?? .infinity, i) }
         return inputs.indices.sorted { rank($0) < rank($1) }
     }
@@ -503,7 +578,7 @@ final class Dictation: ObservableObject {
         return try await Combiner.run(method: method, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: direct)
     }
     private func labelled(_ inputs: [Transcript]) throws -> String {
-        let scores = try store.scores(models: inputs.map(\.model), fair: false)
+        let scores = try store.scores(models: inputs.map(\.model), fair: false, since: models.own.mapValues(\.created_at))
         // In model order, not the order they answered in, so the same take always asks the same thing.
         let payload: [String: Any] = ["transcripts": inputs.sorted { $0.model < $1.model }.map { t -> [String: Any] in
             ["model": name(t.model), "dictation_wer": scores[t.model]?.wer.map { percent($0) } ?? "unavailable", "text": t.text ?? ""]

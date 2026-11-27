@@ -53,6 +53,15 @@ don't want to manage keys or a CLI.
 
 ## Training a custom model
 
-Training happens in a CLI, never in the app. The app exports dictation data;
-the CLI trains the adapter and merges it, then exports the model to a file
-that is imported into Fennec.
+Training never happens in the app. The app hands over dictation data and
+receives a trained model. The training itself runs outside the app, in one
+of two ways:
+
+- **The CLI.** The app exports dictation data; the CLI trains the adapter
+  and merges it, then exports the model to a file that is imported into
+  Fennec.
+- **A self-hosted server.** The app sends dictation data to a server the
+  user runs. In its web interface the user reviews the data and starts
+  training, and the app downloads the models it makes. Text corrected there
+  goes back to the app, which stays the home of the user's dictations. The
+  server keeps the data only for as long as a session takes.

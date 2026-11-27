@@ -1,0 +1,18 @@
+# Garage, the S3-compatible store that holds the audio (one node). Secrets come from files in the
+# secrets volume (GARAGE_RPC_SECRET_FILE, GARAGE_ADMIN_TOKEN_FILE in compose.yaml).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+# Stored as written, so deletion can be checked by searching the disk for a take's bytes.
+compression_level = "none"
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+api_bind_addr = "[::]:3903"

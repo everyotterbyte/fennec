@@ -44,7 +44,17 @@ LoRA rank 32, alpha 64, dropout 0.05, on the attention and feed-forward layers: 
   of its normalized text, so identical words always land in the same slice and
   a re-import or a new export never moves an earlier take. Dev picks the
   epoch; held-out only reports the result. A run without takes in all three
-  slices is refused: import more dictations.
+  slices is refused: import more dictations. The rule (`export._slice`: the
+  SHA-256 of `evaluate.normalize(text)` in UTF-8, its first 8 bytes
+  big-endian over 2^64, dev below `DEV_SHARE`, held-out below `DEV_SHARE +
+  HELDOUT_SHARE`) is mirrored by the Fennec app (fennec-mac's
+  `TrainerSplit.swift`, Whisper's English normalizer ported with it), which
+  works out a model's held-out dictations by it when no server listed them,
+  conservatively (only on texts of Latin characters, general punctuation
+  and €, whose every version it holds out).
+  Changing the rule, the normalizer or its `whisper-normalizer` version needs
+  both sides: the same vectors are pinned in `tests/test_export.py` and the
+  app's `TrainerSliceTests.swift`.
 - **Near-duplicates:** a training take whose normalized text is 0.8 or more
   similar to any dev or held-out text is left out of training and counted
   under `skipped.near_dev_or_heldout`, so neither slice is scored on words the
@@ -139,6 +149,218 @@ converter revisions and quantization; the downloaded file is size/hash checked
 before the staging folder becomes a package. Finished remote exports can be
 fetched again after a lost connection, but local exports are never overwritten.
 
+## The server interface
+
+A Fennec server ([its PRD](../../planning/server/prd.md)) trains through a
+Modal app with one HTTPS endpoint (`fennec_trainer/server.py`), a Modal
+Server, so Modal stores no request body ([what deletion means](#what-deletion-means-on-modal)). It runs the
+same code as the command: the export's checks and split, `finetune.train`,
+the whisper.cpp merge and the Voxtral export, all in Modal containers. This
+project owns the contract below; the server never imports this code.
+
+### Deploying
+
+```sh
+export FENNEC_TRAINER_SECRET=…   # random, at least 32 characters; the server generates it
+python -m fennec_trainer.deploy --app fennec-server   # prints the endpoint's URL
+# https://<workspace>--fennec-server-api.us-east.modal.direct
+```
+
+It deploys non-interactively with Modal's credentials from `MODAL_TOKEN_ID`
+and `MODAL_TOKEN_SECRET` (or `~/.modal.toml`) and needs this project's
+dependencies without the `train` extra (73 MB, no torch: `uv sync --no-dev`,
+or `pip install -r` the output of `uv export --no-dev --no-emit-project`),
+plus this folder, whose `pyproject.toml` and `uv.lock` the images are built
+from. The app name is 1–20 lowercase letters, digits or `-`, never the CLI's
+`fennec-trainer`. The secret goes to Modal as a secret of the app, and
+deploying again replaces it. Images are built on Modal; the first deploy
+takes about two minutes when the training image is already cached.
+
+When no container is up, Modal's proxy answers `503` with its own body,
+`{"error": "no upstreams available"}`, for the few seconds one takes to
+start (it does not hold the request); ask again.
+
+### Contract
+
+Every request carries `Authorization: Bearer <secret>` (compared in constant
+time), except the signed download links. Modal cannot call the server, so
+everything is asked for. JSON is UTF-8 with `snake_case` fields; every body
+and answer carries `"format": 1` and another `format` is refused. Errors are
+`{"error": {"code": "…", "message": "…"}}` with a fitting HTTP status.
+Session, take and run IDs and run names are 1–40 letters, digits, `-` or `_`,
+starting with a letter or digit.
+
+| Call | Does |
+|---|---|
+| `GET /v1/health` | `{format, trainer_version}` |
+| `PUT /v1/sessions/{session_id}/takes/{take_id}` | body: the WAV (a nonempty PCM WAV, at most 64 MiB); header `X-Sha256` (lowercase hex). Stored in the session's own volume, which the first take creates; answers `{format, take_id, bytes, sha256}`; `409` if the dataset is frozen or the session deleted. Sending a take again replaces it |
+| `PUT /v1/sessions/{session_id}/dataset` | body `{format, language: "en", takes: [{id, text, sha256}]}`. Checks every listed take against its SHA256, freezes the dataset and splits it, once; answers `{format, session_id, train, dev, heldout, skipped}` (take IDs per slice; skip counts). The same body again answers the same; a different one is `409` |
+| `GET /v1/sessions/{session_id}/dataset` | reads only: the frozen dataset's split, as `PUT .../dataset` answered it; `404 not_found` when the session has no frozen dataset or was deleted |
+| `PUT /v1/runs/{run_id}` | body `{format, session_id, base, name, max_seconds}`; `max_seconds` from 60 to 86400. Starts the run; the same `run_id` with the same body starts nothing and answers the run's state; with another body it is `409` |
+| `GET /v1/runs/{run_id}` | the run, below |
+| `POST /v1/runs/{run_id}/cancel` | stops it and answers the run, `cancelled` once Modal says its call ended; until then `503 not_stopped_yet`, ask again |
+| `GET /v1/runs/{run_id}/package` | `{format, files: [{path, bytes, sha256, url}], expires_at}`: signed links, 15 minutes, one byte range per request |
+| `DELETE /v1/sessions/{session_id}` | stops the session's runs, deletes its volume whole and forgets its runs; answers `{format, deleted: true}` only once Modal no longer finds the volume. Asking again answers the same |
+
+Error codes: `unauthorized` (401), `invalid_request`, `unsupported_format`,
+`unsupported_language`, `checksum_mismatch`, `invalid_audio` (400),
+`bad_signature`, `link_expired` (403), `not_found` (404), `dataset_frozen`,
+`dataset_not_frozen`, `missing_take`, `checksum_mismatch`, `name_taken`,
+`run_conflict`, `no_package`, `session_deleted` (409), `too_large` (413),
+`bad_range` (416), `too_few_takes` (422), `not_deleted_yet`,
+`not_stopped_yet` (503, ask again), `internal` (500).
+
+**Uploading.** One take takes about 2.6 seconds, mostly Modal's volume
+round trips (measured 2026-11-25, 110 KB takes from London); the endpoint
+serves 20 requests at once, so the server sends takes in parallel.
+
+**Freezing.** Every listed take is read back from the volume and must match
+its `sha256`. Digital silence is skipped and counted; the rest are converted
+to 16 kHz mono and split as the command splits an export
+([Data](#data)): by a hash of the normalized text, so the same texts split
+the same way in any session, with near-duplicates of dev and held-out texts
+kept out of training. Too few takes for all three slices is `422` and
+freezes nothing. The frozen takes are written once, as `data/<digest>/`
+(`takes.json` and a WAV per take), and every run of the session trains on
+them, so every model of a session is scored on the same held-out takes.
+
+**The run.**
+
+```json
+{
+  "format": 1, "id": "…", "session_id": "…", "base": "…", "name": "…",
+  "state": "running", "phase": "training", "epoch": 2, "epochs": 8, "done": 0, "total": 0, "split": null, "part": null,
+  "long_left_out": 0,
+  "step": 120, "steps": 400, "loss": 0.42,
+  "gpu_seconds": 512,
+  "error": null,
+  "result": null
+}
+```
+
+`state` is `queued`, `running`, `packaging`, `succeeded`, `failed`,
+`cancelled` or `no_improvement` (no epoch beat the base model; nothing is
+packaged). `phase` says what a run in its container is doing, so a client
+can show each step: `base` (getting the base model; a first run of the app
+downloads it into the base cache), `preparing` (reading and cutting the
+takes, loading the model), `scoring` (the base model on dev and held-out),
+`training` (with `epoch` of `epochs`, the most there can be), `evaluating`
+(an epoch, on dev, and on held-out when it is the best yet) and
+`packaging`; it is `null` while `queued` and once the run ended. A client
+treats a phase it doesn't know as its `state`: phases may be added without a
+new `format`, since no field changes meaning (`epoch` and `epochs` are 0
+until training starts). `done` of `total` count within a phase, numbers
+only: in `base`, the bytes downloaded of the base model's files (a first run
+of the app, each chosen file counted once, finished or partly downloaded; a
+cached base passes with none), in `preparing` per `part`: `reading` (the
+takes read), `aligner` (loading the forced aligner, no count), `cutting`
+(the takes over 30 seconds cut at pauses), `model` (loading the base model
+onto the GPU, no count), `examples` (the training examples prepared); in
+`scoring` and `evaluating` the takes scored; 0 and 0 when the
+phase has no count. A change of part is published at once. Once the run
+ended (`succeeded` or `no_improvement`), `long_left_out` is how many long
+takes training left out because no pause allowed a safe cut (the manifest's
+`skipped.long_unsplittable`); otherwise 0. In `evaluating`, `split` says which takes: `dev`, then
+`heldout` when the epoch is the best yet; otherwise it is null. The run's
+container publishes its progress when the phase or split changes and
+otherwise at most every 2 seconds, so a count may trail by that much. A
+thread of its own writes it to the Dict, the newest value winning, so a slow
+or failing write never holds up or fails training; the run's end is written
+directly. `steps` is the most updates the run can take (8
+epochs); early stopping ends it sooner. `loss` is the last update's. On `succeeded`,
+`result` is `{heldout_wer: {base, adapter}, package: {manifest, files}}`,
+where `manifest` is the `.fennecmodel` manifest as the
+[app's spec](../../fennec-mac/docs/spec.md#fine-tuned-models-in) defines it,
+unchanged (its `trained_on` is `["fennec-server-<session_id>"]`). A run past
+`max_seconds` is stopped by Modal and fails with `error.code`
+`"time_limit"`; other failures are `training_failed` (with this code's own
+message, which never quotes text) or `internal`. `gpu_seconds` counts from
+the moment the run's code starts in its GPU container to its end (the
+container's few seconds of start-up are billed but not counted), and is
+`max_seconds` for a run stopped at the limit. A cancelled run counts until
+Modal says its call ended, so a stop that failed and was asked again keeps
+counting.
+
+Each run is one single-use container on an A100 80 GB with a timeout of
+`max_seconds`, with no retries. The run is recorded before its call is
+spawned; if the start is cut between the two, the run answers `queued` and
+the same `PUT` again spawns it. Spawning again is safe even when the first
+spawn did happen: a run's container first claims the run in the Dict, and a
+call that finds it claimed by another returns at once, so one container at
+most trains (the other costs only its start-up). Cancel stops every call it
+knows of, and a call that starts after a cancel returns without training. It trains,
+then packages in the same container: the whisper.cpp merge for Whisper, the
+Voxtral merge, conversion and quantization for Voxtral.
+
+**Downloads.** Modal volumes have no signed URLs of their own, so a link
+points back at the endpoint: `GET /v1/files/{run_id}/{path}?expires=…&signature=…`,
+an HMAC-SHA256 of the run, path and expiry under a key derived from the
+secret. It answers `200` with the whole file, or `206` with
+`Content-Range` for one `Range: bytes=a-b`, `a-` or `-n`. A resumed
+download is read from the volume's start inside Modal and the bytes before
+the range are dropped, so resuming late in a large file waits a little
+longer before the first byte. After the session is deleted every link
+answers `404`.
+
+### Where things live on Modal
+
+- **The session's volume** `<app>-<session_id>` (Volumes v2): `takes/`, the
+  frozen `data/<digest>/`, adapters in `finetunes/` and packages in
+  `fennec/`, in the command's layout. Nothing of it is shared with another
+  session or the CLI's volume `fennec-trainer`.
+- **The base cache** `<app>-bases`: the public base weights, the aligner and
+  the whisper.cpp files (`hf/`, `whispercpp/`), shared by the app's runs so a
+  run doesn't download 1.6–9.4 GB again. It never holds anything of a session.
+- **The Dict** `<app>-runs`: each run's record (IDs, base, name,
+  `max_seconds`), which call claimed it and whether it was cancelled,
+  progress numbers and outcome, each session's frozen-dataset
+  digest and split (IDs only), and which sessions were deleted. No text or
+  audio.
+
+Text is never written to logs: the code logs IDs, counts and numbers only.
+
+### What deletion means on Modal
+
+`DELETE` stops new writes first (the session is marked deleted, and an
+upload that raced it deletes the volume again), cancels the session's runs
+and stops their containers, deletes the volume through Modal's API and
+answers only once Modal no longer finds it by name. Access ends at once: no
+call, link or container can reach it again, and a volume made later under
+the same name would be a new, empty one. What Modal documents about what it
+may keep (checked 2026-11-25):
+
+- Volumes: files are "persistent until you delete them"
+  ([security and privacy](https://modal.com/docs/guide/security)), and
+  "when you delete data, you may still be billed for that storage for up to
+  four days, to reflect our underlying processing costs"
+  ([Volumes, Pricing](https://modal.com/docs/guide/volumes)). Modal states no
+  other retention period for a deleted volume's bytes; up to four days in its
+  object storage is the closest it says.
+- Request bodies: none are stored. Modal's retention table lists "Request
+  and response payloads" of "Servers, Endpoints, and Model APIs" as "Not
+  stored — proxied directly to the serving container", and "Servers,
+  Endpoints, and Model APIs have zero data retention. Request and response
+  payloads are never written to disk and pass through Modal only as
+  in-flight network traffic"
+  ([security and privacy](https://modal.com/docs/guide/security), checked
+  2026-11-25). The endpoint is a Server for this reason. A web Function
+  (`@modal.asgi_app`) would not do: "Inputs and outputs" of "Functions
+  (`.remote`, `.spawn`, `.map`, Web Functions, Scheduled Functions)" are
+  kept "Up to 7 days, then deleted". So the takes' audio, the dataset's
+  text and the downloaded package pass through Modal's proxy only; inside
+  Modal they live in the session's volume alone.
+- A run's spawned call is a Function input, kept up to 7 days: its
+  arguments are the run, session and app IDs, the base, the run's name and
+  the frozen dataset's folder (the first 16 hex digits of its SHA256), and
+  its result is nothing. Neither audio nor text.
+- Dict entries: "7 days after last read or write"; they hold IDs, numbers
+  and the error messages above, never text. Logs: "1 day on Starter, 30
+  days on Team"; the code logs no text. "App, Function, and container
+  metadata" are "Stored for the lifetime of your account": names and IDs,
+  including session IDs in volume names.
+- The run name is chosen by the server and kept in the Dict, the call's
+  arguments and the package's manifest name; it should not carry text.
+
 ## Acceptance criteria
 
 - [x] Take selection skips silent and unprocessed takes.
@@ -150,3 +372,6 @@ fetched again after a lost connection, but local exports are never overwritten.
 - [x] Voxtral's training target matches its own output tokens (checked on dev takes: no leading space, ends with `</s>`).
 - [x] Long dictations are cut only in pauses between well-aligned words, keep every word and every sample, and a take with no safe cut is left out (synthetic aligner output in tests).
 - [ ] A full run on dictations split this way, scored on its held-out slice.
+- [x] The server interface refuses a missing or wrong secret, malformed IDs, bodies, checksums and audio; freezes a dataset once, with the same split for the same texts in any session; starts a run once per `run_id`, also when a start was cut before its call was saved (one container trains); reports a run Modal stopped at `max_seconds` as `time_limit`; cancels only once Modal says the call ended, and retries a stop that failed, counting GPU time until then; reports `no_improvement` without packaging and a failed run without quoting text; serves signed links with byte ranges that expire; and deletes a session's volume, runs and links (offline tests with fakes).
+- [x] Live on Modal (2026-11-25, [proofs](../../planning/server/proofs-trainer.md)): 48 synthetic takes uploaded, frozen and trained on Whisper turbo in the container, packaged there, downloaded in two ranges with matching SHA256, and loaded by whisper.cpp; cancel, the time limit, a repeated `PUT` and deletion shown.
+- [x] Live again after review (2026-11-25, as a Modal Server): Voxtral Mini 3B trained and packaged in the container, its package passing the app's import checks; a start cut before its call ID was saved recovered by the same `PUT` with one container training; a cancel cut before Modal was asked left the run running and counting until `POST cancel` stopped it.

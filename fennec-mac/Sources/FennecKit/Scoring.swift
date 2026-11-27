@@ -123,6 +123,8 @@ public enum Words {
 
 public struct Score: Sendable {
     public var errors = 0, words = 0, count = 0
+    /// Of `count`, the dictations held out from the speaker's model's training, counted though recorded before it.
+    public var heldout = 0
     public var latencies: [Double] = []
     /// For the guess shown in review: when it reached the speaker, the slowest transcript it was made from, plus the LLM.
     public var totals: [Double] = []

@@ -15,10 +15,12 @@ enum Gallery {
         defer { scratches.forEach { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent($0)); UserDefaults.standard.removePersistentDomain(forName: $0) } }
         let models = try Models.bundled()
         let setup = try setupScreens(models: models) + tuneScreens(models: models), panel = try panelStates(), window = try windowScreens(), modelScreens = try modelsScreens()
+        let train = try trainScreens()
         // The window's screens come last: their lists make rows on later run-loop passes, which would move the panel's text.
         for windows in [false, true] { for (name, dark, increased) in [("light", false, false), ("dark", true, false), ("light-increased-contrast", false, true), ("dark-increased-contrast", true, true)] {
-            // Ruby's colours are its own, so Increase Contrast doesn't change it; Setup's screens are drawn light and dark.
-            let parts: [(String, () -> AnyView)] = [("components", { AnyView(Sheet(models: models)) })] + (increased ? [] : [("ruby", { AnyView(ruby) })] + setup + panel + window + modelScreens)
+            // Ruby's colours are its own, so Increase Contrast doesn't change it; Setup's screens are drawn light and dark,
+            // Train's in Increase Contrast too.
+            let parts: [(String, () -> AnyView)] = [("components", { AnyView(Sheet(models: models)) })] + train + (increased ? [] : [("ruby", { AnyView(ruby) })] + setup + panel + window + modelScreens)
             for (part, make) in parts where part.hasPrefix("window-") == windows {
                 let view = make()
                 let host = NSHostingView(rootView: view.frame(width: part.hasPrefix("window-") ? 1_000 : 880).background(Color(nsColor: .windowBackgroundColor))
@@ -304,7 +306,7 @@ enum Gallery {
         ]
     }
     /// Models on the Design 2.0 prototype's example models: four in use compared on 61 dictations since
-    /// the speaker's Fennec v1, others tried on 24, a download in progress, and a new install scored on 23 test phrases.
+    /// the speaker's Fennec v1 (some held out from its training), others tried on 24, a download in progress, and a new install scored on 23 test phrases.
     /// Every transcript is made up from the bundled test phrases, each model mishearing its own share of words.
     @MainActor private static func modelsScreens() throws -> [(String, () -> AnyView)] {
         let folders = [scratch(), scratch()], roots = folders.map(\.root), defaults = folders.map(\.defaults)
@@ -348,6 +350,8 @@ enum Gallery {
             let consolidation = try dictation.store.addConsolidation(recordingID: recording.id, inputs: Array(ids.prefix(4)), method: "openai", version: "consolidation-v2",
                                                                      result: Inference(text: guess, latency: 0.6, cost: 0.0004), error: nil)
             try dictation.store.markPasted(finalID: dictation.store.approve(recordingID: recording.id, consolidationID: consolidation, text: text))
+            // A sixth of them held out from the speaker's model's training: its details say they're included.
+            if i % 6 == 0 { try dictation.store.addHeldout(model: own, recordings: [recording.id]) }
         }
         let set = try fresh.store.createRecordedSet(name: "Your test set", phrases: phrases)
         for (i, phrase) in phrases.prefix(23).enumerated() {
@@ -388,6 +392,79 @@ enum Gallery {
             ("window-models", screen(dictation)), ("window-models-own", screen(dictation, selected: own)),
             ("window-models-all", screen(dictation, selected: "parakeet", local: true)), ("window-models-chart", screen(dictation, chart: true)),
             ("window-models-nokey", screen(dictation, key: .rejected)), ("window-models-new", screen(fresh))
+        ]
+    }
+    /// Train your own model in each step and state, on a session of 3,214 dictations and its two models, in an empty data
+    /// folder with a server saved but never called: every state is set directly.
+    @MainActor private static func trainScreens() throws -> [(String, () -> AnyView)] {
+        let (root, defaults) = scratch()
+        let whisper = try JSONDecoder().decode(Model.self, from: Data(#"{"id": "whisper-large-v3-turbo", "name": "Whisper large-v3-turbo", "kind": "local", "runtime": "whisper.cpp"}"#.utf8))
+        let dictation = try Dictation(store: Store(root: root), models: Models(root: root, entries: [whisper], defaults: defaults, prepareAtLaunch: false), defaults: defaults)
+        let store = dictation.store
+        dictation.readKey = { $0 == Train.keyAccount ? "fk_gallery" : nil }
+        defaults.set("http://127.0.0.1:3211", forKey: DefaultsKey.serverURL)
+        // A dictation edited in Fennec after it was sent, and the web's fix of the version sent.
+        let take = try store.beginRecording(microphone: microphone, targetName: "Mail", targetBundleID: "gallery")
+        let processed = try finish(store, take, seconds: 4)
+        let heard = try store.addTranscript(recordingID: take.id, processedID: processed, model: "whisper-large-v3-turbo", text: "Please book the physio for Tuesday at ten.", error: nil, startedAt: "gallery", latency: 1)
+        let guess = try store.addConsolidation(recordingID: take.id, inputs: [heard], method: "openai", version: "consolidation-v2", result: Inference(text: "Please book the physio for Tuesday at ten.", latency: 0.5), error: nil)
+        try store.markPasted(finalID: store.approve(recordingID: take.id, consolidationID: guess, text: "Please book the physio for Tuesday at ten."))
+        let sent = try store.textVersions(take.id)[0]
+        try store.editFinal(recordingID: take.id, text: "Please book the physio for Thursday at 10 am.")
+        _ = try store.apply(ServerChange(id: "chg_gallery", takeId: take.id, baseTextVersion: sent, kind: "text", text: "Please book the physio for Tuesday at ten."), session: "ses_gallery")
+        dictation.refreshHistory()
+        let train = Train(dictation: dictation, defaults: defaults, writeKey: { _, _ in })
+        // Typing in the fields would check them with the server; the gallery never waits that long.
+        train.debounce = .seconds(3_600)
+        let now = Date(), takes = ServerSession.Takes(sent: 3_214, arrived: 3_214, toReview: 82, approved: 3_091, leftOut: 41, leftToLookAt: 117)
+        let session = ServerSession(id: "ses_gallery", createdAt: "2026-11-25T10:00:00Z", expiresAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(3 * 86_400)), takes: takes,
+                                    changesUnconfirmed: 37, runs: [.init(id: "run_2", base: "voxtral-mini-3b", name: "physio-voxtral", state: "running", step: 120, steps: 400, loss: 0.42),
+                                                                   .init(id: "run_1", base: "whisper-large-v3-turbo", name: "physio-turbo", state: "succeeded")], modelsUnconfirmed: 1)
+        func model(_ id: String, _ base: String, _ name: String, _ bytes: Int64, _ before: Double, _ after: Double, _ date: String) throws -> ServerModel {
+            let manifest: [String: Any] = ["format": 1, "name": name, "base": base, "runtime": "whisper.cpp", "files": [["path": "ggml-model.bin", "bytes": bytes, "sha256": String(repeating: "0", count: 64)]],
+                                           "trained_on": ["ses_gallery"], "heldout_wer": after, "created_at": date]
+            return try ServerModel(id: id, name: name, base: base, createdAt: date, baseWER: before, adapterWER: after, confirmed: false, manifestJSON: JSONSerialization.data(withJSONObject: manifest))
+        }
+        let models = [try model("mod_2", "voxtral-mini-3b", "physio-voxtral", 3_100_000_000, 0.138, 0.054, "2026-11-26T09:00:00Z"),
+                      try model("mod_1", "whisper-large-v3-turbo", "physio-turbo", 1_600_000_000, 0.112, 0.061, "2026-11-25T18:00:00Z")]
+        var imported = whisper; imported.id = "imported:gallery.fennecmodel"; imported.name = "physio-turbo"
+        func screen(_ name: String, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) {
+            ("train-\(name)", {
+                train.checkState = nil; train.trouble = nil; train.preparing = false; train.paused = false; train.gone = false; train.finished = false; train.choosing = false
+                train.session = session; train.total = 0; train.arrived = 0; defaults.removeObject(forKey: DefaultsKey.serverSession)
+                train.models = models; train.chosen = []; train.progress = [:]; train.imported = [:]; train.saved = 412
+                train.conflicts = (try? store.conflicts()) ?? []
+                prepare()
+                return AnyView(TrainView(train: train, dictation: dictation).frame(width: 880, height: 720))
+            })
+        }
+        func sending(arrived: Int) { defaults.set("ses_gallery", forKey: DefaultsKey.serverSession); train.total = 3_214; train.arrived = arrived; train.step = .send }
+        func collecting() { train.step = .collect; train.chosen = ["mod_2"]; train.progress = ["mod_2": 0.39]; train.imported = ["mod_1": imported] }
+        return [
+            screen("1-connect") { train.step = .connect; train.address = "http://127.0.0.1:3211"; train.key = "" },
+            screen("1-connected") { train.step = .connect; train.address = "http://127.0.0.1:3211"; train.key = "fk_example"; train.checkState = .connected(modal: true) },
+            screen("1-no-modal") { train.step = .connect; train.address = "http://127.0.0.1:3211"; train.key = "fk_example"; train.checkState = .connected(modal: false) },
+            screen("1-refused") { train.step = .connect; train.address = "http://192.168.1.20:3211"; train.key = "fk_example"; train.checkState = .failed("Use an https:// address, or a server on this Mac.") },
+            screen("2-send") { train.step = .send; train.session = nil },
+            screen("2-preparing") { sending(arrived: 0); train.preparing = true },
+            screen("2-sending") { sending(arrived: 1_906) },
+            screen("2-paused") { sending(arrived: 1_906); train.paused = true },
+            screen("2-offline") { sending(arrived: 1_906); train.trouble = "Your server can’t be reached." },
+            screen("3-train") { train.step = .train },
+            screen("4-collect") { collecting(); train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: session.expiresAt, takes: takes, changesUnconfirmed: 0, runs: session.runs, modelsUnconfirmed: 1) },
+            screen("4-expiring") {
+                collecting(); train.progress = [:]
+                train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(5 * 3_600)), takes: takes,
+                                              changesUnconfirmed: 37, runs: session.runs, modelsUnconfirmed: 1)
+            },
+            screen("4-no-models") { train.step = .collect; train.models = []; train.conflicts = []; train.saved = 0 },
+            screen("4-conflict") { train.step = .collect; train.choosing = true; train.conflictIndex = 0 },
+            ("train-4-conflict-edit", {
+                train.step = .collect; train.choosing = true; train.conflictIndex = 0; train.conflicts = (try? store.conflicts()) ?? []
+                return AnyView(TrainConflict(train: train, dictation: dictation, editing: "Please book the physio for Thursday at 10 am.").frame(width: 880, height: 720))
+            }),
+            screen("5-done") { train.step = .collect; train.gone = true; train.finished = true; train.imported = ["mod_2": { var voxtral = imported; voxtral.name = "physio-voxtral"; return voxtral }()]; train.saved = 449; train.conflicts = [] },
+            screen("5-session-over") { train.step = .collect; train.gone = true; train.saved = 12 }
         ]
     }
     /// Still frames of both artworks in each state, at the panel's 104 pt and Home's 72 pt.

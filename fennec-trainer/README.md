@@ -39,6 +39,14 @@ For a newer export, pick a new name.
 The Modal volume `fennec-trainer` keeps the uploaded audio and the base models;
 `uvx modal volume rm fennec-trainer` deletes it.
 
+A self-hosted Fennec server trains through the same code, deployed as a
+Modal app of its own with `python -m fennec_trainer.deploy --app NAME`
+([the server interface](docs/fine-tuning.md#the-server-interface)). To run
+it with the server and the Mac app together, deploy a dev instance with that
+command, put its URL and secret in fennec-server's `.env`, and run the app's
+Train scenario with `--real-trainer`
+([fennec-server's README](../fennec-server/README.md#with-the-mac-app-and-the-trainer)).
+
 ## Data
 
 Adapters (`finetunes/`), packages (`fennec/`) and the whisper.cpp bases they

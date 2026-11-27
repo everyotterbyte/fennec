@@ -31,6 +31,19 @@ enum FennecApp {
             do { try Gallery.render(to: URL(fileURLWithPath: CommandLine.arguments[index + 1])); return }
             catch { fputs("Fennec gallery failed: \(error.localizedDescription)\n", stderr); exit(1) }
         }
+        // `--seed-dictations <empty folder>`: synthetic dictations for a test data folder (FENNEC_TEST_HOME), never the real one.
+        if let index = CommandLine.arguments.firstIndex(of: "--seed-dictations") {
+            do {
+                guard index + 1 < CommandLine.arguments.count, CommandLine.arguments[index + 1].hasPrefix("/") else { throw FennecError("Usage: Fennec --seed-dictations <empty absolute folder>") }
+                let root = URL(fileURLWithPath: CommandLine.arguments[index + 1], isDirectory: true)
+                guard root.standardizedFileURL != Store.defaultRoot.standardizedFileURL, !FileManager.default.fileExists(atPath: root.appendingPathComponent("fennec.db").path) else {
+                    throw FennecError("The folder already holds Fennec’s data; give an empty one.")
+                }
+                let counts = try TestDictations.fill(Store(root: root))
+                print(TestDictations.Kind.allCases.map { "\($0.rawValue) \(counts[$0] ?? 0)" }.joined(separator: ", "))
+                return
+            } catch { fputs("Fennec seed failed: \(error.localizedDescription)\n", stderr); exit(1) }
+        }
         #endif
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -52,11 +65,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var setup: Setup?
     private var setupVoiceTest: VoiceTest?
     private var setupTitle: AnyCancellable?
-    /// Record training speech's own window, opened from Train's stand-in, and its session, which Setup's Your model shares.
+    /// Record training speech's own window, opened from Train's Send step, and its session, which Setup's Your model shares.
     private var trainingWindow: NSWindow?
     private var training: VoiceTest?
     private var tuneWindow: NSWindow?
     private var tune: Tune?
+    private var trainWindow: NSWindow?
+    private var train: Train?
+    private var trainWatch: Task<Void, Never>?
     private var observation: AnyCancellable?
     private var panelFrame: CGRect?
     private var panelTargetFrame: CGRect?
@@ -110,6 +126,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.lastStatus = nil; self?.installApplicationMenu(); self?.updateStatus() }
         }
         updateStatus(); dictation.checkKey()
+        #if DEBUG
+        // A test run's server, saved as Connect saves it.
+        if let url = TestMode.serverURL, let key = TestMode.serverKey {
+            UserDefaults.standard.set(url, forKey: DefaultsKey.serverURL); try? Keys.set(Train.keyAccount, value: key)
+        }
+        #endif
+        // Train sends what is left of a session, pulls fixes and watches its expiry while Fennec runs.
+        let train = Train(dictation: dictation)
+        #if DEBUG
+        if let file = TestMode.pageLinks {
+            train.openURL = { FileManager.default.createFile(atPath: file, contents: Data($0.absoluteString.utf8), attributes: [.posixPermissions: 0o600]) }
+        }
+        #endif
+        train.start(); self.train = train
         // Setup opens on a fresh install and on later launches until it is finished.
         let defaults = UserDefaults.standard
         if dictation.history.contains(where: { $0.toCheck == .recovered }) { openLibrary(section: .toCheck) }
@@ -205,6 +235,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .setup: openSetup()
         case .setupAgain: openSetup(again: true)
         case .training: openTraining()
+        case .train: openTrain()
+        case .collect: openTrain(collect: true)
         case .explainer: openExplainer()
         default: openLibrary(section: destination)
         }
@@ -251,7 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.training = training
         return training
     }
-    /// Record training speech on Train's step bar, from Train's stand-in. The shortcut records in it only while its
+    /// Record training speech on Train's step bar, from Train's Send step. The shortcut records in it only while its
     /// window is focused or a take is recording.
     private func openTraining() {
         if trainingWindow == nil {
@@ -259,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let voiceTest = try trainingSpeech()
                 let close: () -> Void = { [weak self] in self?.trainingWindow?.close() }
                 trainingWindow = focusedWindow(title: "Train your own model",
-                                               content: RecordTrainingView(voiceTest: voiceTest, dictation: dictation, steps: ["Speech", "Model", "Export", "Terminal", "Import"], current: 0, back: close, done: close),
+                                               content: RecordTrainingView(voiceTest: voiceTest, dictation: dictation, steps: Train.steps, current: Train.Step.send.rawValue, back: close, done: close),
                                                focused: { [weak voiceTest] in voiceTest?.active = $0 }, closed: { [weak voiceTest] in voiceTest?.close() })
             } catch {
                 let alert = NSAlert(); alert.messageText = "Train your own model could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
@@ -278,6 +310,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         tune?.load()
         tuneWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
+
+    /// Train your own model, at its place or, from the expiry warning, at Collect.
+    private func openTrain(collect: Bool = false) {
+        guard let train else { return }
+        if trainWindow == nil {
+            train.close = { [weak self] in self?.trainWindow?.close() }
+            trainWindow = focusedWindow(title: "Train your own model", content: TrainView(train: train, dictation: dictation), focused: { _ in },
+                                        closed: { [weak self] in self?.trainWatch?.cancel(); self?.trainWatch = nil })
+        }
+        if collect, train.step != .connect { train.step = .collect }
+        // While the window is open the session is read often: the page's fixes, runs and models show as they happen.
+        trainWatch?.cancel()
+        trainWatch = Task { [weak train] in
+            while !Task.isCancelled, let train { await train.refresh(); try? await Task.sleep(for: Train.watching) }
+        }
+        trainWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
     }
 
     /// A Setup-sized window in Fennec's theme that reports keyboard focus and closing to its model.
@@ -403,8 +452,9 @@ private final class DictationPanel: NSPanel {
 /// Where screens send the person.
 @MainActor enum Navigate {
     /// A section of the Fennec window (To check is Dictations' filter, Keys a group of Settings), Tune, Setup (`setupAgain`
-    /// from its first step), Record training speech on Train's step bar, or the explainer, How Fennec works.
-    enum Destination { case home, dictations, toCheck, models, settings, keys, tune, setup, setupAgain, training, explainer }
+    /// from its first step), Record training speech on Train's step bar, Train your own model (`collect` at Collect), or
+    /// the explainer, How Fennec works.
+    enum Destination { case home, dictations, toCheck, models, settings, keys, tune, setup, setupAgain, training, train, collect, explainer }
     /// Opens the destination's window and brings Fennec forward.
     static func to(_ destination: Destination) { (NSApp?.delegate as? AppDelegate)?.open(destination) }
     /// Shows a section in the Fennec window, if it is there, without opening or raising it.
@@ -424,4 +474,7 @@ enum DefaultsKey {
     static let openRouterKeyModels = "openRouterKeyModels"
     static let onboardingTestSet = "onboardingTestSet", trainingRound = "trainingRound"
     static let tunedAt = "tunedAt", tuneNotNow = "tuneNotNow", trainNotNow = "trainNotNow", turnOnNotNow = "turnOnNotNow"
+    /// Fennec server's address (its key is in the Keychain), the session Fennec sent to it until the server deletes it, and
+    /// the `client_id` of that send.
+    static let serverURL = "serverURL", serverSession = "serverSession", serverClient = "serverClient"
 }

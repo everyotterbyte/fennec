@@ -300,7 +300,8 @@ struct ScorePlot: View {
 /// Words wrong in a table: the figure, a bar full at 30%, the dictation count and "early" under 30.
 struct WordsWrongBar: View {
     let value: Double
-    let count: Int
+    /// nil for a score on a fixed set, such as a model's held-out takes: no count and never early.
+    let count: Int?
     var combined = false
     /// Test-set phrases are never early.
     var early = true
@@ -310,12 +311,12 @@ struct WordsWrongBar: View {
             Text(percent(value)).fontWeight(combined ? .semibold : .regular).monospacedDigit()
             Capsule().fill(Color(nsColor: .separatorColor)).frame(width: barWidth, height: 6)
                 .overlay(alignment: .leading) { Capsule().fill(Palette.accent).frame(width: barWidth * clamp(value / 0.3)) }
-            Text("\(count)").font(.meta).foregroundStyle(Palette.secondaryLabel).monospacedDigit()
-            if early, count < Score.trusted {
+            if let count { Text("\(count)").font(.meta).foregroundStyle(Palette.secondaryLabel).monospacedDigit() }
+            if early, let count, count < Score.trusted {
                 Text("early").font(.meta).padding(.horizontal, 5).overlay(RoundedRectangle(cornerRadius: Radius.keyCap).strokeBorder(Palette.secondaryLabel))
             }
         }.accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(percent(value)) of words wrong over \(count) dictation\(count == 1 ? "" : "s")\(early && count < Score.trusted ? ", early: too few to trust" : "")")
+            .accessibilityLabel("\(percent(value)) of words wrong" + (count.map { " over \($0) dictation\($0 == 1 ? "" : "s")\(early && $0 < Score.trusted ? ", early: too few to trust" : "")" } ?? ""))
     }
 }
 func clamp(_ value: Double) -> Double { value.isFinite ? max(0, min(1, value)) : 0 }

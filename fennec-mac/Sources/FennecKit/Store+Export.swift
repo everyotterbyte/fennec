@@ -56,9 +56,11 @@ extension Store {
         do {
             for (index, path) in existing.enumerated() { try FileManager.default.moveItem(at: url(for: path), to: stage.appendingPathComponent(String(index))) }
             try transaction {
-                for table in ["finals", "corrections", "consolidations", "transcriptions", "processed_audio"] {
+                for table in ["finals", "corrections", "consolidations", "transcriptions", "processed_audio", "reviewed_versions", "server_changes", "heldout_takes"] {
                     for take in takes { try run("DELETE FROM \(table) WHERE recording_id = ?", [.text(take.id)]) }
                 }
+                // A take sent to a server is withdrawn there next (`Store.withdrawals`).
+                for take in takes { try run("UPDATE server_takes SET withdrawn = 1 WHERE recording_id = ?", [.text(take.id)]) }
                 for take in takes where take.parentID != nil { try run("DELETE FROM recordings WHERE id = ?", [.text(take.id)]) }
                 for take in takes where take.parentID == nil { try run("DELETE FROM recordings WHERE id = ?", [.text(take.id)]) }
             }

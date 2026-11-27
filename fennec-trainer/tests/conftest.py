@@ -70,6 +70,8 @@ class FakeVolume:
         fileobj.write(self.files[path])
 
     def read_file(self, path):
+        if path not in self.files:
+            raise FileNotFoundError(path)
         yield self.files[path][:7]
         yield self.files[path][7:]
 

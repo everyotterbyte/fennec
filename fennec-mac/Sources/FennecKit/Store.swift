@@ -114,6 +114,13 @@ public final class Store {
     public private(set) var recoveryErrors: [String] = []
     private(set) var db: OpaquePointer?
     private var lockDescriptor: Int32 = -1
+    /// Each text's trainer slice by its UTF-8 bytes (the trainer hashes bytes: NFC and NFD differ), nil when the rule
+    /// can't be trusted on it; worked out off the main actor (`TrainerSlice.of`).
+    var slices: [Data: TrainerSlice?] = [:]
+    /// The held-out dictations last resolved, until anything is written or a slice is added.
+    var heldoutCache: (key: String, held: [String: Set<String>], unsliced: Set<Data>)?
+    /// Every change this connection made: any write invalidates what was resolved from the data.
+    var changes: Int64 { sqlite3_total_changes64(db) }
 
     public static var defaultRoot: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -202,6 +209,25 @@ public final class Store {
             set_id TEXT NOT NULL REFERENCES accuracy_sets(id), source_id TEXT NOT NULL,
             reference TEXT NOT NULL, category TEXT NOT NULL, UNIQUE(set_id, source_id)
         );
+        CREATE TABLE IF NOT EXISTS reviewed_versions (
+            recording_id TEXT NOT NULL, text_version TEXT NOT NULL, PRIMARY KEY (recording_id, text_version)
+        );
+        CREATE TABLE IF NOT EXISTS server_takes (
+            recording_id TEXT PRIMARY KEY, session_id TEXT, path TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+            arrived INTEGER NOT NULL DEFAULT 0, withdrawn INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS server_changes (
+            id TEXT PRIMARY KEY, session_id TEXT NOT NULL, recording_id TEXT NOT NULL, kind TEXT NOT NULL,
+            base_text_version TEXT NOT NULL, text TEXT, at TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('applied','conflict','kept','gone')), confirmed INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS server_models (
+            id TEXT PRIMARY KEY, session_id TEXT NOT NULL, name TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('imported','declined')), confirmed INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS heldout_takes (
+            model_id TEXT NOT NULL, recording_id TEXT NOT NULL, PRIMARY KEY (model_id, recording_id)
+        );
         """
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw databaseError() }
         let columns = try query("PRAGMA table_info(recordings)") { Self.string($0, 1) }
@@ -209,6 +235,30 @@ public final class Store {
             try run("ALTER TABLE recordings ADD COLUMN parent_recording_id TEXT REFERENCES recordings(id)")
         }
         if !columns.contains("use") { try migrateUse(earlier: columns.contains("for_training")) }
+        // A final made from a fix on the server is versioned by that change's ID; every other final by its own ID.
+        if try !query("PRAGMA table_info(finals)", row: { Self.string($0, 1) }).contains("text_version") {
+            try run("ALTER TABLE finals ADD COLUMN text_version TEXT")
+        }
+        // What a server's model was imported as, and whether its held-out list came: `listed` (even empty), `ended` (its
+        // session finished, every fix collected, without one) or `lost` (it ended otherwise); NULL while waiting.
+        let serverModels = try query("PRAGMA table_info(server_models)", row: { Self.string($0, 1) })
+        if !serverModels.contains("catalog_id") { try run("ALTER TABLE server_models ADD COLUMN catalog_id TEXT") }
+        if !serverModels.contains("heldout") {
+            try transaction {
+                try run("ALTER TABLE server_models ADD COLUMN heldout TEXT CHECK(heldout IN ('listed','ended','lost'))")
+                // Models collected by an earlier build from a session that is over (not the one being sent) never get a list:
+                // `ended` when no fix of that session is left unresolved (each confirmed, none still to choose), else `lost`.
+                try run("""
+                    UPDATE server_models SET heldout = CASE WHEN EXISTS (SELECT 1 FROM server_changes c WHERE c.session_id = server_models.session_id
+                        AND (c.confirmed = 0 OR c.state = 'conflict')) THEN 'lost' ELSE 'ended' END
+                    WHERE state = 'imported' AND session_id NOT IN (SELECT session_id FROM server_takes WHERE session_id IS NOT NULL)
+                    """)
+            }
+        }
+        // A sent take deleted in Fennec stays until the server is told.
+        if try !query("PRAGMA table_info(server_takes)", row: { Self.string($0, 1) }).contains("withdrawn") {
+            try run("ALTER TABLE server_takes ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     /// Adds each recording's use and To check flag. The earlier for-training flag maps yes to For training and no to

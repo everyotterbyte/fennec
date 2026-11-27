@@ -184,6 +184,112 @@ private let heard: [(model: String, text: String)] = [
     #expect(try f.store.scores(models: ["A", "imported:v1"], since: ["imported:v1": "2027-01-01T00:00:00Z"])["A"]?.wer == nil)
 }
 
+@Test func heldOutDictationsCountForYourModelThoughRecordedBeforeItWasMade() throws {
+    let f = try DataFixture(); defer { f.cleanup() }
+    // Both before the speaker's model was made; only the first was held out from its training, and it heard that one.
+    let held = try f.dictation([("A", "send the report"), ("B", "send a report"), ("imported:v1", "send the report")], final: "send the report")
+    let trained = try f.dictation([("A", "call me back"), ("B", "call me back"), ("imported:v1", "call me back")], final: "call me back")
+    sql(f.root, "UPDATE recordings SET created_at = '2026-10-01T00:00:00Z' WHERE id IN ('\(held.id)', '\(trained.id)');")
+    let since = ["imported:v1": "2026-10-15T00:00:00Z"]
+    #expect(try f.store.scores(models: ["A", "imported:v1"], since: since)["A"]?.wer == nil)
+    // Noted once, and only dictations still in Fennec.
+    #expect(try f.store.addHeldout(model: "imported:v1", recordings: [held.id, "gone"]) == 1)
+    #expect(try f.store.addHeldout(model: "imported:v1", recordings: [held.id]) == 0)
+    #expect(try f.store.heldoutTakes() == ["imported:v1": [held.id]])
+    // The models in use and the speaker's model on the held-out dictation, never on the one it trained on.
+    let fair = try f.store.scores(models: ["A", "B", "imported:v1", Store.guess], since: since)
+    #expect(fair["A"]?.count == 1 && fair["B"]?.count == 1 && fair["imported:v1"]?.count == 1 && fair[Store.guess]?.count == 1)
+    #expect(fair["imported:v1"]?.wer == 0 && fair["B"]?.wer == 1.0 / 3)
+    // Scoring says a held-out dictation counted, and for which model.
+    #expect(fair["imported:v1"]?.heldout == 1 && fair["A"]?.heldout == 0)
+    #expect(try f.store.scores(models: ["imported:v1"], fair: false, since: since)["imported:v1"]?.count == 1)
+    // Another model of the voice doesn't share them.
+    #expect(try f.store.scores(models: ["imported:v2"], fair: false, since: ["imported:v2": "2026-10-15T00:00:00Z"])["imported:v2"]?.count == 0)
+    // Removing the model forgets its notes; deleting the dictation deletes them, and they never come back.
+    try f.store.addHeldout(model: "imported:v2", recordings: [held.id])
+    try f.store.forgetHeldout(model: "imported:v2")
+    #expect(try f.store.heldoutTakes() == ["imported:v1": [held.id]])
+    try f.store.deleteConfirmed([held.id])
+    #expect(try f.store.heldoutTakes().isEmpty)
+    #expect(try f.store.addHeldout(model: "imported:v1", recordings: [held.id]) == 0)
+}
+
+/// Slices what the rule still needs, as the comparer does off the main actor, and answers how many texts that was.
+@discardableResult func slice(_ store: Store, _ since: [String: String]) throws -> Int {
+    let texts = try store.unslicedTexts(since: since)
+    store.addSlices(Dictionary(uniqueKeysWithValues: texts.map { ($0, TrainerSlice.of(String(decoding: $0, as: UTF8.self))) }))
+    return texts.count
+}
+
+@Test func withoutAServerListFennecWorksOutTheHeldOutDictationsByTheTrainersRuleConservatively() throws {
+    let f = try DataFixture(); defer { f.cleanup() }
+    func take(_ final: String) throws -> Recording { try f.dictation([("A", "a"), ("imported:v1", "a")], final: final) }
+    let held = try take("Note number 1: send the report to Ana.")
+    let edited = try take("Note number 12: send the report to Ana.")
+    let trained = try take("Please book the physio for Thursday at 10 am.")
+    let nfd = try take("seed 1 newE\u{301}tat"), nfc = try take("seed 1 new\u{C9}tat")
+    let wasTrained = try take("Please book the physio for Thursday at 10 am.")
+    let fixed = try take("Note number 1: send the report to Ana.")
+    let odd = try take("seed 0 \u{1FAE9}")
+    // wasTrained once had a training-slice text, then was changed to a held-out one, all before the model.
+    sql(f.root, """
+        UPDATE recordings SET created_at = '2026-10-01T00:00:00Z';
+        UPDATE finals SET created_at = '2026-10-02T00:00:00Z';
+        UPDATE finals SET created_at = '2026-11-01T00:00:00Z' WHERE recording_id = '\(edited.id)';
+        INSERT INTO finals (recording_id, text, consolidation_id, outcome, created_at)
+            SELECT recording_id, 'Note number 12: send the report to Ana.', consolidation_id, outcome, '2026-10-03T00:00:00Z' FROM finals WHERE recording_id = '\(wasTrained.id)';
+        INSERT INTO server_changes (id, session_id, recording_id, kind, base_text_version, text, at, state)
+            VALUES ('c1', 's', '\(fixed.id)', 'text', 'v', NULL, '2026-10-02T00:00:00Z', 'kept');
+        """)
+    let since = ["imported:v1": "2026-10-15T00:00:00+00:00"]
+    // Nothing counts before its texts are sliced; then only those every text of which the rule holds out, never edited
+    // after the model, never fixed on the web, and on texts the rule can be trusted on. NFC and NFD are two texts.
+    #expect(try f.store.heldoutTakes(since: since).isEmpty)
+    #expect(try slice(f.store, since) == 6 && slice(f.store, since) == 0)
+    #expect(try f.store.heldoutTakes(since: since) == ["imported:v1": [held.id, nfd.id]])
+    _ = (trained, nfc, odd)
+    let fair = try f.store.scores(models: ["A", "imported:v1"], since: since)
+    #expect(fair["imported:v1"]?.count == 2 && fair["imported:v1"]?.heldout == 2 && fair["A"]?.count == 2)
+    // A model from a server waits for its list, and keeps it once it came, even an empty one.
+    try f.store.recordModel("mod_1", session: "s", name: "v1", imported: true, catalogID: "imported:v1")
+    #expect(try f.store.heldoutTakes(since: since).isEmpty)
+    try f.store.markModelConfirmed("mod_1")
+    #expect(try f.store.heldoutTakes(since: since).isEmpty)
+    try f.store.noteHeldoutList("mod_1", catalogID: "imported:v1", recordings: [])
+    #expect(try f.store.heldoutTakes(since: since).isEmpty)
+    try f.store.noteHeldoutList("mod_1", catalogID: "imported:v1", recordings: [edited.id])
+    #expect(try f.store.heldoutTakes(since: since) == ["imported:v1": [edited.id]])
+    // Its dictations deleted, the list still stands: the rule never takes over.
+    try f.store.deleteConfirmed([edited.id])
+    #expect(try f.store.heldoutTakes(since: since).isEmpty)
+    // A session that ended: finished with every fix collected, the rule applies; otherwise never.
+    try f.store.recordModel("mod_2", session: "s", name: "v2", imported: true, catalogID: "imported:v2")
+    try f.store.recordModel("mod_3", session: "s", name: "v3", imported: true, catalogID: "imported:v3")
+    let both = ["imported:v2": since["imported:v1"]!, "imported:v3": since["imported:v1"]!]
+    #expect(try f.store.heldoutTakes(since: both).isEmpty)
+    try f.store.forgetSession(collected: true)
+    #expect(try f.store.heldoutTakes(since: both) == ["imported:v2": [held.id, nfd.id], "imported:v3": [held.id, nfd.id]])
+    try f.store.recordModel("mod_3", session: "s", name: "v3", imported: true, catalogID: "imported:v3")
+    try f.store.forgetSession(collected: false)
+    #expect(try f.store.heldoutTakes(since: both) == ["imported:v2": [held.id, nfd.id]])
+}
+
+@Test func slicesAreKeptByTheTextsBytesWhicheverComesFirst() throws {
+    for order in [["seed 1 new\u{C9}tat", "seed 1 newE\u{301}tat"], ["seed 1 newE\u{301}tat", "seed 1 new\u{C9}tat"]] {
+        let f = try DataFixture(); defer { f.cleanup() }
+        let since = ["imported:v1": "2026-10-15T00:00:00+00:00"]
+        // By position: a Swift dictionary would take the two texts for one key.
+        var ids: [String] = []
+        for text in order {
+            ids.append(try f.dictation([("A", "a")], final: text).id)
+            sql(f.root, "UPDATE recordings SET created_at = '2026-10-01T00:00:00Z'; UPDATE finals SET created_at = '2026-10-02T00:00:00Z';")
+            try slice(f.store, since)
+        }
+        // Only the NFD one is held out, though Swift calls the two texts equal.
+        #expect(try f.store.heldoutTakes(since: since) == ["imported:v1": [ids[order[0].unicodeScalars.count > order[1].unicodeScalars.count ? 0 : 1]]])
+    }
+}
+
 @Test func wordsYouHadToFixAreTheGuessAgainstTheTextNextToTheBestSingleModel() throws {
     let f = try DataFixture(); defer { f.cleanup() }
     _ = try f.dictation([("A", "send the report today"), ("B", "send report today")], final: "send the report today", guess: "send the report today")

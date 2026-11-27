@@ -390,3 +390,89 @@ system volume and can be turned off in Settings.
   Motion, Reduce Transparency and Increase Contrast are followed through
   system colours and the accent's high-contrast variant.
 - Controls are regular size, so targets stay large for tired hands.
+
+## Web
+
+Fennec server's web page ([wireframes](../../planning/server/wireframes/))
+follows the principles above, with these tokens and rules in place of the
+system's.
+
+### Tokens
+
+CSS variables on `:root`. Dark values apply under
+`prefers-color-scheme: dark`, and the Increase Contrast values under
+`prefers-contrast: more`. A px is a pt.
+
+| App | CSS variable | Light | Dark |
+|---|---|---|---|
+| `accent` | `--accent` | `#9A5B25` (more contrast `#7A4519`) | `#E0A262` (`#F0BC86`) |
+| `onAccent` | `--on-accent` | `#FFFFFF` | `#1C1208` |
+| `accentSoft` | `--accent-soft` | `#F6E7D2` | `#3B2B1A` |
+| `success`, `danger`, `warning` | `--success`, `--danger`, `--warning` | as in [Colour](#colour) | as in Colour |
+| `labelColor` | `--label` | black 85% | white 88% |
+| `secondaryLabel` | `--secondary` | black 65% (85%) | white 70% (85%) |
+| `tertiaryLabelColor` (control borders) | `--tertiary` | black 45% (60%), 3.3:1 | white 42% (60%), 3.9:1 |
+| `separatorColor` | `--separator` | black 10% | white 13% |
+| `windowBackgroundColor` | `--window` | `#F0F0F2` | `#262628` |
+| `textBackgroundColor` (tables, cards, text) | `--surface` | `#FFFFFF` | `#1C1C1E` |
+| keyboard focus | `--focus` | `#0064E1` | `#4C9BFF` |
+
+Spacing is `--space-xs` to `--space-xxl` (4 to 32). The radii are
+`--radius-keycap` 4, `--radius-chip` 8, `--radius-button` 10,
+`--radius-field` 12 and `--radius-dialog` 16. The two Text size rows are
+`--text-review` (22) and `--text-choice` (17); Settings' Text size changes
+only those. The font is the system's (`-apple-system, system-ui`), with
+`tabular-nums` wherever figures change or line up. Body text is 15, table
+text 14, meta 13. Only key caps and kickers go smaller, to 11.
+
+### Components
+
+[shadcn/ui](https://ui.shadcn.com), restyled by mapping its variables to
+these: `--primary` to `--accent`, `--background` to `--window`, `--card` and
+`--popover` to `--surface`, `--border` to `--separator`, `--input` to
+`--tertiary`, `--ring` to `--focus`, and `--radius` 10 px. Only dialogs and
+popovers have shadows.
+
+- **Button:** primary (one per view), secondary, destructive (danger text on
+  a bordered button) and link. 36 px tall with the key cap inside, as in the
+  app. A compact 32 px size is used only in toolbars and table rows.
+- **Toggle group:** the segmented control (the review's state filter, Text
+  size). **Toggle:** the flag filters; pressed shows a check glyph and an
+  accent border, not only a fill.
+- **Table:** the data table recipe (TanStack Table) with a virtualiser.
+- **Dialog**, and **Alert dialog** for anything destructive.
+- **Popover** for ⓘ; **Tooltip** only to repeat a shortcut.
+- **Progress** as the app's bar; **Slider** for the player; **Checkbox**,
+  **Input**.
+- Not used: Toast (Sonner), Skeleton, Badge with colour only, Carousel.
+
+### Density
+
+The review table is the one exception to the app's sizes: rows are 32 px
+with 14 px text on one line and a 28 px play button. Its current row is
+`--accent-soft` with a 3 px accent bar on the leading edge. Everything else
+keeps the wizard sizes: 36 px controls and rows of 48 px or more.
+
+### Focus and keyboard
+
+- Every action has a button and a key, shown as a key cap. Keys that change
+  training data need ⌘, and none fires while a text field has the focus,
+  except that field's own Save ⌘↩ and Cancel Esc.
+- Keyboard focus shows a 3 px `--focus` ring 2 px outside the control
+  (`:focus-visible`). It is never removed.
+- The review table is one tab stop: arrows move the current row
+  (`aria-activedescendant`). Dialogs keep the focus inside them, and Esc
+  closes them and returns the focus to where it was.
+- Destructive buttons have no shortcut. They are reached with Tab, and the
+  safe choice is the default.
+- Status changes reach screen readers through polite live regions, never by
+  moving the focus.
+
+### Not allowed
+
+- Toasts or anything else that dismisses itself, countdowns, and pulsing.
+- Percentages for progress, and colour alone for any state.
+- Explanatory small text under controls, placeholder text as the only label,
+  and actions that appear only on hover.
+- Fonts, scripts or images from other servers: the page makes no requests
+  beyond its own server.

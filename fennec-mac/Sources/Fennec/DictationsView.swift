@@ -361,7 +361,9 @@ private struct DictationDetail: View {
                     }
                     Spacer()
                     Button { self.draft = nil; focus.wrappedValue = nil } label: { KeyLabel(title: "Cancel", key: "Esc") }.buttonStyle(FennecButtonStyle()).keyboardShortcut(.cancelAction)
-                    Button { save(draft) } label: { KeyLabel(title: "Save", key: "⌘↩") }.buttonStyle(FennecButtonStyle(.primary))
+                    // The text as it is when Save is pressed: `draft` above is the one this view was drawn with, which typing may
+                    // have outrun (⌘↩ right after the last key saved a stale text).
+                    Button { if let current = self.draft { save(current) } } label: { KeyLabel(title: "Save", key: "⌘↩") }.buttonStyle(FennecButtonStyle(.primary))
                         .keyboardShortcut(.return, modifiers: .command).disabled(draft == text || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             } else {

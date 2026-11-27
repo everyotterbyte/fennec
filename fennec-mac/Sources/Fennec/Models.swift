@@ -17,6 +17,8 @@ final class Models: ObservableObject {
     let queue = LocalQueue()
     let apple = AppleTranscriber()
     let root: URL
+    /// Import a trained model… added one (Dictation compares it on its held-out dictations).
+    var imported: () -> Void = {}
     private var downloads: [String: Task<Void, Never>] = [:]
     private var preparing = Set<String>()
     private var enableWhenReady = Set<String>()
@@ -149,28 +151,38 @@ final class Models: ObservableObject {
         }
     }
     func cancelDownload(_ model: Model) { downloads[model.id]?.cancel() }
-    func remove(_ model: Model) {
+    /// `removed` runs once its files are gone.
+    func remove(_ model: Model, removed: @escaping () -> Void = {}) {
         guard let directory = directory(model) else { return }
         enableWhenReady.remove(model.id); enabled.remove(model.id); saveEnabled()
         Task {
             await local.unload(model.id)
             do {
                 try FileManager.default.removeItem(at: directory)
+                removed()
                 refreshDisk()
                 if model.isOwn { try loadPackages() } else { states[model.id] = "Not downloaded" }
             } catch { notice = error.localizedDescription }
         }
     }
+    /// Import a trained model…: the package chosen, checked and copied in, with what happened in `notice`.
     func importPackage(_ source: URL) {
-        guard !importing else { return }; importing = true
         Task {
-            defer { importing = false }
-            do {
-                let names = packages.map { $0.0.name }, root = root, catalog = builtins
-                _ = try await Task.detached { try ModelFiles.importPackage(source, root: root, catalog: catalog, existingNames: names) }.value
-                try loadPackages(); notice = "Model imported. Enable it in Models to load it."
-            } catch { notice = error.localizedDescription }
+            do { _ = try await add(source); notice = "Model imported. Enable it in Models to load it."; imported() }
+            catch { notice = error.localizedDescription }
         }
+    }
+    /// Checks a package and adds it (moving its files in when `move`, as for a download), one at a time; returns the
+    /// speaker's new model.
+    func add(_ source: URL, move: Bool = false) async throws -> Model {
+        guard !importing else { throw FennecError("Another model is being imported. Try again when it’s done.") }
+        importing = true
+        defer { importing = false }
+        let names = packages.map { $0.0.name }, root = root, catalog = builtins
+        let (_, folder) = try await Task.detached { try ModelFiles.importPackage(source, root: root, catalog: catalog, existingNames: names, move: move) }.value
+        try loadPackages()
+        guard let model = self.catalog.first(where: { $0.id == "imported:" + folder.lastPathComponent }) else { throw FennecError("The model was imported but couldn’t be loaded.") }
+        return model
     }
     private func loadPackages() throws {
         let directories = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isSymbolicLinkKey]).filter { $0.pathExtension == "fennecmodel" }
@@ -192,16 +204,20 @@ final class Models: ObservableObject {
     }
 }
 
+/// One model on this Mac at a time; a dictation (`live`) goes ahead of background work waiting, never of one running.
 actor LocalQueue {
     private var occupied = false
+    private var live: [CheckedContinuation<Void, Never>] = []
     private var waiters: [CheckedContinuation<Void, Never>] = []
-    private func acquire() async {
-        if occupied { await withCheckedContinuation { waiters.append($0) } }
+    private func acquire(live first: Bool) async {
+        if occupied { await withCheckedContinuation { if first { live.append($0) } else { waiters.append($0) } } }
         occupied = true
     }
-    private func release() { if waiters.isEmpty { occupied = false } else { waiters.removeFirst().resume() } }
-    func transcribe(_ model: Model, audio: URL, apple: AppleTranscriber, local: LocalModels) async throws -> Inference {
-        await acquire(); defer { release() }
+    private func release() {
+        if !live.isEmpty { live.removeFirst().resume() } else if !waiters.isEmpty { waiters.removeFirst().resume() } else { occupied = false }
+    }
+    func transcribe(_ model: Model, audio: URL, apple: AppleTranscriber, local: LocalModels, live first: Bool = false) async throws -> Inference {
+        await acquire(live: first); defer { release() }
         if model.engine == .apple { let result = try await apple.transcribe(audio); return Inference(text: result.text, latency: result.latency) }
         return try await local.transcribe(model, audio: audio)
     }

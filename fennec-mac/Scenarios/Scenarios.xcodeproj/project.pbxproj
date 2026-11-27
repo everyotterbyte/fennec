@@ -11,6 +11,7 @@
 		ED89954204CB03072FC39BC5 /* Scenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C3C98624D2CD7FA31BB35A /* Scenario.swift */; };
 		977DEEB274B9E2BE145F1C65 /* DictationScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EFFBC248EC6B3C5BC60DBB9 /* DictationScenario.swift */; };
 		37D287104105F174BAD69339 /* TrainingSpeechScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = AACE147649EAF550CB906CEB /* TrainingSpeechScenario.swift */; };
+		5B8E2C7D1F4A9E6B3D0C8A21 /* TrainScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4D1E2F3A5B6C7D8E9F0A1B /* TrainScenario.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +20,7 @@
 		63C3C98624D2CD7FA31BB35A /* Scenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenario.swift; sourceTree = "<group>"; };
 		6EFFBC248EC6B3C5BC60DBB9 /* DictationScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationScenario.swift; sourceTree = "<group>"; };
 		AACE147649EAF550CB906CEB /* TrainingSpeechScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSpeechScenario.swift; sourceTree = "<group>"; };
+		9C4D1E2F3A5B6C7D8E9F0A1B /* TrainScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainScenario.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -29,6 +31,7 @@
 				63C3C98624D2CD7FA31BB35A /* Scenario.swift */,
 				6EFFBC248EC6B3C5BC60DBB9 /* DictationScenario.swift */,
 				AACE147649EAF550CB906CEB /* TrainingSpeechScenario.swift */,
+				9C4D1E2F3A5B6C7D8E9F0A1B /* TrainScenario.swift */,
 				CF502FFC69245D57BACDA428 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -100,6 +103,7 @@
 				ED89954204CB03072FC39BC5 /* Scenario.swift in Sources */,
 				977DEEB274B9E2BE145F1C65 /* DictationScenario.swift in Sources */,
 				37D287104105F174BAD69339 /* TrainingSpeechScenario.swift in Sources */,
+				5B8E2C7D1F4A9E6B3D0C8A21 /* TrainScenario.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
