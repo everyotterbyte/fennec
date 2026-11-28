@@ -394,61 +394,75 @@ enum Gallery {
             ("window-models-nokey", screen(dictation, key: .rejected)), ("window-models-new", screen(fresh))
         ]
     }
-    /// Train your own model in each step and state, on a session of 3,214 dictations and its two models, in an empty data
-    /// folder with a server saved but never called: every state is set directly.
+    /// Fennec Service and Training with the session's card in each state, on a session of 3,214 dictations and its two
+    /// models, and two past sessions, in an empty data folder with a server saved but never called: every state is set
+    /// directly.
     @MainActor private static func trainScreens() throws -> [(String, () -> AnyView)] {
         let (root, defaults) = scratch()
         let whisper = try JSONDecoder().decode(Model.self, from: Data(#"{"id": "whisper-large-v3-turbo", "name": "Whisper large-v3-turbo", "kind": "local", "runtime": "whisper.cpp"}"#.utf8))
+        // An earlier session's model, imported: its package is in Models.
+        let package = root.appendingPathComponent("models/gallery.fennecmodel")
+        try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: ["format": 1, "name": "physio-turbo", "base": "whisper-large-v3-turbo", "runtime": "whisper.cpp", "files": [["path": "ggml-model.bin", "bytes": 1, "sha256": String(repeating: "0", count: 64)]],
+                                                    "trained_on": ["ses_old"], "created_at": "2026-11-13T18:00:00Z"]).write(to: package.appendingPathComponent("manifest.json"))
         let dictation = try Dictation(store: Store(root: root), models: Models(root: root, entries: [whisper], defaults: defaults, prepareAtLaunch: false), defaults: defaults)
         let store = dictation.store
         dictation.readKey = { $0 == Train.keyAccount ? "fk_gallery" : nil }
         defaults.set("http://127.0.0.1:3211", forKey: DefaultsKey.serverURL)
-        // A dictation edited in Fennec after it was sent, and the web's fix of the version sent.
+        // Two past sessions, and the active one.
+        try store.startSession("ses_older", server: "http://127.0.0.1:3211", started: "2026-11-04T09:00:00Z")
+        try store.sawSession("ses_older", arrived: 1_906, total: 2_210, uncollected: true)
+        try store.endSession("ses_older", ending: "expired", ended: "2026-11-07T09:00:00Z")
+        try store.startSession("ses_old", server: "http://127.0.0.1:3211", started: "2026-11-12T10:00:00Z")
+        try store.sawSession("ses_old", arrived: 2_900, total: 2_900, uncollected: false)
+        try store.recordModel("mod_old", session: "ses_old", name: "physio-turbo", imported: true, catalogID: "imported:gallery.fennecmodel")
+        try store.endSession("ses_old", ending: "finished", ended: "2026-11-13T19:00:00Z")
+        try store.startSession("ses_gallery", server: "http://127.0.0.1:3211", started: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-2 * 3_600)))
+        try store.sawSession("ses_gallery", arrived: 3_214, total: 3_214, uncollected: true)
+        // One dictation for training, so Start can be pressed.
         let take = try store.beginRecording(microphone: microphone, targetName: "Mail", targetBundleID: "gallery")
         let processed = try finish(store, take, seconds: 4)
         let heard = try store.addTranscript(recordingID: take.id, processedID: processed, model: "whisper-large-v3-turbo", text: "Please book the physio for Tuesday at ten.", error: nil, startedAt: "gallery", latency: 1)
         let guess = try store.addConsolidation(recordingID: take.id, inputs: [heard], method: "openai", version: "consolidation-v2", result: Inference(text: "Please book the physio for Tuesday at ten.", latency: 0.5), error: nil)
         try store.markPasted(finalID: store.approve(recordingID: take.id, consolidationID: guess, text: "Please book the physio for Tuesday at ten."))
-        let sent = try store.textVersions(take.id)[0]
-        try store.editFinal(recordingID: take.id, text: "Please book the physio for Thursday at 10 am.")
-        _ = try store.apply(ServerChange(id: "chg_gallery", takeId: take.id, baseTextVersion: sent, kind: "text", text: "Please book the physio for Tuesday at ten."), session: "ses_gallery")
         dictation.refreshHistory()
         let train = Train(dictation: dictation, defaults: defaults, writeKey: { _, _ in })
         // Typing in the fields would check them with the server; the gallery never waits that long.
         train.debounce = .seconds(3_600)
         let now = Date(), takes = ServerSession.Takes(sent: 3_214, arrived: 3_214, toReview: 82, approved: 3_091, leftOut: 41, leftToLookAt: 117)
-        let session = ServerSession(id: "ses_gallery", createdAt: "2026-11-25T10:00:00Z", expiresAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(3 * 86_400)), takes: takes,
-                                    changesUnconfirmed: 37, runs: [.init(id: "run_2", base: "voxtral-mini-3b", name: "physio-voxtral", state: "running", step: 120, steps: 400, loss: 0.42),
-                                                                   .init(id: "run_1", base: "whisper-large-v3-turbo", name: "physio-turbo", state: "succeeded")], modelsUnconfirmed: 1)
+        func session(expires: TimeInterval = 3 * 86_400, state: String = "open", changes: Int = 37, models: Int = 1) -> ServerSession {
+            ServerSession(id: "ses_gallery", state: state, createdAt: "2026-11-27T10:00:00Z", expiresAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(expires)), takes: takes,
+                          changesUnconfirmed: changes, runs: [.init(id: "run_2", base: "voxtral-mini-3b", name: "physio-voxtral", state: "running", step: 120, steps: 400, loss: 0.42),
+                                                              .init(id: "run_1", base: "whisper-large-v3-turbo", name: "physio-turbo-2", state: "succeeded")], modelsUnconfirmed: models)
+        }
         func model(_ id: String, _ base: String, _ name: String, _ bytes: Int64, _ before: Double, _ after: Double, _ date: String) throws -> ServerModel {
             let manifest: [String: Any] = ["format": 1, "name": name, "base": base, "runtime": "whisper.cpp", "files": [["path": "ggml-model.bin", "bytes": bytes, "sha256": String(repeating: "0", count: 64)]],
                                            "trained_on": ["ses_gallery"], "heldout_wer": after, "created_at": date]
             return try ServerModel(id: id, name: name, base: base, createdAt: date, baseWER: before, adapterWER: after, confirmed: false, manifestJSON: JSONSerialization.data(withJSONObject: manifest))
         }
-        let models = [try model("mod_2", "voxtral-mini-3b", "physio-voxtral", 3_100_000_000, 0.138, 0.054, "2026-11-26T09:00:00Z"),
-                      try model("mod_1", "whisper-large-v3-turbo", "physio-turbo", 1_600_000_000, 0.112, 0.061, "2026-11-25T18:00:00Z")]
-        var imported = whisper; imported.id = "imported:gallery.fennecmodel"; imported.name = "physio-turbo"
+        let turbo = try model("mod_1", "whisper-large-v3-turbo", "physio-turbo-2", 1_600_000_000, 0.112, 0.061, "2026-11-27T11:00:00Z")
         let connected = train.client
         func reset() {
-            train.checkState = nil; train.trouble = nil; train.preparing = false; train.paused = false; train.gone = false; train.finished = false; train.choosing = false
+            train.checkState = nil; train.trouble = nil; train.preparing = false; train.paused = false; train.elsewhere = nil
             train.client = connected; train.address = "http://127.0.0.1:3211"; train.key = "fk_gallery"
-            train.session = session; train.total = 0; train.arrived = 0; defaults.removeObject(forKey: DefaultsKey.serverSession)
-            train.models = models; train.chosen = []; train.progress = [:]; train.imported = [:]; train.saved = 412
-            train.conflicts = (try? store.conflicts()) ?? []
-        }
-        func screen(_ name: String, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) {
-            ("train-\(name)", { reset(); prepare(); return AnyView(TrainView(train: train, dictation: dictation).frame(width: 880, height: 720)) })
+            defaults.set("ses_gallery", forKey: DefaultsKey.serverSession); defaults.removeObject(forKey: DefaultsKey.serverClient)
+            train.session = session(); train.total = 3_214; train.arrived = 3_214
+            train.models = []; train.wanted = [:]; train.progress = [:]; train.modelErrors = [:]; train.collected = [:]; train.fixes = (412, 2)
+            dictation.serverExpiring = nil; train.loadCards()
         }
         /// Fennec Service or Training in the Fennec window; `connected` false leaves the saved server out.
-        func page(_ name: String, _ section: LibraryView.Section, connected: Bool = true, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) {
+        func page(_ name: String, _ section: LibraryView.Section, connected: Bool = true, height: CGFloat = 680, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) {
             ("window-\(name)", {
                 reset(); if !connected { train.client = nil }; prepare()
-                return AnyView(LibraryView(dictation: dictation, train: train, section: section, detail: section == .service ? AnyView(ServiceView(train: train, recheck: false)) : nil)
-                    .frame(width: 1_000, height: 680))
+                let detail = section == .service ? AnyView(ServiceView(train: train, recheck: false)) : nil
+                return AnyView(LibraryView(dictation: dictation, train: train, section: section, detail: detail).frame(width: 1_000, height: height))
             })
         }
-        func sending(arrived: Int) { defaults.set("ses_gallery", forKey: DefaultsKey.serverSession); train.total = 3_214; train.arrived = arrived; train.step = .send }
-        func collecting() { train.step = .collect; train.chosen = ["mod_2"]; train.progress = ["mod_2": 0.39]; train.imported = ["mod_1": imported] }
+        /// Training with the session's card in one state.
+        func card(_ name: String, _ prepare: @escaping () -> Void) -> (String, () -> AnyView) { page("training-\(name)", .training, height: 1_000, prepare) }
+        /// No active session: its card is left out of the page, the store keeps it for the next frame.
+        func none() { defaults.removeObject(forKey: DefaultsKey.serverSession); train.session = nil; train.total = 0; train.arrived = 0; train.cards.removeAll { $0.ending == nil } }
+        func sending() { train.arrived = 1_906; train.session = session(changes: 0, models: 0); train.fixes = (0, 0) }
         return [
             page("service-connect", .service, connected: false) { train.address = "http://127.0.0.1:3211"; train.key = "" },
             page("service-accepted", .service, connected: false) { train.address = "http://127.0.0.1:3211"; train.key = "fk_example"; train.checkState = .accepted(modal: true) },
@@ -456,29 +470,22 @@ enum Gallery {
             page("service-connected", .service) { train.checkState = .accepted(modal: true) },
             page("service-no-modal", .service) { train.checkState = .accepted(modal: false) },
             page("service-offline", .service) { train.checkState = .failed("Your server can’t be reached. Check the address and that it’s running.") },
-            page("training", .training, connected: false) { train.session = nil },
-            page("training-ready", .training) { train.session = nil },
-            page("training-session", .training) {},
-            screen("1-send") { train.step = .send; train.session = nil },
-            screen("1-preparing") { sending(arrived: 0); train.preparing = true },
-            screen("1-sending") { sending(arrived: 1_906) },
-            screen("1-paused") { sending(arrived: 1_906); train.paused = true },
-            screen("1-offline") { sending(arrived: 1_906); train.trouble = "Your server can’t be reached." },
-            screen("2-train") { train.step = .train },
-            screen("3-collect") { collecting(); train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: session.expiresAt, takes: takes, changesUnconfirmed: 0, runs: session.runs, modelsUnconfirmed: 1) },
-            screen("3-expiring") {
-                collecting(); train.progress = [:]
-                train.session = ServerSession(id: session.id, createdAt: session.createdAt, expiresAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(5 * 3_600)), takes: takes,
-                                              changesUnconfirmed: 37, runs: session.runs, modelsUnconfirmed: 1)
+            page("training", .training, connected: false) { none() },
+            page("training-ready", .training) { none() },
+            page("training-elsewhere", .training) { none(); train.elsewhere = session() },
+            card("preparing") {
+                defaults.removeObject(forKey: DefaultsKey.serverSession); defaults.set("ses_gallery", forKey: DefaultsKey.serverClient)
+                train.session = nil; train.preparing = true; train.fixes = (0, 0)
             },
-            screen("3-no-models") { train.step = .collect; train.models = []; train.conflicts = []; train.saved = 0 },
-            screen("3-conflict") { train.step = .collect; train.choosing = true; train.conflictIndex = 0 },
-            ("train-3-conflict-edit", {
-                train.step = .collect; train.choosing = true; train.conflictIndex = 0; train.conflicts = (try? store.conflicts()) ?? []
-                return AnyView(TrainConflict(train: train, dictation: dictation, editing: "Please book the physio for Thursday at 10 am.").frame(width: 880, height: 720))
-            }),
-            screen("4-done") { train.step = .collect; train.gone = true; train.finished = true; train.imported = ["mod_2": { var voxtral = imported; voxtral.name = "physio-voxtral"; return voxtral }()]; train.saved = 449; train.conflicts = [] },
-            screen("4-session-over") { train.step = .collect; train.gone = true; train.saved = 12 }
+            card("sending") { sending() },
+            card("paused") { sending(); train.paused = true },
+            card("offline") { sending(); train.trouble = "Your server can’t be reached." },
+            card("on-the-web") { train.models = [turbo] },
+            card("downloading") { train.models = [turbo]; train.wanted = ["mod_1": false]; train.progress = ["mod_1": 0.39] },
+            card("failed") { train.models = [turbo]; train.wanted = ["mod_1": false]; train.modelErrors = ["mod_1": "Not enough disk space: 1.6 GB needed, 1.2 GB free."] },
+            card("expiring") { train.models = [turbo]; train.session = session(expires: 5 * 3_600) },
+            card("finished") { train.models = [turbo]; train.session = session(state: "finished", changes: 0) },
+            card("disconnected") { train.client = nil; train.models = [turbo]; dictation.serverExpiring = now.addingTimeInterval(5 * 3_600); train.session = session(expires: 5 * 3_600) }
         ]
     }
     /// Still frames of both artworks in each state, at the panel's 104 pt and Home's 72 pt.

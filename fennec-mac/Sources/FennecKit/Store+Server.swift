@@ -1,17 +1,29 @@
 import Foundation
 import SQLite3
 
-/// A fix from the web that Fennec didn't apply, because its own text changed after it was sent (R17).
-public struct ServerConflict: Sendable, Equatable, Identifiable {
-    /// The change's ID.
+/// A session's card (spec › Training): its ID, server, when it started and ended, how it ended, and its counts.
+public struct ServerSessionCard: Sendable, Equatable, Identifiable {
     public let id: String
-    public let recordingID: String
-    public let webText: String
+    public let server: String
+    public let started: String
+    public let ended: String?
+    /// `finished`, `deleted`, `expired`, `ended` or `elsewhere`; nil while it is active.
+    public let ending: String?
+    public let arrived: Int, total: Int, fixes: Int
+    /// The catalog IDs of the models imported from it, whenever their import ended.
+    public let models: [String]
+    /// The server still had fixes or models for Fennec when it was last seen.
+    public let uncollected: Bool
+    /// The server's `expires_at`, when Fennec last read the session, and its state then (`finished`, or `deleting` once
+    /// Fennec asked for that), so how it ended is known after a relaunch too.
+    public let expires: String?, seen: String?, state: String?
+    /// The deadline, from `expires_at`.
+    public var expiry: Date? { expires.flatMap(ISO8601DateFormatter.server) }
 }
 
-/// What Fennec keeps of a session with Fennec server (spec › Train your own model): the session's uploads and how far
-/// they got, the changes from the web and what became of each, the models it collected, and the text versions approved
-/// on the web, so a later session can send them as reviewed.
+/// What Fennec keeps of a session with Fennec server (spec › Training, Sessions with Fennec server): the session's
+/// uploads and how far they got, the changes from the web and what became of each, the models it collected or is
+/// downloading, its card, and the text versions approved on the web, so a later session can send them as reviewed.
 extension Store {
     /// The text version of a dictation with no final text yet (a recovered recording).
     public static let noText = "none"
@@ -69,7 +81,6 @@ extension Store {
     }
     /// The server knows the take is gone, or can no longer drop it.
     public func markWithdrawn(_ id: String) throws { try run("DELETE FROM server_takes WHERE recording_id = ? AND withdrawn = 1", [.text(id)]) }
-    /// The session is over: its uploads are forgotten. What was saved from it stays.
     /// The session is over. Its imported models still without a held-out list never get one: when the session was
     /// finished (`collected`: the server deletes it only once Fennec has every fix) Fennec may work them out by the
     /// trainer's rule; otherwise a fix it never saw may have changed what they trained on, so they get none.
@@ -83,17 +94,15 @@ extension Store {
     // MARK: Changes
 
     /// Applies a change from the web, once, and says whether it is saved and so may be confirmed (R16). A `text` change
-    /// becomes a new final only while the newest final is still the version it was made from; otherwise it is kept as
-    /// a conflict for the speaker to choose, and nothing is overwritten (R17). A `use` change sets the use, a `reviewed`
-    /// change remembers the version approved on the web, and either answers To check. A change already applied, or for a
-    /// dictation deleted since, is saved as it is. A kind this build doesn't know is not saved.
+    /// becomes a new final, also when the dictation was edited in Fennec after it was sent: the web's fix wins and the
+    /// text before it stays as an earlier final (R17); that one is counted as `replaced`. A `use` change sets the use, a
+    /// `reviewed` change remembers the version approved on the web, and either answers To check. A change already
+    /// applied, or for a dictation deleted since, is saved as it is. A kind this build doesn't know is not saved.
     public func apply(_ change: ServerChange, session: String) throws -> Bool {
-        if let state = try query("SELECT state FROM server_changes WHERE id = ?", [.text(change.id)], row: { Self.string($0, 0) }).first, state != "conflict" { return true }
-        func record(_ state: String, text: String? = nil) throws {
-            try run("""
-                INSERT INTO server_changes (id, session_id, recording_id, kind, base_text_version, text, at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET state = excluded.state, text = excluded.text
-                """, [.text(change.id), .text(session), .text(change.takeId), .text(change.kind), .text(change.baseTextVersion), text.map(Value.text) ?? .null, .text(change.at), .text(state)])
+        if try !query("SELECT 1 FROM server_changes WHERE id = ?", [.text(change.id)], row: { _ in () }).isEmpty { return true }
+        func record(_ state: String, replaced: Bool = false) throws {
+            try run("INSERT INTO server_changes (id, session_id, recording_id, kind, base_text_version, at, state, replaced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    [.text(change.id), .text(session), .text(change.takeId), .text(change.kind), .text(change.baseTextVersion), .text(change.at), .text(state), .integer(replaced ? 1 : 0)])
         }
         let exists = try !query("SELECT 1 FROM recordings WHERE id = ? AND parent_recording_id IS NULL AND \(Self.notTestTake)", [.text(change.takeId)], row: { _ in () }).isEmpty
         guard exists else { try record("gone"); return true }
@@ -105,16 +114,9 @@ extension Store {
             if versions.contains(change.id) { try record("applied"); return true }
             // The server never sends an empty text; one is never saved over the speaker's, nor confirmed.
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-            if (versions.first ?? Self.noText) == change.baseTextVersion {
-                try transaction { try addFinal(change.takeId, text: text, version: change.id); try record("applied") }
-                return true
-            }
-            try transaction {
-                // A newer fix replaces an older one still waiting.
-                try run("DELETE FROM server_changes WHERE recording_id = ? AND kind = 'text' AND state = 'conflict' AND id != ?", [.text(change.takeId), .text(change.id)])
-                try record("conflict", text: text)
-            }
-            return false
+            let replaced = (versions.first ?? Self.noText) != change.baseTextVersion
+            try transaction { try addFinal(change.takeId, text: text, version: change.id); try record("applied", replaced: replaced) }
+            return true
         case "use":
             guard let use = change.use, [Use.training.rawValue, Use.leftOut.rawValue].contains(use) else { return false }
             try transaction {
@@ -123,8 +125,7 @@ extension Store {
             }
             return true
         case "reviewed":
-            // Approved on the web: the version sent, or the final made from the text change approved. A text change Fennec
-            // declined never becomes a final, so nothing is reviewed; one still to choose is reviewed once it is taken.
+            // Approved on the web: the version sent, or the final made from the text change approved.
             let version = change.textChangeId ?? change.baseTextVersion
             try transaction {
                 try run("INSERT OR IGNORE INTO reviewed_versions VALUES (?, ?)", [.text(change.takeId), .text(version)])
@@ -149,13 +150,13 @@ extension Store {
     }
     /// Saved changes of a session the server hasn't heard are confirmed yet.
     public func unconfirmedChanges(session: String) throws -> [String] {
-        try query("SELECT id FROM server_changes WHERE session_id = ? AND state != 'conflict' AND confirmed = 0 ORDER BY rowid", [.text(session)]) { Self.string($0, 0) }
+        try query("SELECT id FROM server_changes WHERE session_id = ? AND confirmed = 0 ORDER BY rowid", [.text(session)]) { Self.string($0, 0) }
     }
-    /// What to tell the server of saved changes: applied, or, where the speaker kept Fennec's text, declined with the
-    /// dictation's text and version as they are now. Changes Fennec no longer has (their dictation deleted) are left out.
+    /// What to tell the server of saved changes: applied, or, where an earlier build's speaker kept Fennec's text, declined
+    /// with the dictation's text and version as they are now. Changes Fennec no longer has (their dictation deleted) are left out.
     public func answers(_ ids: [String]) throws -> [ChangeAnswer] {
         try ids.compactMap { id in
-            guard let (state, recording) = try query("SELECT state, recording_id FROM server_changes WHERE id = ? AND state != 'conflict'", [.text(id)], row: { (Self.string($0, 0), Self.string($0, 1)) }).first else { return nil }
+            guard let (state, recording) = try query("SELECT state, recording_id FROM server_changes WHERE id = ?", [.text(id)], row: { (Self.string($0, 0), Self.string($0, 1)) }).first else { return nil }
             guard state == "kept" else { return ChangeAnswer(id: id) }
             let text = try query("SELECT text FROM finals WHERE recording_id = ? ORDER BY id DESC LIMIT 1", [.text(recording)]) { Self.string($0, 0) }.first ?? ""
             return ChangeAnswer(id: id, kept: .init(text: text, version: try textVersions(recording).first ?? Self.noText))
@@ -164,26 +165,70 @@ extension Store {
     public func markConfirmed(_ ids: [String]) throws {
         try run("UPDATE server_changes SET confirmed = 1 WHERE id IN (SELECT value FROM json_each(?))", [try Self.each(ids)])
     }
-    /// Fixes saved in Fennec from a session.
-    public func savedChanges(session: String) throws -> Int {
-        Int(try query("SELECT COUNT(*) FROM server_changes WHERE session_id = ? AND state = 'applied'", [.text(session)]) { sqlite3_column_int64($0, 0) }.first ?? 0)
+    /// Fixes saved in Fennec from a session, and how many of them replaced a text edited in Fennec after it was sent.
+    public func savedChanges(session: String) throws -> (fixes: Int, replaced: Int) {
+        try query("SELECT COUNT(*), COALESCE(SUM(replaced), 0) FROM server_changes WHERE session_id = ? AND state = 'applied' AND kind = 'text'", [.text(session)]) {
+            (Int(sqlite3_column_int64($0, 0)), Int(sqlite3_column_int64($0, 1)))
+        }.first ?? (0, 0)
     }
-    /// Fixes waiting for the speaker to choose, oldest dictation first.
-    public func conflicts() throws -> [ServerConflict] {
-        try query("""
-            SELECT c.id, c.recording_id, c.text FROM server_changes c JOIN recordings r ON r.id = c.recording_id
-            WHERE c.state = 'conflict' ORDER BY r.created_at, c.rowid
-            """) { ServerConflict(id: Self.string($0, 0), recordingID: Self.string($0, 1), webText: Self.string($0, 2)) }
-    }
-    /// The speaker's choice in a conflict: keep Fennec's text (nil), take the web's, or save one edited by hand. The
-    /// web's text becomes a final versioned by its change; an edited one is the speaker's own. Either way the change is
-    /// answered and confirmed next: taken, or declined with Fennec's text.
-    public func resolve(_ conflict: ServerConflict, text: String?) throws {
-        if let text { guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FennecError("The text can’t be empty.") } }
+    /// At launch, an earlier build's questions about which text is right, as a fix arriving now would be: the web's text
+    /// becomes a final, the text before it staying as an earlier one. One of the session being sent stays unconfirmed, so
+    /// the next pull confirms it applied; one of a session that is over is marked told. A `kept` the server wasn't told
+    /// of stays, and is still declined. Without such questions, nothing.
+    func migrateConflicts() throws {
+        let open = try query("SELECT id, recording_id, text, session_id IN (SELECT session_id FROM server_takes WHERE session_id IS NOT NULL) FROM server_changes WHERE state = 'conflict'") {
+            (Self.string($0, 0), Self.string($0, 1), Self.string($0, 2), sqlite3_column_int($0, 3) != 0)
+        }
+        guard !open.isEmpty else { return }
         try transaction {
-            guard try !query("SELECT 1 FROM server_changes WHERE id = ? AND state = 'conflict'", [.text(conflict.id)], row: { _ in () }).isEmpty else { return }
-            if let text { try addFinal(conflict.recordingID, text: text, version: text == conflict.webText ? conflict.id : nil) }
-            try run("UPDATE server_changes SET state = ?, text = NULL WHERE id = ?", [.text(text == conflict.webText ? "applied" : "kept"), .text(conflict.id)])
+            for (id, recording, text, live) in open {
+                if try !query("SELECT 1 FROM recordings WHERE id = ?", [.text(recording)], row: { _ in () }).isEmpty { try addFinal(recording, text: text, version: id) }
+                try run("UPDATE server_changes SET state = 'applied', text = NULL, confirmed = ?, replaced = 1 WHERE id = ?", [.integer(live ? 0 : 1), .text(id)])
+            }
+        }
+    }
+
+    // MARK: Cards
+
+    /// A session's card from the moment Start is pressed: under the send's `client_id` until the server opens it.
+    public func startSession(_ id: String, server: String, started: String? = nil) throws {
+        try run("INSERT OR IGNORE INTO server_sessions (id, server, started) VALUES (?, ?, ?)", [.text(id), .text(server), .text(started ?? now())])
+    }
+    /// A start the server never opened (it already had another session): its card goes.
+    public func dropSession(_ id: String) throws { try run("DELETE FROM server_sessions WHERE id = ? AND ended IS NULL", [.text(id)]) }
+    /// The server opened the session `clientID` started, as `id`.
+    public func openedSession(_ clientID: String, as id: String) throws {
+        guard clientID != id else { return }
+        try run("UPDATE server_sessions SET id = ? WHERE id = ? AND ended IS NULL", [.text(id), .text(clientID)])
+    }
+    /// What the server said last of the active session, kept for its card while Fennec can't reach it and across
+    /// launches: the takes, whether something wasn't collected, its deadline and state, and when it was read (now).
+    public func sawSession(_ id: String, arrived: Int, total: Int, uncollected: Bool, expires: String? = nil, state: String? = nil) throws {
+        try run("UPDATE server_sessions SET arrived = ?, total = ?, uncollected = ?, expires = COALESCE(?, expires), state = COALESCE(?, state), seen = ? WHERE id = ? AND ended IS NULL",
+                [.integer(Int64(arrived)), .integer(Int64(total)), .integer(uncollected ? 1 : 0), expires.map(Value.text) ?? .null, state.map(Value.text) ?? .null, .text(now()), .text(id)])
+    }
+    /// Fennec finished the session (`finished`) or asked for it to be deleted (`deleting`).
+    public func setSessionState(_ id: String, _ state: String) throws {
+        try run("UPDATE server_sessions SET state = ? WHERE id = ? AND ended IS NULL", [.text(state), .text(id)])
+    }
+    /// The session is over: how it ended, with its fixes counted now, so deleting a dictation later doesn't change its card.
+    public func endSession(_ id: String, ending: String, ended: String? = nil) throws {
+        try run("UPDATE server_sessions SET ended = ?, ending = ?, fixes = ? WHERE id = ? AND ended IS NULL",
+                [.text(ended ?? now()), .text(ending), .integer(Int64(try savedChanges(session: id).fixes)), .text(id)])
+        try run("DELETE FROM server_downloads WHERE session_id = ?", [.text(id)])
+    }
+    /// Every session's card, the active one first, then newest first, with the models imported from it (also one whose
+    /// import ended after the session did).
+    public func sessionCards() throws -> [ServerSessionCard] {
+        try query("""
+            SELECT s.id, server, started, ended, ending, arrived, total, fixes, uncollected, expires, seen, s.state,
+                (SELECT json_group_array(catalog_id) FROM server_models m WHERE m.session_id = s.id AND m.state = 'imported' AND m.catalog_id IS NOT NULL)
+            FROM server_sessions s ORDER BY ended IS NOT NULL, started DESC
+            """) {
+            ServerSessionCard(id: Self.string($0, 0), server: Self.string($0, 1), started: Self.string($0, 2), ended: Self.optionalString($0, 3), ending: Self.optionalString($0, 4),
+                              arrived: Int(sqlite3_column_int64($0, 5)), total: Int(sqlite3_column_int64($0, 6)), fixes: Int(sqlite3_column_int64($0, 7)),
+                              models: (try? JSONDecoder().decode([String].self, from: Data(Self.string($0, 12).utf8))) ?? [], uncollected: sqlite3_column_int($0, 8) != 0,
+                              expires: Self.optionalString($0, 9), seen: Self.optionalString($0, 10), state: Self.optionalString($0, 11))
         }
     }
 
@@ -221,9 +266,23 @@ extension Store {
     public func modelCatalogID(_ id: String) throws -> String? {
         try query("SELECT catalog_id FROM server_models WHERE id = ? AND state = 'imported'", [.text(id)]) { Self.optionalString($0, 0) }.first ?? nil
     }
-    public func markModelConfirmed(_ id: String) throws { try run("UPDATE server_models SET confirmed = 1 WHERE id = ?", [.text(id)]) }
-    /// The names of the models imported from a session.
-    public func importedModels(session: String) throws -> [String] {
-        try query("SELECT name FROM server_models WHERE session_id = ? AND state = 'imported' ORDER BY rowid", [.text(session)]) { Self.string($0, 0) }
+    /// The speaker chose to download the model: it is theirs, its download continues at launch and Finish never declines it.
+    public func wantModel(_ id: String, session: String) throws {
+        try run("INSERT INTO server_downloads (model_id, session_id) VALUES (?, ?) ON CONFLICT(model_id) DO UPDATE SET stopped = 0", [.text(id), .text(session)])
     }
+    /// Cancel: the download stops, keeping what arrived, and doesn't continue by itself; the model stays the speaker's.
+    public func stopModel(_ id: String) throws { try run("UPDATE server_downloads SET stopped = 1 WHERE model_id = ?", [.text(id)]) }
+    /// Each listed model Fennec imported or declined: whether imported, and its catalog ID.
+    public func collectedModels(_ ids: [String]) throws -> [String: (imported: Bool, catalogID: String?)] {
+        Dictionary(uniqueKeysWithValues: try query("SELECT id, state, catalog_id FROM server_models WHERE id IN (SELECT value FROM json_each(?))", [try Self.each(ids)]) {
+            (Self.string($0, 0), (Self.string($0, 1) == "imported", Self.optionalString($0, 2)))
+        })
+    }
+    /// The models the speaker chose to download and Fennec hasn't imported yet, and whether each was stopped.
+    public func wantedModels(session: String) throws -> [String: Bool] {
+        Dictionary(uniqueKeysWithValues: try query("SELECT model_id, stopped FROM server_downloads WHERE session_id = ? AND model_id NOT IN (SELECT id FROM server_models WHERE state = 'imported')", [.text(session)]) {
+            (Self.string($0, 0), sqlite3_column_int($0, 1) != 0)
+        })
+    }
+    public func markModelConfirmed(_ id: String) throws { try run("UPDATE server_models SET confirmed = 1 WHERE id = ?", [.text(id)]) }
 }

@@ -9,15 +9,11 @@ What is open, by project. Not in priority order.
 ## fennec-mac
 
 - The live acceptance checks still unchecked in the spec's Acceptance criteria.
-  Train's still need: Connect refusing an address and the key in the real
+  Training's still need: Connect refusing an address and the key in the real
   Keychain (test runs keep keys in memory), Open the page in the default
-  browser (the scenario hands the link to Playwright), closing the window
+  browser (the scenario hands the link to Playwright), leaving Training
   mid-send, the expiry warning on Home, the menu and the badge, and a
   session that expires or is deleted on its page mid-send.
-- Which text is right?: right after a choice, ⌘1 or ⌘2 can still reach the
-  question just answered for a moment (SwiftUI keeps the old key
-  equivalents); since 2026-11-26 such a press changes nothing, but it is
-  lost. The Train scenario clicks the second choice for that reason.
 - Scenario videos end after the app quits, so their last frames can show
   what was behind Fennec's window; crop the end too.
 - Known issues:

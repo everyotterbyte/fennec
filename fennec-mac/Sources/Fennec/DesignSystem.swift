@@ -340,16 +340,21 @@ struct NextCard: View {
     var run: () -> Void = {}
     var notNow: (() -> Void)?
     var progress: ProgressBar?
+    /// A second line under the problem's ("37 fixes and 1 model aren't in Fennec yet"), and the action's key.
+    var detail: String?
+    var key: (label: String, shortcut: KeyboardShortcut)?
     var body: some View {
         HStack(alignment: kicker == nil ? .top : .center, spacing: kicker == nil ? Spacing.m : Spacing.xl) {
             if kicker == nil { Glyph(kind: .failed).padding(.top, 3) }
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 if let kicker { Text(kicker.uppercased()).font(.system(size: 11, weight: .semibold)).tracking(0.4).foregroundStyle(Palette.secondaryLabel) }
                 HStack(spacing: 6) { Text(line).font(.cardTitle).accessibilityAddTraits(.isHeader); if let info { InfoButton(info) } }
+                if let detail { Text(detail).font(.system(size: 15)) }
                 if let progress { progress.frame(maxWidth: 360).padding(.top, 6) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Spacing.s) {
-                if let action { Button(action, action: run).buttonStyle(FennecButtonStyle(.primary)) }
+                if let action, let key { keyButton(action, key.label, .primary, shortcut: key.shortcut, action: run) }
+                else if let action { Button(action, action: run).buttonStyle(FennecButtonStyle(.primary)) }
                 if let notNow { Button("Not now", action: notNow).buttonStyle(FennecButtonStyle()) }
             }
         }

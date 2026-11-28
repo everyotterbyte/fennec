@@ -3,26 +3,23 @@ import Combine
 import FennecKit
 
 /// Fennec server (`fennec-server/docs/spec.md`): the connection Fennec Service makes and ends (spec › Fennec Service),
-/// and Train your own model's Send, Train on the session's web page, and Collect (spec › Train your own model). One
-/// lives as long as Fennec: while connected it sends, pulls fixes and watches the session's expiry whether or not its
-/// window is open, and closing the window keeps its place. Its state is settable so the gallery can draw each screen;
-/// only its own calls change it in the app.
+/// and the sessions on Training (spec › Training): Start, sending, the session read from the server, fixes pulled into
+/// the dictations, the models downloaded, Finish and Delete now, and the sessions' cards. One lives as long as Fennec:
+/// while connected it sends, pulls fixes, downloads and watches the session's expiry wherever the speaker is. Its state
+/// is settable so the gallery can draw each card; only its own calls change it in the app.
 @MainActor
 final class Train: ObservableObject {
-    enum Step: Int { case send, train, collect }
     /// What the server says of the address and key typed: `accepted` once it takes them, whether Modal is ready or not.
     enum Check: Equatable { case checking, accepted(modal: Bool), failed(String) }
-    static let steps = ["Send", "Train", "Collect"]
     /// The Keychain account of the server's key.
     static let keyAccount = "fennec-server"
     /// How often fixes are pulled and the session read while Fennec runs, and how long a lost server is waited for.
     static let every = Duration.seconds(300), retry = Duration.seconds(30)
-    /// How often the session is read while Train's window is open.
+    /// How often the session is read while Training is showing.
     static let watching = Duration.seconds(15)
     /// Takes sent at once.
     static let parallel = 4
 
-    @Published var step = Step.send
     // Fennec Service's fields, checked as they change; Connect saves a pair the server accepted.
     @Published var address = "" { didSet { if address != oldValue { keepKeyToItsOrigin(); check() } } }
     @Published var key = "" { didSet { if key != oldValue { check() } } }
@@ -36,27 +33,22 @@ final class Train: ObservableObject {
     @Published var trouble: String?
     // The session
     @Published var session: ServerSession?
-    /// The server deleted the session Fennec had: Done.
-    @Published var gone = false
-    /// It was finished first, rather than deleted by expiry or on its page.
-    @Published var finished = false
-    // Collect
-    @Published var saved = 0
-    @Published var conflicts: [ServerConflict] = []
+    /// A session on the server this Fennec didn't start: shown, never collected.
+    @Published var elsewhere: ServerSession?
+    /// Fixes from the web saved in the dictations, and how many replaced a text edited in Fennec after it was sent.
+    @Published var fixes = (count: 0, replaced: 0)
     @Published var models: [ServerModel] = []
-    /// Models ticked to download.
-    @Published var chosen = Set<String>()
+    /// The speaker's models (downloaded or downloading), by the server's ID: whether each was stopped with Cancel.
+    @Published var wanted: [String: Bool] = [:]
     @Published var progress: [String: Double] = [:]
     @Published var modelErrors: [String: String] = [:]
-    /// Models of this session in Fennec, by the server's ID.
-    @Published var imported: [String: Model] = [:]
-    /// Which text is right?
-    @Published var choosing = false
-    @Published var conflictIndex = 0
+    /// The listed models Fennec imported or declined, by the server's ID: whether imported, and what as. Read once per
+    /// list, so the card never asks the store while it draws.
+    @Published var collected: [String: (imported: Bool, catalogID: String?)] = [:]
+    /// Every session's card, the active one first.
+    @Published var cards: [ServerSessionCard] = []
 
     let dictation: Dictation
-    /// Closes the window.
-    var close: () -> Void = {}
     /// Opens the session's page; the tests' own does nothing.
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     private let defaults: UserDefaults
@@ -75,6 +67,10 @@ final class Train: ObservableObject {
     private var deletions: AnyCancellable?
     /// The read of the session in flight: a second caller waits for it, and Disconnect cancels it.
     private var refreshTask: Task<Void, Never>?
+    /// Reads the session every 15 seconds while Training is showing.
+    private var watchingTask: Task<Void, Never>?
+    /// Home's Download and Collect now ask Training to show the session's card.
+    @Published var showCard = false
     private var fetches: [String: Task<Void, Never>] = [:]
     var debounce = Duration.milliseconds(400)
 
@@ -86,10 +82,8 @@ final class Train: ObservableObject {
         key = ((try? dictation.readKey(Self.keyAccount)) ?? nil) ?? ""
         if !key.isEmpty { sentTo = (key, (try? ServerAddress.parse(address)).flatMap(ServerAddress.origin)) }
         client = Self.saved(defaults, key: key, api: api)
-        // A session an earlier build opened is on the server saved then.
-        if known != nil, defaults.string(forKey: DefaultsKey.serverSessionURL) == nil { defaults.set(defaults.string(forKey: DefaultsKey.serverURL), forKey: DefaultsKey.serverSessionURL) }
         if let uploads = try? dictation.store.sessionUploads(), uploads.session != nil { total = uploads.uploads.count; arrived = uploads.uploads.count { $0.arrived } }
-        step = known == nil || total > arrived ? .send : .train
+        loadCards(); updateSuggestion()
     }
 
     /// The saved server, once Fennec Service has checked it: Fennec is connected. Set at launch, by Connect and by
@@ -99,14 +93,13 @@ final class Train: ObservableObject {
         guard let text = defaults.string(forKey: DefaultsKey.serverURL), let url = try? ServerAddress.parse(text), !key.isEmpty else { return nil }
         return ServerClient(base: url, key: key, session: api)
     }
-    /// The session Fennec sent, until the server deletes it, and the server it is on.
+    /// The session Fennec sent, until the server deletes it.
     private(set) var known: String? {
         get { defaults.string(forKey: DefaultsKey.serverSession) }
-        set {
-            defaults.set(newValue, forKey: DefaultsKey.serverSession)
-            defaults.set(newValue == nil ? nil : client?.base.absoluteString, forKey: DefaultsKey.serverSessionURL)
-        }
+        set { defaults.set(newValue, forKey: DefaultsKey.serverSession) }
     }
+    /// The active session's card: its server, deadline, last read and state.
+    var card: ServerSessionCard? { cards.first { $0.ending == nil } }
     /// The manifest's `client_id`: made when a send starts and kept until the session ends, so a session opened by a
     /// reply that was lost is still recognised as Fennec's own.
     private var clientID: String? {
@@ -170,7 +163,7 @@ final class Train: ObservableObject {
     /// The address of the server Fennec's session is on, when connecting to the accepted one would leave it behind:
     /// that server's response would end it here, its uploads and what isn't collected yet with it.
     var sessionElsewhere: String? {
-        guard known != nil, let there = defaults.string(forKey: DefaultsKey.serverSessionURL), let url = try? ServerAddress.parse(address),
+        guard known != nil, let there = card?.server, let url = try? ServerAddress.parse(address),
               (try? ServerAddress.parse(there)).flatMap(ServerAddress.origin) != ServerAddress.origin(url) else { return nil }
         return there
     }
@@ -184,31 +177,41 @@ final class Train: ObservableObject {
         Task { await refresh() }
     }
     /// Disconnect: the key leaves the Keychain and the address the preferences, and nothing more is sent or pulled; work
-    /// still running stops. The session, its uploads and its fixes stay, on the server and here, so connecting again
-    /// carries on with it (ticked models are ticked again there).
+    /// still running stops. The session, its uploads, its fixes and the speaker's models stay, on the server and here, so
+    /// connecting again carries on with it, downloads too.
     func disconnect() {
         do { try writeKey(Self.keyAccount, "") } catch { trouble = error.localizedDescription; return }
         defaults.removeObject(forKey: DefaultsKey.serverURL); client = nil
         for task in [checkTask, sendTask, refreshTask] + Array(fetches.values) { task?.cancel() }
         checkTask = nil; sendTask = nil; refreshTask = nil; preparing = false; stopUploads()
-        key = ""; checkState = nil; trouble = nil; session = nil; models = []; chosen = []; progress = [:]; dictation.serverExpiring = nil
-        close()
+        key = ""; checkState = nil; trouble = nil; elsewhere = nil; progress = [:]; dictation.serverExpiring = nil; updateSuggestion()
     }
 
-    // MARK: Send
+    // MARK: Start and send
 
-    /// What Send sends, read from Dictations: how many and how long.
+    /// What Start would send, read from Dictations: how many and how long.
     var sendable: (count: Int, seconds: Double) {
         let takes = dictation.history.filter { $0.trains || $0.toCheck == .rewrote || $0.toCheck == .recovered }
         return (takes.count, takes.reduce(0) { $0 + $1.duration })
     }
+    /// A session is active: started (Preparing included) and not over.
+    var active: Bool { known != nil || clientID != nil }
     /// Sending started and isn't finished.
     var sending: Bool { known != nil && total > arrived }
 
-    /// Send: the session's manifest from the store (audio made for any take without it), the session opened, then the
-    /// takes uploaded.
+    /// Start training on your server: the card appears at once, Preparing, under the send's `client_id`; then the send.
+    func startSession() {
+        guard let client, !active, elsewhere == nil else { return }
+        let id = UUID().uuidString.lowercased()
+        do { try store.startSession(id, server: client.base.absoluteString) } catch { trouble = error.localizedDescription; return }
+        clientID = id
+        loadCards(); updateSuggestion()
+        send()
+    }
+    /// The send: the session's manifest from the store (audio made for any take without it), the session opened, then
+    /// the takes uploaded. A send started before (its `client_id` kept) carries on.
     func send() {
-        guard sendTask == nil, let client else { return }
+        guard sendTask == nil, let client, let id = clientID else { return }
         trouble = nil; preparing = true; paused = false
         sendTask = Task {
             defer { preparing = false; sendTask = nil }
@@ -219,11 +222,9 @@ final class Train: ObservableObject {
                 }
                 if takes.contains(where: { $0.audio == nil }) { takes = try store.sessionTakes() }
                 // An earlier send whose reply was lost opened a session with the uploads saved then: carry on with it.
-                if let pending = clientID, try store.sessionUploads().uploads.isEmpty == false, let current = try await client.currentSession(), current.clientId == pending {
+                if try store.sessionUploads().uploads.isEmpty == false, let current = try await client.currentSession(), current.clientId == id {
                     return adopt(current)
                 }
-                let id = clientID ?? UUID().uuidString.lowercased()
-                clientID = id
                 let root = store.root, snapshot = takes
                 let built = try await Task.detached(priority: .userInitiated) { try SessionManifest.build(snapshot, root: root, clientID: id) }.value
                 try store.prepareSession(built.uploads)
@@ -233,6 +234,9 @@ final class Train: ObservableObject {
                 var opened = try await client.open(manifest: built.body)
                 if opened == nil {
                     guard let current = try await client.currentSession(), current.clientId == id else {
+                        // Someone else's session: this start never opens, and its card goes.
+                        forgetStart()
+                        await refresh()
                         throw FennecError("Your server already has a session. Finish or delete it on its page first.")
                     }
                     opened = current
@@ -241,14 +245,17 @@ final class Train: ObservableObject {
             } catch is CancellationError {} catch { trouble = error.localizedDescription }
         }
     }
-    /// The session opened for the uploads saved: they are its, and sending starts.
+    /// The session opened for the uploads saved: they are its, its card takes its ID, and sending starts.
     private func adopt(_ opened: ServerSession) {
-        do { try store.adoptSession(opened.id) } catch { trouble = error.localizedDescription; return }
-        known = opened.id; session = opened; gone = false
+        do {
+            try store.adoptSession(opened.id)
+            if let clientID { try store.openedSession(clientID, as: opened.id) }
+        } catch { trouble = error.localizedDescription; return }
+        known = opened.id; session = opened
         if let local = try? store.sessionUploads() { total = local.uploads.count; arrived = local.uploads.count { $0.arrived } }
-        upload()
+        loadCards(); upload()
     }
-    /// Sends the takes that haven't arrived, a few at a time; each is marked as it arrives, so closing, a lost server or
+    /// Sends the takes that haven't arrived, a few at a time; each is marked as it arrives, so leaving, a lost server or
     /// quitting continues where it stopped. A lost server is tried again every 30 seconds.
     func upload() {
         guard uploadTask == nil, !paused, let client else { return }
@@ -267,7 +274,7 @@ final class Train: ObservableObject {
             guard let file = try? store.url(for: take.path) else { trouble = "A dictation’s audio is missing, so it can’t be sent."; return }
             waiting.append((take, file))
         }
-        guard !waiting.isEmpty else { return arrivedAll() }
+        guard !waiting.isEmpty else { Task { await refresh() }; return }
         trouble = nil
         let transfers = self.transfers
         var failure: Error?
@@ -294,32 +301,40 @@ final class Train: ObservableObject {
             }
             return
         }
-        arrivedAll()
-    }
-    private func arrivedAll() {
-        if step == .send, arrived >= total { step = .train }
         Task { await refresh() }
     }
     /// Pause: stops sending and keeps the place.
     func pause() { paused = true; stopUploads() }
     private func stopUploads() { uploadTask?.cancel(); uploadTask = nil; retryTask?.cancel(); retryTask = nil }
     func resume() { paused = false; trouble = nil; upload() }
-    /// Try again: the step's failed call, at once.
+    /// Cancel on a start that never opened: its card goes, and Start is free again. Nothing reached the server.
+    func cancelStart() {
+        guard known == nil, clientID != nil else { return }
+        sendTask?.cancel(); sendTask = nil; preparing = false; trouble = nil
+        forgetStart()
+    }
+    /// A start that never opened: its uploads, card and `client_id` go.
+    private func forgetStart() {
+        if let id = clientID { try? store.prepareSession([]); try? store.dropSession(id) }
+        clientID = nil; loadCards(); updateSuggestion()
+    }
+    /// Try again: the failed call, at once.
     func tryAgain() {
         trouble = nil
-        if known == nil { send() } else if sending { resume() } else { Task { await refresh() } }
+        if known == nil, clientID != nil { send() } else if sending { resume() } else { Task { await refresh() } }
     }
 
     // MARK: The session
 
-    /// Opens the session's page in the browser, signed in by a one-time link.
+    /// Opens the session's page (or the one started elsewhere) in the browser, signed in by a fresh one-time link.
     func openPage() {
         guard let client else { return }
         Task {
             do { openURL(try await client.webLink()) } catch { trouble = error.localizedDescription }
         }
     }
-    /// Reads the session, sends what is left, pulls fixes and lists the models. A session gone from the server is over.
+    /// Reads the session, sends what is left, pulls fixes, lists the models and continues the speaker's downloads. A
+    /// session gone from the server is over; one Fennec didn't start is shown, never collected.
     func refresh() async {
         if let refreshTask { return await refreshTask.value }
         guard let client else { return }
@@ -329,26 +344,34 @@ final class Train: ObservableObject {
         if refreshTask == task { refreshTask = nil }
     }
     private func read(_ client: ServerClient) async {
-        defer { if !Task.isCancelled { dictation.serverExpiring = session?.expiresSoon() == true ? session?.expiry : nil } }
+        defer { if !Task.isCancelled { dictation.serverExpiring = session?.expiresSoon() == true ? session?.expiry : nil; updateSuggestion() } }
         do {
             // A session being deleted is over: nothing more can be sent to it or collected from it, and it is never
             // taken for Fennec's own. Its last record stays on the server until its upload links expire.
+            let before = known
             let current = try await client.currentSession().flatMap { $0.state == "deleting" ? nil : $0 }
+            // A send opened the session while this read was on its way: what it saw is older than that.
+            guard known == before else { return }
             if trouble == ServerError.offlineMessage { trouble = nil }
-            if known == nil, let current, let pending = clientID, current.clientId == pending {
+            if known == nil, let current, let pending = clientID, current.clientId == pending, (try? store.sessionUploads().uploads.isEmpty) == false {
                 // Opened by a send whose reply was lost.
                 adopt(current)
             }
-            guard let current, current.id == known || known == nil && clientID == nil && current.takes.sent > 0 else {
-                if known != nil { end() }
+            guard let current, current.id == known else {
+                if known != nil { end(client) }
                 session = nil
+                // Only its own: a session this Fennec didn't start is someone else's.
+                elsewhere = current.flatMap { $0.clientId != nil && $0.clientId == clientID ? nil : $0 }
+                // A start that never opened (Fennec quit or disconnected while it was prepared) carries on.
+                if known == nil, clientID != nil, sendTask == nil { send() }
                 return
             }
-            session = current; finished = current.state == "finished"
-            if known == nil {
-                // A session this Fennec didn't open (sent from another copy of its data): fixes and models still come back.
-                known = current.id
-            }
+            elsewhere = nil; session = current
+            // A session open when this build first ran has no card yet.
+            if !cards.contains(where: { $0.id == current.id }) { try? store.startSession(current.id, server: client.base.absoluteString, started: current.createdAt) }
+            try? store.sawSession(current.id, arrived: current.takes.arrived, total: current.takes.sent, uncollected: current.uncollected > 0, expires: current.expiresAt,
+                                  state: current.state == "finished" ? "finished" : nil)
+            loadCards()
             await withdraw(client)
             if sending, !paused { upload() }
             await pull(client, session: current.id)
@@ -357,21 +380,44 @@ final class Train: ObservableObject {
             if !Task.isCancelled { trouble = error.localizedDescription }
         }
     }
-    /// The server no longer has the session Fennec sent (finished and collected, expired, or deleted on its page): its
-    /// uploads, send and partial model downloads are forgotten, and Done says so. Dictations, saved fixes and the
-    /// choices still to make stay.
-    private func end() {
-        finished = finished || session?.state == "finished"
+    /// Is the card's session still the server's? Finish, Delete now and Collect now ask first; when it
+    /// isn't, the read that follows makes the card a past one, and nothing is sent.
+    private func ours(_ client: ServerClient) async -> Bool {
+        guard let known, let current = try? await client.currentSession(), current.id == known, current.state != "deleting" else {
+            await refresh()
+            return false
+        }
+        return true
+    }
+    /// The server no longer has the session Fennec sent: its card becomes a past one, with how it ended (from the state
+    /// its card kept, so a relaunch in between changes nothing); its uploads, send and partial model downloads are
+    /// forgotten. Dictations and the fixes saved stay.
+    private func end(_ client: ServerClient) {
+        guard let id = known else { return }
+        // The card as stored: Finish and Delete now note the state there just before the read that ends it.
+        let last = session, card = (try? store.sessionCards())?.first { $0.id == id }
         stopUploads()
         for fetch in fetches.values { fetch.cancel() }
-        // Finished (read-only from then on) with no fix left to collect at the last read: Fennec has every fix.
-        try? store.forgetSession(collected: session?.state == "finished" && session?.changesUnconfirmed == 0); clientID = nil
+        let there = (card?.server).flatMap { try? ServerAddress.parse($0) }.flatMap(ServerAddress.origin)
+        let expiry = last?.expiry ?? card?.expiry
+        // The server deletes a finished session once Fennec has everything, before its deadline: Finished, collected.
+        let finished = card?.state == "finished" && expiry.map { $0 > Date() } != false
+        let ending = card?.state == "deleting" ? "deleted"
+            : there != nil && there != ServerAddress.origin(client.base) ? "elsewhere"
+            : finished ? "finished" : expiry.map { $0 < Date() } == true ? "expired" : "ended"
+        try? store.forgetSession(collected: finished)
+        // What Fennec sent itself is what the card keeps; the server's count when it sent nothing (a session it adopted).
+        let uncollected = !finished && ((last?.uncollected ?? 0) > 0 || card?.uncollected == true || !((try? store.unconfirmedChanges(session: id)) ?? []).isEmpty)
+        try? store.sawSession(id, arrived: total > 0 ? arrived : card?.arrived ?? 0, total: total > 0 ? total : card?.total ?? 0, uncollected: uncollected)
+        try? store.endSession(id, ending: ending)
         dictation.compareHeldout() // models that will never get a list may now be compared by the trainer's rule
         // A download still finishing (its import may be moving files) keeps its folder.
         let busy = Set(fetches.keys.map { folder(for: $0).lastPathComponent })
         let folders = (try? FileManager.default.contentsOfDirectory(at: dictation.models.root, includingPropertiesForKeys: nil)) ?? []
         for folder in folders where folder.lastPathComponent.hasPrefix(".server-") && !busy.contains(folder.lastPathComponent) { try? FileManager.default.removeItem(at: folder) }
-        gone = true; trouble = nil; paused = false; total = 0; arrived = 0; step = .collect
+        known = nil; clientID = nil; session = nil; models = []; wanted = [:]; collected = [:]; progress = [:]; modelErrors = [:]
+        fixes = (0, 0); trouble = nil; paused = false; total = 0; arrived = 0
+        loadCards()
     }
     /// Withdraws the sent takes deleted in Fennec since; one the server can't drop any more is let go quietly.
     private func withdraw(_ client: ServerClient) async {
@@ -379,10 +425,10 @@ final class Train: ObservableObject {
             do { try await client.withdraw(take: id); try store.markWithdrawn(id) } catch { return }
         }
     }
-    /// Pulls every pending change and applies each before confirming it. Changes saved earlier but not yet confirmed
-    /// go first, so a newer change is made against them. Text comes before use and reviewed, so a fix approved on the
-    /// web is remembered as reviewed. A change received again after a lost confirmation is saved already and is
-    /// confirmed again, with the same answer.
+    /// Pulls every pending change and saves each into its dictation before confirming it. Changes saved earlier but not
+    /// yet confirmed go first, so a newer change is made against them. Text comes before use and reviewed, so a fix
+    /// approved on the web is remembered as reviewed. A change received again after a lost confirmation is saved already
+    /// and is confirmed again, with the same answer.
     private func pull(_ client: ServerClient, session id: String) async {
         do {
             try await confirm(client, store.unconfirmedChanges(session: id))
@@ -393,17 +439,19 @@ final class Train: ObservableObject {
             if !changes.isEmpty { dictation.refreshHistory() }
             try await confirm(client, applied)
         } catch is CancellationError {} catch { trouble = error.localizedDescription }
-        saved = (try? store.savedChanges(session: id)) ?? saved
-        conflicts = (try? store.conflicts()) ?? conflicts
+        if let saved = try? store.savedChanges(session: id) { fixes = (saved.fixes, saved.replaced) }
     }
     private func confirm(_ client: ServerClient, _ ids: [String]) async throws {
         let answers = try store.answers(ids)
         guard !answers.isEmpty else { return }
         try await client.confirm(answers); try store.markConfirmed(answers.map(\.id))
     }
+    /// Lists the session's models, confirms the ones Fennec is done with, and continues the speaker's downloads.
     private func listModels(_ client: ServerClient, session id: String) async {
         do {
             models = try await client.models()
+            wanted = try store.wantedModels(session: id)
+            noteCollected()
             for model in models {
                 do { try heldout(model) } catch { trouble = error.localizedDescription; continue }
                 // An imported model waits for its held-out takes, saved: confirming lets the server delete the session.
@@ -411,6 +459,7 @@ final class Train: ObservableObject {
                 try await client.confirm(model: model.id); try store.markModelConfirmed(model.id)
                 if collected.imported { dictation.compareHeldout() }
             }
+            for model in models where wanted[model.id] == false && modelErrors[model.id] == nil { download(model) }
         } catch is CancellationError {} catch { trouble = error.localizedDescription }
     }
 
@@ -439,28 +488,36 @@ final class Train: ObservableObject {
         try heldout(fresh)
         try await client.confirm(model: id); try store.markModelConfirmed(id)
         dictation.compareHeldout() // with no list, Fennec works them out now that it no longer waits
-
     }
 
-    // MARK: Collect
+    // MARK: Models
 
-    /// Collect now: fixes now, and every ticked model not yet in Fennec.
-    func collect() {
-        Task {
-            await refresh()
-            for model in models where chosen.contains(model.id) { download(model) }
-        }
+    /// What the store has of the listed models, read again after each import or decline.
+    private func noteCollected() { collected = (try? store.collectedModels(models.map(\.id))) ?? collected }
+    /// A model's state on the card.
+    func isImported(_ model: ServerModel) -> Bool { collected[model.id]?.imported == true }
+    /// Declined at Finish: Fennec won't download it.
+    func isDeclined(_ model: ServerModel) -> Bool { collected[model.id]?.imported == false }
+    /// Neither in Fennec, nor the speaker's, nor declined: Download is still to choose.
+    func isOpen(_ model: ServerModel) -> Bool { !isImported(model) && wanted[model.id] == nil && !isDeclined(model) }
+    /// The bytes a stopped download already has.
+    func partial(_ model: ServerModel) -> Int64 { max(0, model.bytes - RangeDownload.remaining(model.manifest.files, in: folder(for: model.id))) }
+    /// Download: the model becomes the speaker's (the server refuses a download for a session it no longer has).
+    func choose(_ model: ServerModel) {
+        guard let id = known else { return }
+        modelErrors[model.id] = nil
+        do { try store.wantModel(model.id, session: id); wanted[model.id] = false } catch { modelErrors[model.id] = error.localizedDescription; return }
+        download(model); updateSuggestion()
     }
-    /// A model's state in the table.
-    func isImported(_ model: ServerModel) -> Bool { imported[model.id] != nil || (try? store.collectedModel(model.id))?.imported == true }
-    /// Ticking a model downloads it; unticking stops its download, keeping what arrived.
-    func toggle(_ model: ServerModel) {
-        if chosen.remove(model.id) != nil { fetches[model.id]?.cancel() } else { chosen.insert(model.id); download(model) }
+    /// Cancel: the download stops, keeping what arrived; Download continues it.
+    func cancelDownload(_ model: ServerModel) {
+        try? store.stopModel(model.id); wanted[model.id] = true
+        fetches[model.id]?.cancel()
     }
-    /// Downloads a model's files with fresh links (continuing a partial download), writes its package from the manifest,
-    /// imports it as Import a trained model… does, and tells the server.
+    /// Downloads a model's files with fresh links (continuing a partial download), writes its package from the manifest
+    /// (under the next free name when its name is taken), imports it as Import a trained model… does, and tells the server.
     func download(_ model: ServerModel) {
-        guard fetches[model.id] == nil, !isImported(model), let client, let id = session?.id ?? known else { return }
+        guard fetches[model.id] == nil, !isImported(model), let client, let id = known else { return }
         let folder = folder(for: model.id)
         // Only the bytes still to come: a partial download continues.
         let needed = RangeDownload.remaining(model.manifest.files, in: folder)
@@ -471,10 +528,10 @@ final class Train: ObservableObject {
         }
         modelErrors[model.id] = nil
         // Imported before Fennec could note it (it quit in between): the same package is in Models already.
-        if let same = dictation.models.packages.first(where: { $0.0.name == model.manifest.name && $0.0.files.map(\.sha256) == model.manifest.files.map(\.sha256) }),
+        if let same = dictation.models.packages.first(where: { $0.0.files.map(\.sha256) == model.manifest.files.map(\.sha256) && $0.0.base == model.manifest.base }),
            let added = dictation.models.catalog.first(where: { $0.id == "imported:" + same.1.lastPathComponent }) {
             do { try store.recordModel(model.id, session: id, name: added.name, imported: true, catalogID: added.id) } catch { modelErrors[model.id] = error.localizedDescription; return }
-            imported[model.id] = added
+            noteCollected()
             // Confirmed only once the server heard it; otherwise the next refresh tells it.
             Task { try? await confirmImported(client, model.id) }
             return
@@ -488,78 +545,96 @@ final class Train: ObservableObject {
                     Task { @MainActor in if self.fetches[model.id] != nil { self.progress[model.id] = Double(done) / total } }
                 }
                 try Task.checkCancellation()
-                try model.manifestJSON.write(to: folder.appendingPathComponent("manifest.json"), options: .atomic)
+                try freeName(model).write(to: folder.appendingPathComponent("manifest.json"), options: .atomic)
                 let added = try await dictation.models.add(folder, move: true)
                 try? FileManager.default.removeItem(at: folder)
                 try store.recordModel(model.id, session: id, name: added.name, imported: true, catalogID: added.id)
-                imported[model.id] = added
+                noteCollected()
                 try await confirmImported(client, model.id)
             } catch is CancellationError {} catch let error as URLError where error.code == .cancelled {} catch {
                 modelErrors[model.id] = error.localizedDescription
             }
-            fetches[model.id] = nil; progress[model.id] = nil
+            fetches[model.id] = nil; progress[model.id] = nil; updateSuggestion()
+            // Its session ended meanwhile: what arrived goes, as the session's other partial downloads did.
+            if known != id { try? FileManager.default.removeItem(at: folder); loadCards() }
         }
+    }
+    /// The manifest as the server sent it, or, when Models has its name already (every session numbers its own runs),
+    /// with the next free one: "whisper v1 (2)".
+    private func freeName(_ model: ServerModel) throws -> Data {
+        let taken = Set((dictation.models.packages.map(\.0.name) + dictation.models.catalog.map(\.name)).map { $0.lowercased() })
+        guard taken.contains(model.manifest.name.lowercased()), var json = try JSONSerialization.jsonObject(with: model.manifestJSON) as? [String: Any] else { return model.manifestJSON }
+        json["name"] = (2...).lazy.map { "\(model.manifest.name) (\($0))" }.first { !taken.contains($0.lowercased()) }
+        return try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
     }
     /// Where a model of the server is downloaded before it is imported.
     private func folder(for id: String) -> URL {
         dictation.models.root.appendingPathComponent(".server-" + String(id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }.prefix(64)))
     }
-    func cancelDownload(_ model: ServerModel) { chosen.remove(model.id); fetches[model.id]?.cancel() }
+    /// Turn on, on a model row or a past session's line.
+    func turnOn(_ id: String) {
+        if let model = dictation.models.catalog.first(where: { $0.id == id }) { dictation.models.setEnabled(model, true) }
+    }
 
-    /// The models Finish loses: not in Fennec and not being downloaded.
-    var lost: [ServerModel] { models.filter { !isImported($0) && !chosen.contains($0.id) } }
-    /// Finish: the models not chosen are declined, then the server is told; it deletes the session once Fennec has
-    /// collected everything.
-    func finish() {
-        guard let client, let id = session?.id else { return }
+    // MARK: The end
+
+    /// Collect now: fixes now, and every model not yet in Fennec, which becomes the speaker's.
+    func collect() {
+        guard let client else { return }
         Task {
+            guard await ours(client) else { return }
+            await refresh()
+            for model in models where !isImported(model) && !isDeclined(model) { choose(model) }
+        }
+    }
+    /// The models Finish loses: not in Fennec and not the speaker's.
+    var lost: [ServerModel] { models.filter(isOpen) }
+    /// Finish: the models that aren't the speaker's are declined, then the server is told; it deletes the session once
+    /// Fennec has collected everything.
+    func finish() {
+        guard let client, let id = known else { return }
+        Task {
+            guard await ours(client) else { return }
             do {
-                for model in lost where (try store.collectedModel(model.id)) == nil {
+                for model in lost {
+                    // Chosen for download while Finish was on its way: it stays the speaker's.
+                    guard isOpen(model) else { continue }
                     try store.recordModel(model.id, session: id, name: model.name, imported: false)
                     try await client.confirm(model: model.id); try store.markModelConfirmed(model.id)
                 }
+                noteCollected()
                 try await client.finish()
-                // The server may start deleting at once, so the next read never sees it finished.
-                finished = true
+                try store.setSessionState(id, "finished")
             } catch { trouble = error.localizedDescription }
             await refresh()
         }
     }
-
-    // MARK: Which text is right?
-
-    var conflict: ServerConflict? { conflicts.indices.contains(conflictIndex) ? conflicts[conflictIndex] : nil }
-    func choose() { conflictIndex = 0; choosing = !conflicts.isEmpty }
-    /// Keep Fennec's text (nil), take the web's, or save an edited one, for the conflict the speaker saw; the change is
-    /// confirmed and the next one shows. A choice made on a question already answered (a key pressed again before the
-    /// window showed the next one) changes nothing: it never lands on another dictation.
-    func resolve(_ conflict: ServerConflict, text: String?) {
-        guard conflicts.contains(conflict) else { return }
-        do { try store.resolve(conflict, text: text) } catch { trouble = error.localizedDescription; return }
-        conflicts = (try? store.conflicts()) ?? []
-        dictation.refreshHistory()
-        if let id = session?.id { saved = (try? store.savedChanges(session: id)) ?? saved }
-        if conflictIndex >= conflicts.count { choosing = false; conflictIndex = 0 }
-        if let client, let id = session?.id {
-            Task {
-                do { try await confirm(client, store.unconfirmedChanges(session: id)) } catch { trouble = error.localizedDescription }
-            }
+    /// Delete now: the server deletes the session at once; what isn't in Fennec yet is lost.
+    func deleteNow() {
+        guard let client, let id = known else { return }
+        Task {
+            guard await ours(client) else { return }
+            do { try await client.deleteSession(); try store.setSessionState(id, "deleting") } catch { trouble = error.localizedDescription; return }
+            await refresh()
         }
     }
-    /// Later: Fennec's text stays, and the question waits for the next time.
-    func later() {
-        if conflictIndex + 1 < conflicts.count { conflictIndex += 1 } else { choosing = false; conflictIndex = 0 }
+
+    // MARK: Cards and Home
+
+    func loadCards() { if let fresh = try? store.sessionCards(), fresh != cards { cards = fresh } }
+    /// Training is showing: the session is read every 15 seconds, so its card follows the page; only once `start()` ran.
+    func watching(_ on: Bool) {
+        watchingTask?.cancel(); watchingTask = nil
+        guard on, watchTask != nil else { return }
+        watchingTask = Task { [weak self] in
+            while !Task.isCancelled { await self?.refresh(); try? await Task.sleep(for: Self.watching) }
+        }
     }
-
-    // MARK: Done
-
-    /// The imported models not yet listening, for Done's Turn on.
-    var toTurnOn: Model? { imported.values.sorted { $0.name < $1.name }.first { !dictation.models.enabled.contains($0.id) } }
-    /// Done: the next Train starts again from Send.
-    func done(turnOn: Bool = false) {
-        if turnOn, let model = toTurnOn { dictation.models.setEnabled(model, true) }
-        known = nil; clientID = nil; gone = false; finished = false; session = nil; models = []; imported = [:]; chosen = []; saved = 0; total = 0; arrived = 0
-        step = .send; close()
+    /// Home's suggestions: whether a session is active, and, while connected, the newest finished model Fennec doesn't
+    /// have and isn't downloading.
+    private func updateSuggestion() {
+        let ready = client == nil ? nil : models.filter(isOpen).max { $0.createdAt < $1.createdAt }
+        dictation.serverSession = .init(active: active, ready: ready.map { ($0.id, $0.name) })
     }
 }
 

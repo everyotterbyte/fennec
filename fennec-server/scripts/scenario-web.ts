@@ -124,7 +124,8 @@ try {
   await step(page, "session");
   writeFileSync(join(sync, "web-1"), "");
 
-  // 4. Once the app collected everything: the text Fennec kept is the page's now, and nothing is left to collect.
+  // 4. Once the app collected everything: nothing is left to collect. Every fix applied in Fennec (the web's text wins
+  // over one edited in Fennec after it was sent), so the page's texts stand.
   for (let end = Date.now() + (REAL ? 3_000_000 : 600_000); ; await sleep(1000)) {
     const r = await fetch(`${API}/api/v1/session`, { headers: { Authorization: `Bearer ${KEY}` } });
     const s = (await r.json()) as { id?: string; changes_unconfirmed?: number; models_unconfirmed?: number };
@@ -132,16 +133,6 @@ try {
     if (Date.now() > end) throw new Error("timed out waiting for the app to collect");
   }
   await page.reload();
-  await page.getByRole("link", { name: /^Review/ }).click();
-  // Fennec kept its own text for one of the two (⌘1) and took the web's for the other: the page has Fennec's.
-  const kept = ["The keys are in the blue drawer, top left.", "We need twelve chairs and two tables for the dinner."];
-  await page.getByRole("button", { name: /^All/ }).click();
-  await page.getByRole("searchbox", { name: "Search text" }).fill("top left");
-  await sleep(1500);
-  const which = (await page.locator("[role=row]:not(.th)").filter({ hasText: "top left" }).count()) > 0 ? 0 : 1;
-  await take(which === 0 ? "top left" : "two tables");
-  await page.locator("[role=row].cur").filter({ hasText: kept[which] }).waitFor();
-  await step(page, "fennecs-text-kept");
   await page.getByRole("link", { name: "Session" }).click();
   await step(page, "collected");
   writeFileSync(join(sync, "web-2"), "");

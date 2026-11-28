@@ -43,7 +43,7 @@ MacWhisper, Wispr Flow, Raycast, Alfred, Grammarly, macOS 26 Spotlight).
 | 3 | Listening | Dense mirrored bars, flat dots in silence | Superwhisper |
 | 4 | Key hints | Key caps inside the buttons | |
 | 5 | Corrections | Marked words walked with Tab; readings picked with ⇥ (keep) and ⌘1–⌘9; the highlighted reading previews in the text | Alfred, Grammarly |
-| 6 | Windows | One Fennec window: Home, Dictations, Models, Training, Fennec Service, Settings; wizards for Setup, Tune, Record training speech and Train | Superwhisper, MacWhisper |
+| 6 | Windows | One Fennec window: Home, Dictations, Models, Training (with the server sessions' cards), Fennec Service, Settings; wizards for Setup, Tune and Record training speech | Superwhisper, MacWhisper |
 | 7 | Model list | One table: in use on top, the combining row, then folded cloud and local groups; Lab column; search | |
 | 8 | Dictations | List and detail side by side | Raycast, MacWhisper |
 | 9 | Look | Native macOS 26, light and dark | MacWhisper |

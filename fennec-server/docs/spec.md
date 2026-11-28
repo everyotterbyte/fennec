@@ -209,15 +209,16 @@ not have yet (R15..R17):
 - `base_text_version` is the version the app's text came from: the
   `text_version` sent, or, once the app confirmed a `text` change, that
   change's `id`. So the app records a change's `id` as the version of the
-  final it makes from it. The app applies a `text` change only when its own
-  newest final is still `base_text_version`; otherwise it keeps its text and
-  shows the web's beside it (R17).
+  final it makes from it. The app applies every `text` change, also when its
+  own newest final is no longer `base_text_version`: the web's fix wins, and
+  the app keeps its own text as an earlier version (R17).
 - Only pending changes are returned. A newer change replaces a pending one of
   the same kind; if the app confirms the replaced one anyway (it saved it
   before it saw the newer one), the server takes that as the app's state and
   records the newer change against it.
 - **Declined** (R17): the app kept its own text because it had changed since
-  it was sent. The server takes the app's `text` and `text_version` as what
+  it was sent. Current builds decline only a choice an earlier build saved
+  and never sent; `declined` stays in the API for them. The server takes the app's `text` and `text_version` as what
   the app has, replaces the take's text with it, drops the change and counts
   the take as not looked at (and not approved as reviewed) again, so it is
   back in Left to look at if it was flagged. If a newer web edit had already

@@ -12,7 +12,7 @@ enum Need: CaseIterable {
     var item: String {
         switch self {
         case .setup: "Finish Setup…"; case .microphone: "Allow the Microphone…"; case .key: "OpenRouter Didn’t Accept Your Key…"
-        case .credit: "OpenRouter Is Out of Credit…"; case .recovered: "Review a Recovered Recording…"; case .session: "Collect From Your Server…"
+        case .credit: "OpenRouter Is Out of Credit…"; case .recovered: "Review a Recovered Recording…"; case .session: "Collect From Your Server"
         }
     }
     /// Home's heading.
@@ -34,7 +34,7 @@ enum Need: CaseIterable {
     var fix: String {
         switch self {
         case .setup: "Finish Setup…"; case .microphone: "Allow the microphone…"; case .key: "Replace the key…"; case .credit: "Add credit…"; case .recovered: "Review it…"
-        case .session: "Collect…"
+        case .session: "Collect now"
         }
     }
     /// Setup is finished, or this install finished the earlier Setup and never started Design 2.0's.
@@ -68,7 +68,7 @@ extension Suggestions.Next {
     /// The menu's line under Worth doing next.
     var item: String? {
         switch self {
-        case .dictate: nil; case .tune: "Tune: Compare Models on Your Dictations…"; case .train: "Train Your Own Model"; case .turnOn(let name): "Turn On \(name)"
+        case .dictate: nil; case .tune: "Tune: Compare Models on Your Dictations…"; case .train: "Train Your Own Model"; case .turnOn(let name): "Turn On \(name)"; case .download(let name): "Download \(name)"
         }
     }
     /// What Home's card and the notification say.
@@ -78,6 +78,7 @@ extension Suggestions.Next {
         case .tune: "Find out which models hear your real dictations best"
         case .train: suggestions.newest.map { "Train the next version of \($0.name)" } ?? "Train a model of your voice"
         case .turnOn(let name): "Turn on \(name), your own model"
+        case .download: "A model of your voice is ready"
         }
     }
     /// Does it: Tune, Train or Turn on.
@@ -86,6 +87,7 @@ extension Suggestions.Next {
         case .dictate: return
         case .tune: Navigate.to(.tune)
         case .train: Navigate.to(.training)
+        case .download: Navigate.to(.download)
         case .turnOn: if let id = dictation.suggestions.newest?.id, let model = dictation.models.catalog.first(where: { $0.id == id }) { dictation.models.setEnabled(model, true) }
         }
     }

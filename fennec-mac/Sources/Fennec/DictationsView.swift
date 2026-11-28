@@ -187,7 +187,7 @@ private struct DictationRow: View {
 
 /// "Today 14:32", "Yesterday 18:41", "Mon 21:30", then the date.
 func when(_ value: String, now: Date = Date()) -> String {
-    guard let date = ISO8601DateFormatter().date(from: value) else { return value }
+    guard let date = ISO8601DateFormatter.server(value) else { return value }
     let calendar = Calendar.current, time = date.formatted(date: .omitted, time: .shortened)
     if calendar.isDate(date, inSameDayAs: now) { return "Today \(time)" }
     if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday \(time)" }

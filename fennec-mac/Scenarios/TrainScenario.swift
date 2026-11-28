@@ -1,21 +1,21 @@
 import XCTest
 
-/// Train your own model against a real Fennec server (fennec-server's Docker setup): from a store of synthetic
-/// dictations (`Fennec --seed-dictations`), Training not connected, Fennec Service's Connect typed, Send with Fennec killed and launched again part-way, two
-/// texts changed in Fennec and one dictation deleted after sending, the hand-off to the session's page, then Collect:
-/// the fixes, Which text is right? answered each way, the model downloaded and imported, Finish and Done; then Disconnect,
-/// and Training not connected again.
+/// A training session against a real Fennec server (fennec-server's Docker setup): from a store of synthetic
+/// dictations (`Fennec --seed-dictations`), Training not connected, Fennec Service's Connect typed, Start training on
+/// your server with Fennec killed and launched again part-way, two texts changed in Fennec and one dictation deleted
+/// after sending, the hand-off to the session's page, then the card: the fixes (two replacing the texts edited in
+/// Fennec), the model downloaded and imported, Finish, and the card a past one; then Disconnect, and Training not
+/// connected again.
 ///
 /// The web half runs beside it (`fennec-server/scripts/scenario-web.ts`, Playwright): it opens the page the hand-off
-/// made, reviews, trains and checks what Fennec sent back. The two take turns through `FENNEC_SYNC`, which only run.sh
-/// and the web half write (a UI test can't): the app's one-time page link, `store-stopped` while run.sh holds the file
-/// store, `web-1` (reviewed and trained) and `web-2` (the page shows what Fennec collected, which it sees on the server).
-/// With `FENNEC_TRAINER=real` the model is a real one: its download is stopped and continued, and after Done it is
+/// made, reviews, trains and checks Fennec collected everything. The two take turns through `FENNEC_SYNC`, which only
+/// run.sh and the web half write (a UI test can't): the app's one-time page link, `store-stopped` while run.sh holds the
+/// file store, `web-1` (reviewed and trained) and `web-2` (Fennec collected everything, which it sees on the server).
+/// With `FENNEC_TRAINER=real` the model is a real one: its download is stopped and continued, and after Finish it is
 /// turned on and transcribes the dictation no model answered.
 @MainActor
 final class TrainScenario: Scenario {
     private lazy var window = app.windows["Fennec"]
-    private lazy var train = app.windows["Train your own model"]
     private lazy var sync = URL(fileURLWithPath: environment["FENNEC_SYNC"] ?? "", isDirectory: true)
     private var real: Bool { environment["FENNEC_TRAINER"] == "real" }
 
@@ -30,16 +30,17 @@ final class TrainScenario: Scenario {
         step("training-not-connected", of: window)
         window.buttons["Connect…"].click()
         connect()
-        openTrain()
 
-        // Send, then Fennec is killed part-way and launched again: it carries on where it stopped.
-        XCTAssert(text("Send your dictations").waitForExistence(timeout: 10), "Train didn't open at Send.")
-        step("send", of: train)
-        train.buttons["Send"].click()
+        // Start, then Fennec is killed part-way and launched again: it carries on where it stopped.
+        openTraining()
+        let start = window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Start training on your server")).firstMatch
+        XCTAssert(start.waitForExistence(timeout: 10) && start.isEnabled, "Training can't start a session.")
+        step("ready", of: window)
+        start.click()
         // run.sh stops the server's file store once some takes arrived, and starts it again once Fennec is gone.
         XCTAssert(wait(120) { self.done("store-stopped") }, "The file store was never stopped part-way.")
         Thread.sleep(forTimeInterval: 2)
-        step("sending", of: train)
+        step("sending", of: window)
         let before = serverSession()?.takes
         app.terminate()
         header["killed_at"] = before.map { "\($0.arrived) of \($0.sent)" } ?? "no session yet"
@@ -48,74 +49,61 @@ final class TrainScenario: Scenario {
         for name in ["FENNEC_SERVER_URL", "FENNEC_SERVER_KEY"] { app.launchEnvironment[name] = environment[name] }
         app.launch()
         XCTAssert(window.waitForExistence(timeout: 30))
-        openTrain()
-        XCTAssert(text("Review and train on the web").waitForExistence(timeout: 180), "Sending didn't finish after Fennec was launched again.")
-        step("sent", of: train)
+        openTraining()
+        XCTAssert(text("dictations sent").waitForExistence(timeout: 180), "Sending didn't finish after Fennec was launched again.")
+        step("sent", of: window)
         let sent = serverSession()?.takes
         XCTAssert(sent != nil && sent!.arrived == sent!.sent, "The server has \(sent.map { "\($0.arrived) of \($0.sent)" } ?? "no session").")
         header["sent"] = sent.map { "\($0.arrived) of \($0.sent)" }
 
-        // After sending: two texts changed in Fennec (the web fixes them too: Which text is right?) and one deleted.
+        // After sending: two texts changed in Fennec (the web fixes them too, and its fixes win) and one deleted.
         edit("glue drawer", to: "The keys are in the blue drawer, top left.")
         edit("twenty chairs", to: "We need twelve chairs and two tables for the dinner.")
         delete("quiz night")
         XCTAssert(wait(30) { self.serverSession()?.takes.sent == sent!.sent - 1 }, "The deleted dictation wasn't withdrawn from the server.")
 
         // The hand-off: the page opens signed in (the web half's browser), reviews and trains.
-        openTrain()
-        train.buttons["Open the page"].click()
-        step("hand-off", of: train)
+        openTraining()
+        window.typeKey("o", modifierFlags: .command)
+        step("hand-off", of: window)
         XCTAssert(wait(900) { self.done("web-1") }, "The web half didn't finish reviewing and training.")
 
-        // Collect: the fixes come in, two of them changed in Fennec since.
-        openTrain()
-        train.typeKey("]", modifierFlags: .command)
-        XCTAssert(text("changed in Fennec since you sent them").waitForExistence(timeout: 60), "Collect shows no text to choose.")
-        XCTAssert(text("Whisper large-v3-turbo").waitForExistence(timeout: 60), "Collect lists no model.")
-        step("collect", of: train)
-        train.typeKey("k", modifierFlags: .command)
-        XCTAssert(text("Which text is right?").waitForExistence(timeout: 10))
-        step("which-text-1", of: train)
-        train.typeKey("1", modifierFlags: .command)
-        XCTAssert(text("2 of 2").waitForExistence(timeout: 5) || text("1 of 1").waitForExistence(timeout: 5), "Which text is right? didn't go on.")
-        step("which-text-2", of: train)
-        // A click: a key's action can still be the first question's for a moment (it then changes nothing).
-        train.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Fixed on the web")).firstMatch.click()
-        XCTAssert(text("Collect").waitForExistence(timeout: 10))
-
+        // The card: the fixes come in as they are pulled, two of them over texts edited in Fennec, and the model.
+        openTraining()
+        XCTAssert(text("replaced a text you edited in Fennec").waitForExistence(timeout: 60), "The card doesn't count the fixes that replaced an edit.")
+        let download = window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Download")).firstMatch
+        XCTAssert(download.waitForExistence(timeout: 60), "The card lists no model to download.")
+        step("on-the-web", of: window)
         // The model: downloaded (a real one is stopped part-way and continued), checked and imported.
-        // The model's row has the window's only checkbox.
-        let tick = train.checkBoxes.firstMatch
-        XCTAssert(tick.waitForExistence(timeout: 10), "Collect has no model to tick.")
-        tick.click()
+        download.click()
         if real {
             XCTAssert(text(" of ").waitForExistence(timeout: 120), "The download never started.")
             Thread.sleep(forTimeInterval: 20)
-            step("downloading", of: train)
-            tick.click()
-            step("download-stopped", of: train)
-            Thread.sleep(forTimeInterval: 3)
-            tick.click()
+            step("downloading", of: window)
+            window.buttons["Cancel"].click()
+            XCTAssert(text("Stopped").waitForExistence(timeout: 10), "Cancel didn't stop the download.")
+            step("download-stopped", of: window)
+            window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Download")).firstMatch.click()
         }
-        XCTAssert(text("Imported").waitForExistence(timeout: real ? 2_400 : 60), "The model wasn't imported.")
-        step("collected", of: train)
-        XCTAssert(wait(300) { self.done("web-2") }, "The web half didn't check what Fennec sent back.")
+        let turnOn = window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Turn on")).firstMatch
+        XCTAssert(turnOn.waitForExistence(timeout: real ? 2_400 : 60), "The model wasn't imported.")
+        step("imported", of: window)
+        XCTAssert(wait(300) { self.done("web-2") }, "The web half didn't see Fennec collect everything.")
 
-        // Finish: the server deletes the session once Fennec has everything; Done.
-        openTrain()
-        train.typeKey("]", modifierFlags: .command)
-        train.buttons["Finish…"].click()
-        let confirm = train.sheets.buttons["Finish"]
+        // Finish: the server deletes the session once Fennec has everything; the card is a past one.
+        openTraining()
+        window.buttons["Finish…"].click()
+        let confirm = window.sheets.buttons["Finish"]
         XCTAssert(confirm.waitForExistence(timeout: 10), "Finish… didn't ask.")
-        step("finish", of: train)
+        step("finish", of: window)
         confirm.click()
-        XCTAssert(text("All collected").waitForExistence(timeout: 120), "Done didn't show after Finish.")
-        step("done", of: train)
+        XCTAssert(text("Finished ·").waitForExistence(timeout: 120), "The card didn't become a past one after Finish.")
+        step("finished", of: window)
         if real {
             // The model on: it transcribes the dictation no model answered (Dictations › To check › Run the models and review).
-            train.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Turn on")).firstMatch.click()
+            window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Turn on")).firstMatch.click()
             try yourModelHears()
-        } else { train.buttons["Done"].click() }
+        }
         disconnect()
     }
 
@@ -161,20 +149,13 @@ final class TrainScenario: Scenario {
         step("what-your-model-heard", of: panel)
     }
 
-    /// Training › Train your own model…, or the window brought forward.
-    private func openTrain() {
-        // Fennec in front: a headed run's browser may still cover it.
+    /// Training in the Fennec window, in front: a headed run's browser may still cover it.
+    private func openTraining() {
         app.activate()
-        if !train.exists {
-            menu("Open Fennec")
-            XCTAssert(window.waitForExistence(timeout: 10))
-            window.typeKey("4", modifierFlags: .command)
-            let button = window.buttons["Train your own model…"]
-            XCTAssert(button.waitForExistence(timeout: 10), "Training has no Train your own model….")
-            button.click()
-        }
-        XCTAssert(train.waitForExistence(timeout: 10), "Train your own model didn't open.")
-        train.click()
+        menu("Open Fennec")
+        XCTAssert(window.waitForExistence(timeout: 10))
+        window.typeKey("4", modifierFlags: .command)
+        XCTAssert(text("On your Fennec server").waitForExistence(timeout: 10), "Training didn't open.")
     }
     /// Fennec Service, opened from Training's Connect…: the address and key typed, checked, Connect.
     private func connect() {

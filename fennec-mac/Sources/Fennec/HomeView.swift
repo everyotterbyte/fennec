@@ -59,7 +59,7 @@ struct HomeView: View {
                                                value: Double(dictation.suggestions.dictations) / Double(Suggestions.tuneDictations)))
             default:
                 NextCard(kicker: "Worth doing next", line: next.line(dictation.suggestions), info: info(next),
-                         action: { switch next { case .tune: "Tune…"; case .train: "Train your own model"; default: "Turn it on" } }(),
+                         action: { switch next { case .tune: "Tune…"; case .train: "Train your own model"; case .download: "Download"; default: "Turn it on" } }(),
                          run: { next.run(dictation) }, notNow: { dictation.notNow() })
             }
         }
@@ -75,6 +75,7 @@ struct HomeView: View {
             return s.newest.map { "\(Int(s.minutes)) new minutes of speech for training since \($0.name), as many as it learned from. Train it on your Fennec server or with the command line." }
                 ?? "\(Int(s.minutes)) minutes of speech for training: enough for a first model of your voice. Train it on your Fennec server or with the command line."
         case .turnOn: return "You imported it, but it isn’t one of the models that listen yet."
+        case .download: return "Your server trained it in the session on Training. Download brings it into Fennec."
         case .dictate: return ""
         }
     }

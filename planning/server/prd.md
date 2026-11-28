@@ -117,9 +117,10 @@ The CLI (`fennec-train`) stays as a second supported way to train.
   one only after saving it. A new text becomes a new final in the app's
   history; left out becomes the dictation's use; approved is remembered so
   R14 can work. Either answer clears a dictation's To check flag.
-- R17. If the app's text for a take changed after it was sent, the app keeps
-  its own text and shows the web's fix beside it for the user to choose.
-  Nothing is overwritten silently.
+- R17. Fixes made on the web apply in the app as they arrive, also when the
+  app's text for a take changed after it was sent: the web's fix wins, and
+  the app keeps its own text as an earlier version, so nothing is lost
+  (decided 2026-11-27; before, the app asked which text was right).
 
 ### Training
 

@@ -1,6 +1,7 @@
 import Foundation
 
-/// What is worth doing next (spec › Home): Dictate until 20 dictations, then at most one of Turn on, Train and Tune.
+/// What is worth doing next (spec › Home): Dictate until 20 dictations, then at most one of Download, Turn on, Train and
+/// Tune.
 /// Each Not now postpones its suggestion by the same step. Dates are ISO 8601 UTC, which sort as strings.
 public struct Suggestions: Equatable, Sendable {
     /// Tune is worth doing every this many dictations, and Dictate leads until the first of them.
@@ -9,7 +10,14 @@ public struct Suggestions: Equatable, Sendable {
     /// the newest model of your voice learned from.
     public static let trainMinutes = 30.0
 
-    public enum Next: Equatable, Sendable { case dictate, tune, train, turnOn(String) }
+    public enum Next: Equatable, Sendable { case dictate, tune, train, turnOn(String), download(String) }
+    /// The active session on Fennec server: whether there is one, and the newest model of it Fennec doesn't have yet.
+    public struct Session: Equatable, Sendable {
+        public struct Ready: Equatable, Sendable { public let id: String, name: String }
+        public let active: Bool
+        public let ready: Ready?
+        public init(active: Bool = false, ready: (id: String, name: String)? = nil) { self.active = active; self.ready = ready.map { Ready(id: $0.id, name: $0.name) } }
+    }
     /// A model of the speaker's voice: its catalog ID, name, `created_at` and whether it is turned on.
     public struct Own: Equatable, Sendable {
         public let id: String, name: String, createdAt: String, on: Bool
@@ -23,7 +31,11 @@ public struct Suggestions: Equatable, Sendable {
         public var train: String?
         /// The model of your voice Turn on's Not now was for.
         public var turnOn: String?
-        public init(tune: String? = nil, train: String? = nil, turnOn: String? = nil) { self.tune = tune; self.train = train; self.turnOn = turnOn }
+        /// The server's model Download's Not now was for.
+        public var download: String?
+        public init(tune: String? = nil, train: String? = nil, turnOn: String? = nil, download: String? = nil) {
+            self.tune = tune; self.train = train; self.turnOn = turnOn; self.download = download
+        }
     }
 
     /// Approved dictations (pasted or copied), not counting training speech.
@@ -37,7 +49,7 @@ public struct Suggestions: Equatable, Sendable {
     public let minutes: Double
     public let next: Next?
 
-    public init(recordings: [Recording], own: [Own] = [], postponed: Postponed = .init()) {
+    public init(recordings: [Recording], own: [Own] = [], postponed: Postponed = .init(), session: Session = .init()) {
         let approved = recordings.filter { $0.isApproved && !$0.isTrainingSpeech }
         let training = recordings.filter(\.trains)
         let newest = own.max { $0.createdAt < $1.createdAt }
@@ -51,8 +63,9 @@ public struct Suggestions: Equatable, Sendable {
         let target = Self.target(newest: newest, learnedFrom: learnedFrom)
         let trainDue = self.minutes >= target && minutes(new.filter { $0.createdAt > postponed.train ?? "" }) >= (postponed.train == nil ? 0 : Self.trainMinutes)
         if approved.count < Self.tuneDictations { next = .dictate }
+        else if let ready = session.ready, ready.id != postponed.download { next = .download(ready.name) }
         else if let newest, !newest.on, newest.id != postponed.turnOn { next = .turnOn(newest.name) }
-        else if trainDue { next = .train }
+        else if trainDue, !session.active { next = .train }
         else if sinceTune >= Self.tuneDictations { next = .tune }
         else { next = nil }
     }

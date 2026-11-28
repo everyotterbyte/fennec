@@ -225,6 +225,15 @@ public final class Store {
             id TEXT PRIMARY KEY, session_id TEXT NOT NULL, name TEXT NOT NULL,
             state TEXT NOT NULL CHECK(state IN ('imported','declined')), confirmed INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS server_downloads (
+            model_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, stopped INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS server_sessions (
+            id TEXT PRIMARY KEY, server TEXT NOT NULL, started TEXT NOT NULL, ended TEXT,
+            ending TEXT CHECK(ending IN ('finished','deleted','expired','ended','elsewhere')),
+            arrived INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, fixes INTEGER NOT NULL DEFAULT 0,
+            uncollected INTEGER NOT NULL DEFAULT 0, expires TEXT, seen TEXT, state TEXT
+        );
         CREATE TABLE IF NOT EXISTS heldout_takes (
             model_id TEXT NOT NULL, recording_id TEXT NOT NULL, PRIMARY KEY (model_id, recording_id)
         );
@@ -239,6 +248,13 @@ public final class Store {
         if try !query("PRAGMA table_info(finals)", row: { Self.string($0, 1) }).contains("text_version") {
             try run("ALTER TABLE finals ADD COLUMN text_version TEXT")
         }
+        // A web fix applied over a text edited in Fennec after it was sent, for the session card's count.
+        if try !query("PRAGMA table_info(server_changes)", row: { Self.string($0, 1) }).contains("replaced") {
+            try run("ALTER TABLE server_changes ADD COLUMN replaced INTEGER NOT NULL DEFAULT 0")
+        }
+        // Earlier builds' questions about which text is right, before the held-out states below read them; with none
+        // left, nothing.
+        try migrateConflicts()
         // What a server's model was imported as, and whether its held-out list came: `listed` (even empty), `ended` (its
         // session finished, every fix collected, without one) or `lost` (it ended otherwise); NULL while waiting.
         let serverModels = try query("PRAGMA table_info(server_models)", row: { Self.string($0, 1) })

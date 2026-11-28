@@ -25,6 +25,7 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
         var models: [[String: Any]] = []
         var files: [String: Data] = [:]
         var modelsConfirmed: [String] = []
+        var deleteOnFinish = false
         var finished = false
         /// The network is down for every request while set.
         var offline = false
@@ -97,7 +98,10 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
                 }
                 return json(200, ["format": 1])
             case ("GET", "session/models"): return json(200, ["models": s.models])
-            case ("POST", "session/finish"): s.finished = true; return json(200, s.session ?? [:])
+            case ("POST", "session/finish"):
+                // With everything collected the real server starts deleting at once.
+                s.finished = true; s.session?["state"] = s.deleteOnFinish ? "deleting" : "finished"; return json(200, s.session ?? [:])
+            case ("DELETE", "session"): s.session = nil; return json(200, ["format": 1, "state": "deleting"])
             default: break
             }
             if method == "DELETE", parts.count == 3, parts[0] == "session", parts[1] == "takes" {
@@ -243,7 +247,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         data.app.refreshHistory()
         // The network drops after three takes reach the store.
         server.with { $0.puts = 3 }
-        data.train.send()
+        data.train.startSession()
         try await wait { data.train.trouble != nil }
         let before = server.with { $0.arrived }
         #expect(data.train.total == 6 && data.train.sending && before.count <= 3)
@@ -253,10 +257,9 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         // Fennec quits and opens again; the server is back.
         server.with { $0.offline = false; $0.puts = nil; $0.requests = [] }
         data.relaunch()
-        #expect(data.train.sending && data.train.step == .send)
+        #expect(data.train.sending)
         await data.train.refresh()
         try await wait { data.train.arrived == 6 }
-        try await wait { data.train.step == .train }
         let (stored, arrived, requests) = server.with { ($0.stored, $0.arrived, $0.requests) }
         #expect(arrived.count == 6 && stored.count == 6)
         // Only the takes that hadn't arrived were sent again, each once.
@@ -281,7 +284,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(server.with { $0.requests } == ["POST /api/v1/session/takes/\(take.id)/upload"])
     }
 
-    @Test @MainActor func textChangesApplyOnlyOnTheirVersionAndConflictsWaitForAChoice() throws {
+    @Test @MainActor func aWebFixAppliesAndWinsOverAnEditInFennecWhichStaysAsAnEarlierText() throws {
         let data = try TrainFixture(); defer { data.cleanup() }
         let store = data.store
         let take = try data.dictation([("a", "please book the physio for tuesday")], final: "Please book the physio for Tuesday.")
@@ -293,45 +296,47 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         // The same change again changes nothing.
         #expect(try store.apply(fix, session: "ses_1"))
         #expect(try store.textVersions(take.id).count == 2)
-        #expect(try store.savedChanges(session: "ses_1") == 1)
+        #expect(try store.savedChanges(session: "ses_1") == (1, 0))
 
-        // The speaker edits in Fennec; the web's next fix was made from the version before.
+        // The speaker edits in Fennec; the web's next fix was made from the version before. It wins, and the text
+        // edited in Fennec stays as an earlier final.
         try store.editFinal(recordingID: take.id, text: "Please book the physio for Thursday at ten.")
+        let edited = try store.textVersions(take.id)[0]
         let next = ServerChange(id: "chg_2", takeId: take.id, baseTextVersion: "chg_1", kind: "text", text: "Please book the physio for Friday.")
-        #expect(try !store.apply(next, session: "ses_1"))
-        #expect(try !store.apply(next, session: "ses_1"))
-        #expect(try data.recording(take.id).finalText == "Please book the physio for Thursday at ten.")
-        #expect(try store.conflicts() == [ServerConflict(id: "chg_2", recordingID: take.id, webText: "Please book the physio for Friday.")])
-        #expect(try !store.unconfirmedChanges(session: "ses_1").contains("chg_2"))
-        // Approved on the web: the web's text is what was reviewed, so Fennec's own text isn't sent as reviewed.
-        #expect(try store.apply(ServerChange(id: "chg_3", takeId: take.id, baseTextVersion: "chg_1", kind: "reviewed", textChangeId: "chg_2"), session: "ses_1"))
-        #expect(try store.sessionTakes().first { $0.id == take.id }?.reviewed == false)
-        // Taking the web's text makes a final versioned by the change, which was the reviewed one.
-        try store.resolve(store.conflicts()[0], text: "Please book the physio for Friday.")
+        #expect(try store.apply(next, session: "ses_1"))
         #expect(try data.recording(take.id).finalText == "Please book the physio for Friday.")
-        #expect(try store.textVersions(take.id).first == "chg_2")
-        #expect(try store.conflicts().isEmpty && store.unconfirmedChanges(session: "ses_1").contains("chg_2"))
+        #expect(try store.textVersions(take.id) == ["chg_2", edited, "chg_1", version])
+        #expect(try store.savedChanges(session: "ses_1") == (2, 1) && store.unconfirmedChanges(session: "ses_1").contains("chg_2"))
+        // Approved on the web: the web's text is what was reviewed.
+        #expect(try store.apply(ServerChange(id: "chg_3", takeId: take.id, baseTextVersion: "chg_1", kind: "reviewed", textChangeId: "chg_2"), session: "ses_1"))
         #expect(try store.sessionTakes().first { $0.id == take.id }?.reviewed == true)
         #expect(try !store.apply(ServerChange(id: "chg_9", takeId: take.id, baseTextVersion: "chg_2", kind: "flag"), session: "ses_1"))
     }
 
-    @Test @MainActor func keepingFennecsTextOrEditingAnswersTheConflict() throws {
+    @Test @MainActor func anEarlierBuildsQuestionsAndChoicesCarryOver() throws {
         let data = try TrainFixture(); defer { data.cleanup() }
-        let take = try data.dictation([("a", "call mia")], final: "Call Mia.")
-        try data.store.editFinal(recordingID: take.id, text: "Call Mia now.")
-        _ = try data.store.apply(ServerChange(id: "chg_1", takeId: take.id, baseTextVersion: "1", kind: "text", text: "Call Mira."), session: "ses_1")
-        try data.store.resolve(data.store.conflicts()[0], text: nil)
-        #expect(try data.recording(take.id).finalText == "Call Mia now.")
-        #expect(try data.store.unconfirmedChanges(session: "ses_1") == ["chg_1"] && data.store.conflicts().isEmpty)
-        // Declined with Fennec's text and its version, so the server's copy follows Fennec.
-        let mine = try data.store.textVersions(take.id)[0]
-        #expect(try data.store.answers(["chg_1"]) == [ChangeAnswer(id: "chg_1", kept: .init(text: "Call Mia now.", version: mine))])
-        _ = try data.store.apply(ServerChange(id: "chg_2", takeId: take.id, baseTextVersion: "1", kind: "text", text: "Call Mira."), session: "ses_1")
-        try data.store.resolve(data.store.conflicts()[0], text: "Call Mira now.")
-        #expect(try data.recording(take.id).finalText == "Call Mira now.")
-        #expect(try data.store.textVersions(take.id).first != "chg_2")
-        #expect(try data.store.answers(["chg_2"]) == [ChangeAnswer(id: "chg_2", kept: .init(text: "Call Mira now.", version: data.store.textVersions(take.id)[0]))])
-        #expect(throws: FennecError.self) { try data.store.resolve(ServerConflict(id: "chg_2", recordingID: take.id, webText: ""), text: " ") }
+        let open = try data.dictation([("a", "call mia")], final: "Call Mia.")
+        let over = try data.dictation([("a", "send it")], final: "Send it.")
+        let kept = try data.dictation([("a", "ring dad")], final: "Ring Dad.")
+        // As an earlier build left them: an unanswered question of the session being sent, one of a session that is over,
+        // and a choice to keep Fennec's text the server wasn't told of.
+        try data.store.prepareSession([SessionUpload(id: open.id, path: "x", bytes: 1, sha256: "x")]); try data.store.adoptSession("ses_2")
+        for (id, take, session, state, text) in [("c_open", open.id, "ses_2", "conflict", "Call Mira."), ("c_over", over.id, "ses_1", "conflict", "Send it later."), ("c_kept", kept.id, "ses_1", "kept", nil)] {
+            try data.store.run("INSERT INTO server_changes (id, session_id, recording_id, kind, base_text_version, text, at, state) VALUES (?, ?, ?, 'text', 'v', ?, 'now', ?)",
+                               [.text(id), .text(session), .text(take), text.map { .text($0) } ?? .null, .text(state)])
+        }
+        let store = data.store
+        try store.migrateConflicts()
+        // Again (every launch): nothing more changes.
+        try store.migrateConflicts()
+        // The open session's question takes the web's text now and waits to be confirmed applied; sent again, it is saved already.
+        #expect(try store.recordings().first { $0.id == open.id }?.finalText == "Call Mira." && store.unconfirmedChanges(session: "ses_2") == ["c_open"])
+        #expect(try store.apply(ServerChange(id: "c_open", takeId: open.id, baseTextVersion: "v", kind: "text", text: "Call Mira."), session: "ses_2") && store.textVersions(open.id).count == 2)
+        // The one of a session that is over takes the web's text, keeping Fennec's as an earlier final, and is told.
+        #expect(try store.recordings().first { $0.id == over.id }?.finalText == "Send it later." && store.textVersions(over.id).count == 2)
+        // The kept choice is still declined with Fennec's text.
+        #expect(try store.unconfirmedChanges(session: "ses_1") == ["c_kept"])
+        #expect(try store.answers(["c_kept"]) == [ChangeAnswer(id: "c_kept", kept: .init(text: "Ring Dad.", version: store.textVersions(kept.id)[0]))])
     }
 
     @Test @MainActor func useAndReviewedAnswerToCheckAndRecoveredTakesGetTheirText() throws {
@@ -375,17 +380,14 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
             ]
         }
         await data.train.refresh()
-        #expect(server.with { $0.confirmed }.sorted() == ["c_text", "c_use"])
-        #expect(data.train.saved == 2 && data.train.conflicts.map(\.id) == ["c_conflict"])
+        #expect(server.with { $0.confirmed }.sorted() == ["c_conflict", "c_text", "c_use"])
+        #expect(data.train.fixes == (2, 1))
         #expect(try data.recording(take.id).finalText == "Call Mira." && data.recording(take.id).use == .leftOut)
-        // Pulled again: nothing new is saved and the conflict still waits.
+        #expect(try data.recording(other.id).finalText == "Send it later.")
+        // Pulled again: nothing new is saved.
         await data.train.refresh()
         #expect(try data.store.textVersions(take.id).count == 2)
-        #expect(server.with { $0.confirmed }.count == 2)
-        // Choosing the web's text confirms it.
-        data.train.choose(); data.train.resolve(try #require(data.train.conflict), text: "Send it later.")
-        try await wait { server.with { $0.confirmed }.contains("c_conflict") }
-        #expect(try data.recording(other.id).finalText == "Send it later.")
+        #expect(server.with { $0.confirmed }.count == 3)
     }
 
     @Test func downloadsResumeWithARangeAndRefuseABadChecksum() async throws {
@@ -425,17 +427,40 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         await data.train.refresh()
         let model = try #require(data.train.models.first)
         #expect(model.baseWER == 0.112 && model.adapterWER == 0.061 && model.bytes == 50_000)
-        data.train.toggle(model)
+        data.train.choose(model)
         try await wait { data.train.isImported(model) && server.with { $0.modelsConfirmed } == ["mod_1"] }
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
-        #expect(own.name == "physio-v1" && data.train.toTurnOn?.id == own.id)
+        #expect(own.name == "physio-v1" && !data.app.models.enabled.contains(own.id))
         let collected = try #require(try data.store.collectedModel("mod_1"))
         #expect(collected.imported && collected.confirmed)
         #expect(try FileManager.default.contentsOfDirectory(atPath: data.root.appendingPathComponent("models").path).filter { $0.hasPrefix(".server-") }.isEmpty)
-        // Done closes the window, and the next Train starts from Send.
-        var closed = false; data.train.close = { closed = true }
-        data.train.done()
-        #expect(closed && data.train.step == .send && data.train.models.isEmpty && data.defaults.string(forKey: DefaultsKey.serverSession) == nil)
+    }
+
+    @Test @MainActor func aSecondSessionsModelWithATakenNameImportsUnderTheNextFreeOne() async throws {
+        let server = FakeServer.reset()
+        let data = try TrainFixture(); defer { data.cleanup() }
+        // An earlier session's "physio-v1" is in Models already, with other files.
+        let earlier = data.root.appendingPathComponent("earlier.fennecmodel"), old = Data(repeating: 9, count: 100)
+        try FileManager.default.createDirectory(at: earlier, withIntermediateDirectories: true)
+        try old.write(to: earlier.appendingPathComponent("ggml-model.bin"))
+        try JSONSerialization.data(withJSONObject: ["format": 1, "name": "physio-v1", "base": "whisper-large-v3-turbo", "runtime": "whisper.cpp", "created_at": "2026-11-01T00:00:00Z", "trained_on": ["ses_0"],
+                                                    "files": [["path": "ggml-model.bin", "bytes": old.count, "sha256": SHA256.hash(data: old).map { String(format: "%02x", $0) }.joined()]]])
+            .write(to: earlier.appendingPathComponent("manifest.json"))
+        _ = try await data.app.models.add(earlier)
+        let weights = Data((0..<5_000).map { UInt8($0 % 11) }), sha = SHA256.hash(data: weights).map { String(format: "%02x", $0) }.joined()
+        let manifest: [String: Any] = ["format": 1, "name": "physio-v1", "base": "whisper-large-v3-turbo", "runtime": "whisper.cpp", "files": [["path": "ggml-model.bin", "bytes": weights.count, "sha256": sha]],
+                                       "trained_on": ["ses_1"], "created_at": "2026-11-25T12:00:00Z"]
+        data.defaults.set("ses_1", forKey: DefaultsKey.serverSession)
+        server.with {
+            $0.session = FakeServer.session(sent: 1, arrived: 1, models: 1)
+            $0.models = [["id": "mod_1", "run_id": "run_1", "name": "physio-v1", "base": "whisper-large-v3-turbo", "heldout_wer": ["base": 0.1, "adapter": 0.05],
+                          "created_at": "2026-11-25T12:00:00Z", "confirmed": false, "heldout_takes": [String](), "package": ["manifest": manifest, "files": manifest["files"]!]]]
+            $0.files["/models/mod_1/ggml-model.bin"] = weights
+        }
+        await data.train.refresh()
+        data.train.choose(try #require(data.train.models.first))
+        try await wait { server.with { $0.modelsConfirmed } == ["mod_1"] }
+        #expect(Set(data.app.models.packages.map(\.0.name)) == ["physio-v1", "physio-v1 (2)"])
     }
 
     @Test @MainActor func aModelOfTheVoiceIsComparedOnTheSessionsHeldOutDictations() async throws {
@@ -466,7 +491,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         await data.train.refresh()
         let listed = try #require(data.train.models.first)
         #expect(listed.heldoutTakes == nil)
-        data.train.toggle(listed)
+        data.train.choose(listed)
         try await wait { data.train.isImported(listed) }
         try await Task.sleep(for: .milliseconds(100))
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
@@ -508,7 +533,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         // The list Fennec had said unknown; by the time the download is in, the server knows them.
         item["heldout_takes"] = [held.id]
         server.with { $0.models = [item] }
-        data.train.toggle(listed)
+        data.train.choose(listed)
         try await wait { server.with { $0.modelsConfirmed } == ["mod_2"] }
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
         #expect(try data.store.heldoutTakes() == [own.id: [held.id]])
@@ -541,7 +566,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
     @Test @MainActor func modelsAnEarlierBuildCollectedFromASessionThatIsOverAreComparedByTheRule() async throws {
         _ = FakeServer.reset()
         // A store an earlier build left: two models collected from sessions that are over, before Fennec kept their catalog
-        // ID or whether a list came; s1's fixes were all resolved, s2 still has one to choose.
+        // ID or whether a list came; s1's fixes were all confirmed, s2 still has one the server wasn't told of.
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("fennec-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         sql(root, """
@@ -551,7 +576,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
                 base_text_version TEXT NOT NULL, text TEXT, at TEXT NOT NULL,
                 state TEXT NOT NULL CHECK(state IN ('applied','conflict','kept','gone')), confirmed INTEGER NOT NULL DEFAULT 0);
             INSERT INTO server_models VALUES ('mod_1', 's1', 'voice-v1', 'imported', 1), ('mod_2', 's2', 'voice-v2', 'imported', 1);
-            INSERT INTO server_changes VALUES ('c1', 's1', 'r1', 'use', 'v', NULL, 'x', 'applied', 1), ('c2', 's2', 'r2', 'text', 'v', 'web', 'x', 'conflict', 0);
+            INSERT INTO server_changes VALUES ('c1', 's1', 'r1', 'use', 'v', NULL, 'x', 'applied', 1), ('c2', 's2', 'r2', 'text', 'v', NULL, 'x', 'applied', 0);
             """)
         let data = try TrainFixture(folder: root); defer { data.cleanup() }
         #expect(sql(root, "SELECT heldout FROM server_models ORDER BY id") == ["ended", "lost"])
@@ -598,10 +623,10 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         server.with { $0.session = FakeServer.session(sent: 1, arrived: 1, expires: now.addingTimeInterval(3_600)) }
         await data.train.refresh()
         #expect(data.app.serverExpiring == nil)
-        // The server deleted it: Done.
+        // The server deleted it: its card is a past one, Expired once its deadline passed.
         server.with { $0.session = nil }
         await data.train.refresh()
-        #expect(data.train.gone)
+        #expect(data.train.known == nil && data.train.cards.first?.ending == "ended")
     }
 
     @Test @MainActor func theFieldsAreCheckedAndConnectSavesThem() async throws {
@@ -671,11 +696,11 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         server.with { $0.session = FakeServer.session(sent: 1, arrived: 1, expires: Date().addingTimeInterval(3_600), changes: 2) }
         await data.train.refresh()
         #expect(data.train.session != nil && data.app.serverExpiring != nil)
-        data.train.chosen = ["mod_1"]
+        data.train.progress = ["mod_1": 0.5]
         data.train.disconnect()
-        #expect(data.train.chosen.isEmpty)
+        #expect(data.train.progress.isEmpty)
         #expect(data.train.client == nil && data.keys["fennec-server"]?.isEmpty != false && data.defaults.string(forKey: DefaultsKey.serverURL) == nil)
-        #expect(data.train.session == nil && data.app.serverExpiring == nil && !Need.all(data.app, microphone: .authorized).contains(.session))
+        #expect(data.app.serverExpiring == nil && !Need.all(data.app, microphone: .authorized).contains(.session))
         // Nothing is asked of the server any more.
         let calls = server.with { $0.hosts.count }
         await data.train.refresh()
@@ -801,23 +826,13 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(try store.apply(ServerChange(id: "t2", takeId: fixed.id, baseTextVersion: sent, kind: "text", text: "Send it now."), session: "ses_1"))
         #expect(try store.apply(ServerChange(id: "r2", takeId: fixed.id, baseTextVersion: sent, kind: "reviewed", textChangeId: "t2"), session: "ses_1"))
         #expect(try reviewed(fixed.id))
-        // Approved after a fix Fennec declined: nothing is reviewed.
-        let declined = try data.dictation([("a", "book it")], final: "Book it.")
-        let before = try store.textVersions(declined.id)[0]
-        try store.editFinal(recordingID: declined.id, text: "Book it today.")
-        #expect(try !store.apply(ServerChange(id: "t3", takeId: declined.id, baseTextVersion: before, kind: "text", text: "Book it tomorrow."), session: "ses_1"))
-        try store.resolve(store.conflicts()[0], text: nil)
-        #expect(try store.apply(ServerChange(id: "r3", takeId: declined.id, baseTextVersion: before, kind: "reviewed", textChangeId: "t3"), session: "ses_1"))
-        #expect(try !reviewed(declined.id) && data.recording(declined.id).finalText == "Book it today.")
-        // Still to choose: nothing yet, then reviewed once the web's text is taken.
+        // Approved after a fix that replaced a text edited in Fennec: the web's fix is the final reviewed.
         let open = try data.dictation([("a", "ring dad")], final: "Ring Dad.")
         let first = try store.textVersions(open.id)[0]
         try store.editFinal(recordingID: open.id, text: "Ring Dad back.")
-        #expect(try !store.apply(ServerChange(id: "t4", takeId: open.id, baseTextVersion: first, kind: "text", text: "Ring Dad tonight."), session: "ses_1"))
+        #expect(try store.apply(ServerChange(id: "t4", takeId: open.id, baseTextVersion: first, kind: "text", text: "Ring Dad tonight."), session: "ses_1"))
         #expect(try store.apply(ServerChange(id: "r4", takeId: open.id, baseTextVersion: first, kind: "reviewed", textChangeId: "t4"), session: "ses_1"))
-        #expect(try !reviewed(open.id))
-        try store.resolve(store.conflicts()[0], text: "Ring Dad tonight.")
-        #expect(try reviewed(open.id))
+        #expect(try reviewed(open.id) && data.recording(open.id).finalText == "Ring Dad tonight.")
     }
 
     @Test @MainActor func aWebEditClearsToCheckOnlyOnceApproved() throws {
@@ -835,10 +850,10 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         let data = try TrainFixture(); defer { data.cleanup() }
         let take = try data.dictation([("a", "call mia")], final: "Call Mia.")
         #expect(try !data.store.apply(ServerChange(id: "t1", takeId: take.id, baseTextVersion: data.store.textVersions(take.id)[0], kind: "text", text: " "), session: "ses_1"))
-        #expect(try data.recording(take.id).finalText == "Call Mia." && data.store.conflicts().isEmpty && data.store.unconfirmedChanges(session: "ses_1").isEmpty)
+        #expect(try data.recording(take.id).finalText == "Call Mia." && data.store.unconfirmedChanges(session: "ses_1").isEmpty)
     }
 
-    @Test @MainActor func confirmationsSayAppliedOrDeclinedAndARepeatedChangeIsAnsweredTheSame() async throws {
+    @Test @MainActor func everyFixIsConfirmedAppliedAndARepeatedChangeIsAnsweredTheSame() async throws {
         let server = FakeServer.reset()
         let data = try TrainFixture(); defer { data.cleanup() }
         let take = try data.dictation([("a", "call mia")], final: "Call Mia.")
@@ -850,25 +865,18 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
             $0.session = FakeServer.session(sent: 2, arrived: 2, changes: 2)
             $0.changes = [
                 ["id": "c_text", "take_id": take.id, "base_text_version": try! data.store.textVersions(take.id)[0], "kind": "text", "text": "Call Mira.", "at": "2026-11-25T10:01:00Z"],
-                ["id": "c_conflict", "take_id": other.id, "base_text_version": sent, "kind": "text", "text": "Send it later.", "at": "2026-11-25T10:02:00Z"]
+                ["id": "c_over", "take_id": other.id, "base_text_version": sent, "kind": "text", "text": "Send it later.", "at": "2026-11-25T10:02:00Z"]
             ]
         }
         await data.train.refresh()
         #expect(data.train.session?.takes.leftToLookAt == 3)
-        #expect(server.with { $0.answers } == ["c_text": ["id": "c_text", "outcome": "applied"]])
-        // Later confirms nothing.
-        data.train.choose(); data.train.later()
-        #expect(!data.train.choosing && server.with { $0.answers.count } == 1)
-        // Keeping Fennec's text declines it with Fennec's text and version.
-        data.train.choose(); data.train.resolve(try #require(data.train.conflict), text: nil)
-        try await wait { server.with { $0.answers["c_conflict"] } != nil }
-        #expect(server.with { $0.answers["c_conflict"] } == ["id": "c_conflict", "outcome": "declined", "text": "Send it now.", "text_version": try data.store.textVersions(other.id)[0]])
-        #expect(try data.recording(other.id).finalText == "Send it now.")
+        #expect(server.with { $0.answers } == ["c_text": ["id": "c_text", "outcome": "applied"], "c_over": ["id": "c_over", "outcome": "applied"]])
+        #expect(try data.recording(other.id).finalText == "Send it later.")
         // Both confirmations were lost: the server sends both again, Fennec saves nothing new and answers the same.
         server.with { $0.confirmed = []; $0.answers = [:] }
         await data.train.refresh()
-        #expect(try data.store.textVersions(take.id).count == 2 && data.recording(other.id).finalText == "Send it now.")
-        #expect(server.with { $0.answers["c_text"]?["outcome"] } == "applied" && server.with { $0.answers["c_conflict"]?["outcome"] } == "declined")
+        #expect(try data.store.textVersions(take.id).count == 2 && data.store.textVersions(other.id).count == 3)
+        #expect(server.with { $0.answers["c_text"]?["outcome"] } == "applied" && server.with { $0.answers["c_over"]?["outcome"] } == "applied")
     }
 
     @Test @MainActor func aLostReplyToOpeningIsRecognisedByItsClientID() async throws {
@@ -877,7 +885,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         for i in 0..<3 { _ = try data.dictation([("a", "take \(i)")], final: "Take \(i).") }
         data.app.refreshHistory()
         server.with { $0.loseOpen = true }
-        data.train.send()
+        data.train.startSession()
         try await wait { data.train.trouble != nil && !data.train.preparing }
         let client = try #require(data.defaults.string(forKey: DefaultsKey.serverClient))
         #expect(server.with { $0.session?["client_id"] as? String } == client && data.defaults.string(forKey: DefaultsKey.serverSession) == nil)
@@ -894,7 +902,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         _ = try fresh.dictation([("a", "one")], final: "One.")
         fresh.app.refreshHistory()
         again.with { $0.loseOpen = true }
-        fresh.train.send()
+        fresh.train.startSession()
         try await wait { fresh.train.trouble != nil && !fresh.train.preparing }
         fresh.train.tryAgain()
         try await wait { fresh.train.arrived == 1 }
@@ -906,9 +914,11 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         _ = try third.dictation([("a", "two")], final: "Two.")
         third.app.refreshHistory()
         other.with { $0.session = FakeServer.session(sent: 1, client: "someone-else") }
-        third.train.send()
-        try await wait { third.train.trouble != nil && !third.train.preparing }
-        #expect(third.train.trouble == "Your server already has a session. Finish or delete it on its page first.")
+        // Shown as started elsewhere, never collected; Start stays off.
+        await third.train.refresh()
+        #expect(third.train.elsewhere?.id == "ses_1" && third.train.known == nil)
+        third.train.startSession()
+        #expect(third.train.cards.isEmpty && !third.train.active)
     }
 
     @Test @MainActor func aSentDictationDeletedInFennecIsWithdrawn() async throws {
@@ -918,14 +928,13 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         data.app.refreshHistory()
         // The server is down after opening, so nothing arrives.
         server.with { $0.puts = 0 }
-        data.train.send()
+        data.train.startSession()
         try await wait { data.train.trouble != nil && data.train.total == 3 }
         data.train.pause()
         try data.store.deleteConfirmed([takes[0].id])
         server.with { $0.offline = false; $0.puts = nil }
         data.train.resume()
         try await wait { data.train.arrived == 2 && data.train.total == 2 }
-        try await wait { data.train.step == .train }
         #expect(server.with { $0.withdrawn } == [takes[0].id] && data.train.trouble == nil)
         #expect(try data.store.withdrawals().isEmpty)
         // Once training fixed the takes, the server can't drop one: no error, and Fennec stops asking.
@@ -936,54 +945,36 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(try data.store.withdrawals().isEmpty)
     }
 
-    @Test @MainActor func aSessionGoneMidSendIsOverAndFennecCleansUpOnlyItsOwnState() async throws {
+    @Test @MainActor func aSessionGoneMidSendBecomesAPastCardAndFennecCleansUpOnlyItsOwnState() async throws {
         let server = FakeServer.reset()
         let data = try TrainFixture(); defer { data.cleanup() }
         let take = try data.dictation([("a", "call mia")], final: "Call Mia.")
         let other = try data.dictation([("a", "send it")], final: "Send it.")
         data.app.refreshHistory()
         server.with { $0.puts = 1 }
-        data.train.send()
+        data.train.startSession()
         try await wait { data.train.trouble != nil && data.train.total == 2 }
         data.train.pause()
-        // A conflict waits, and a model's download stopped part-way.
+        // A fix applied, and a model's download stopped part-way.
         let sent = try data.store.textVersions(other.id)[0]
-        try data.store.editFinal(recordingID: other.id, text: "Send it now.")
         _ = try data.store.apply(ServerChange(id: "c1", takeId: other.id, baseTextVersion: sent, kind: "text", text: "Send it later."), session: "ses_1")
         let partial = data.root.appendingPathComponent("models/.server-mod_1")
         try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
         try Data([1, 2, 3]).write(to: partial.appendingPathComponent("ggml-model.bin"))
-        // The session expired on the server.
+        // The session went on the server.
         server.with { $0.session = nil; $0.offline = false; $0.puts = nil }
         await data.train.refresh()
-        #expect(data.train.gone && !data.train.finished && data.train.trouble == nil && !data.train.sending)
+        #expect(data.train.known == nil && !data.train.active && data.train.trouble == nil && !data.train.sending)
         #expect(try data.store.sessionUploads().uploads.isEmpty && data.defaults.string(forKey: DefaultsKey.serverClient) == nil)
         #expect(!FileManager.default.fileExists(atPath: partial.path))
-        // Every dictation stays, and so does the choice to make.
-        #expect(try data.recording(take.id).finalText == "Call Mia." && data.recording(other.id).finalText == "Send it now.")
-        #expect(try data.store.conflicts().map(\.id) == ["c1"])
-        data.train.done()
-        #expect(data.defaults.string(forKey: DefaultsKey.serverSession) == nil && data.train.step == .send)
-    }
-
-    @Test @MainActor func aChoiceAnswersOnlyTheQuestionItWasMadeOn() throws {
-        let data = try TrainFixture(); defer { data.cleanup() }
-        var takes: [Recording] = []
-        for (heard, final) in [("we need twelve chairs", "We need twenty chairs."), ("the keys are in the blue drawer", "The keys are in the glue drawer.")] {
-            let take = try data.dictation([("a", heard)], final: final)
-            let sent = try data.store.textVersions(take.id)[0]
-            try data.store.editFinal(recordingID: take.id, text: final + " Edited.")
-            _ = try data.store.apply(ServerChange(id: "c\(takes.count)", takeId: take.id, baseTextVersion: sent, kind: "text", text: heard.capitalized + "."), session: "ses_1")
-            takes.append(take)
-        }
-        data.train.conflicts = try data.store.conflicts(); data.train.choose()
-        let first = try #require(data.train.conflict)
-        data.train.resolve(first, text: nil)
-        // ⌘2 pressed on the first question before the window showed the second: nothing changes.
-        data.train.resolve(first, text: first.webText)
-        #expect(try data.recording(takes[1].id).finalText == "The keys are in the glue drawer. Edited." && data.train.conflicts.count == 1)
-        data.train.resolve(try #require(data.train.conflict), text: data.train.conflict?.webText)
-        #expect(try data.recording(takes[1].id).finalText == "The Keys Are In The Blue Drawer." && data.recording(takes[0].id).finalText == "We need twenty chairs. Edited.")
+        // Every dictation stays, and the card is a past one with what was sent and the fix.
+        #expect(try data.recording(take.id).finalText == "Call Mia." && data.recording(other.id).finalText == "Send it later.")
+        let card = try #require(data.train.cards.first)
+        #expect(card.ending == "ended" && card.arrived < card.total && card.total == 2 && card.fixes == 1)
+        // Deleting a dictation later doesn't change it.
+        try data.store.deleteConfirmed([other.id])
+        data.train.loadCards()
+        #expect(data.train.cards.first?.fixes == 1)
     }
 
     @Test @MainActor func aSessionBeingDeletedIsOverAndNeverTakenForFennecs() async throws {
@@ -993,16 +984,77 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         // An earlier session still being deleted (its last record waits for its upload links): not Fennec's to collect.
         server.with { $0.session = deleting }
         await data.train.refresh()
-        #expect(data.train.session == nil && !data.train.gone && data.defaults.string(forKey: DefaultsKey.serverSession) == nil)
-        // Fennec's own session, finished; the server starts deleting it at once: All collected, not Session over.
+        #expect(data.train.session == nil && data.train.elsewhere == nil && data.defaults.string(forKey: DefaultsKey.serverSession) == nil)
+        // Fennec's own session, finished; the server starts deleting it at once: Finished, not Ended.
         data.defaults.set("ses_1", forKey: DefaultsKey.serverSession)
-        server.with { $0.session = FakeServer.session(sent: 1, arrived: 1) }
+        server.with { $0.session = FakeServer.session(sent: 1, arrived: 1); $0.deleteOnFinish = true }
         await data.train.refresh()
         #expect(data.train.session?.id == "ses_1")
-        server.with { $0.session = deleting }
         data.train.finish()
-        try await wait { data.train.gone }
-        #expect(data.train.finished && server.with { $0.finished } && data.train.trouble == nil)
+        try await wait { data.train.known == nil }
+        #expect(server.with { $0.finished } && data.train.trouble == nil)
+        #expect(data.train.cards.first?.ending == "finished" && data.train.cards.first?.uncollected == false)
+    }
+
+    @Test @MainActor func finishNeverDeclinesTheSpeakersModelsAndDeleteNowEndsTheCard() async throws {
+        let server = FakeServer.reset()
+        let data = try TrainFixture(); defer { data.cleanup() }
+        func model(_ id: String) -> [String: Any] {
+            let manifest: [String: Any] = ["format": 1, "name": id, "base": "whisper-large-v3-turbo", "runtime": "whisper.cpp", "files": [["path": "ggml-model.bin", "bytes": 10, "sha256": String(repeating: "0", count: 64)]],
+                                           "trained_on": ["ses_1"], "created_at": "2026-11-25T12:00:00Z"]
+            return ["id": id, "run_id": "r", "name": id, "base": "whisper-large-v3-turbo", "heldout_wer": ["base": 0.1, "adapter": 0.05], "created_at": "2026-11-25T12:00:00Z",
+                    "confirmed": false, "heldout_takes": NSNull(), "package": ["manifest": manifest, "files": manifest["files"]!]]
+        }
+        data.defaults.set("ses_1", forKey: DefaultsKey.serverSession)
+        server.with { $0.session = FakeServer.session(sent: 1, arrived: 1, models: 2); $0.models = [model("mod_kept"), model("mod_left")]; $0.offline = false }
+        await data.train.refresh()
+        // The speaker downloads one and stops it: it stays theirs.
+        let kept = try #require(data.train.models.first { $0.id == "mod_kept" })
+        data.train.choose(kept); data.train.cancelDownload(kept)
+        #expect(data.train.lost.map(\.id) == ["mod_left"])
+        data.train.finish()
+        try await wait { server.with { $0.finished } }
+        #expect(server.with { $0.modelsConfirmed } == ["mod_left"])
+        // A relaunch remembers the choice, and a stopped download doesn't continue by itself.
+        data.relaunch(); await data.train.refresh()
+        #expect(data.train.wanted == ["mod_kept": true] && data.train.lost.isEmpty)
+        // Delete now: the server deletes it, and the card is a past one, Deleted.
+        data.train.deleteNow()
+        try await wait { data.train.known == nil }
+        #expect(server.with { $0.session } == nil && data.train.cards.first?.ending == "deleted")
+        // On a session the server no longer has, Finish sends nothing.
+        server.with { $0.finished = false; $0.requests = [] }
+        data.train.finish()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!server.with { $0.finished })
+    }
+
+    @Test @MainActor func aStartThatNeverOpenedCarriesOnOrIsLetGo() async throws {
+        let server = FakeServer.reset()
+        let data = try TrainFixture(); defer { data.cleanup() }
+        _ = try data.dictation([("a", "one")], final: "One.")
+        data.app.refreshHistory()
+        // Fennec quit while the start was being prepared: its client ID is kept and nothing reached the server.
+        data.defaults.set("pending-start", forKey: DefaultsKey.serverClient)
+        try data.store.startSession("pending-start", server: "http://127.0.0.1:3211", started: "2026-11-27T10:00:00Z")
+        data.relaunch()
+        #expect(data.train.active && data.train.cards.first?.id == "pending-start")
+        // The next read finds no session and carries the send on.
+        await data.train.refresh()
+        try await wait { data.train.known == "ses_1" && data.train.arrived == 1 }
+        #expect(data.train.cards.first?.id == "ses_1")
+
+        // A start that can't open is let go with Cancel: its card goes, and Start is free again.
+        let other = FakeServer.reset()
+        let fresh = try TrainFixture(); defer { fresh.cleanup() }
+        _ = try fresh.dictation([("a", "two")], final: "Two.")
+        fresh.app.refreshHistory()
+        other.with { $0.offline = true }
+        fresh.train.startSession()
+        try await wait { fresh.train.trouble != nil && !fresh.train.preparing }
+        fresh.train.cancelStart()
+        #expect(!fresh.train.active && fresh.train.cards.isEmpty && fresh.defaults.string(forKey: DefaultsKey.serverClient) == nil)
+        _ = server
     }
 
     @Test func syntheticDictationsAreRecordedAsTheAppRecordsThem() throws {
@@ -1047,7 +1099,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         await data.train.refresh()
         // The server can't be reached when Fennec notes it: it isn't marked confirmed, and the next refresh confirms it.
         server.with { $0.offline = true }
-        data.train.toggle(try #require(data.train.models.first))
+        data.train.choose(try #require(data.train.models.first))
         try await wait { (try? data.store.collectedModel("mod_1"))?.imported == true }
         try await Task.sleep(for: .milliseconds(200))
         #expect(try data.store.collectedModel("mod_1").map { $0.imported && !$0.confirmed } == true)
@@ -1058,8 +1110,4 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(server.with { $0.requests }.allSatisfy { !$0.contains("/download") } && data.app.models.packages.count == 1)
     }
 
-    @Test func differingWordsAreMarked() {
-        let text = "Please book the physio for Thursday at 10 am.", other = "Please book the physio for Tuesday at ten."
-        #expect(Words.differing(text, from: other).map { (text as NSString).substring(with: $0) } == ["Thursday", "10", "am."])
-    }
 }

@@ -35,13 +35,15 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     to fix, the test sets and the speaker's models' held-out dictations; `Store+Export.swift`, the export, deletion and
     its journal; `Store+Server.swift`, a Fennec server session's takes and
     their versions, its uploads and the takes to withdraw, applying its
-    changes, their confirmations and conflicts, and the models collected.
+    changes (the web's fix wins) and their confirmations, the models
+    collected and the ones the speaker chose to download, the sessions'
+    cards, and the migration of an earlier build's questions.
   - `Server.swift`: Fennec server's API client (`ServerClient`), the
     HTTPS-or-this-Mac rule (`ServerAddress`), the session's manifest
     (`SessionManifest`) and resumable, checksummed model downloads
     (`RangeDownload`).
-  - `Suggestions.swift`: what is worth doing next (Dictate, Turn on, Train,
-    Tune) and its thresholds.
+  - `Suggestions.swift`: what is worth doing next (Dictate, Download, Turn
+    on, Train, Tune) and its thresholds.
   - `Audio.swift`: WAV writing, resampling and processed audio.
   - `Catalog.swift`, `TestSets.swift`: the bundled model catalog,
     `.fennecmodel` packages, and the voice test's recorded sets.
@@ -79,7 +81,8 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     screen is built from and the number formats; colours come from
     `Palette` or the system, never literals.
   - `Gallery.swift` (debug builds only): `--gallery <dir>` renders every
-    component and Setup's, Tune's, Train's, the panel's and the window's
+    component and Setup's, Tune's, the panel's and the window's (the session
+    card in each state among them)
     screens to PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
     `.build/debug/Fennec --gallery <dir>`.
   - `Wizard.swift`: `WizardWindow`, the frame Setup and the wizards share,
@@ -104,17 +107,17 @@ with a stable identity so macOS keeps its permission grants across rebuilds
     text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
     for the marks' underlines and `LineClipView` for whole-line scrolling.
   - `LibraryView.swift`: the Fennec window: its sidebar and routing.
-    `HomeView.swift`: Home. `TrainingView.swift`: Training, the server's
-    card and the command line's. `ServiceView.swift`: Fennec Service,
+    `HomeView.swift`: Home. `TrainingView.swift`: Training: the speech card,
+    the server's card and the command line's, the active session's card with
+    its model rows, and the past sessions' lines. `ServiceView.swift`: Fennec Service,
     connecting to a Fennec server and disconnecting.
   - `Need.swift`: `Need`, the problems Home, the menu and the badge show
     (a server session about to expire among them); what each suggestion says
     and does; and Export for training and Import a trained model.
-  - `Train.swift`, `TrainViews.swift`: Train your own model with a Fennec
-    server: Send, the hand-off to the session's page, Collect, Which text is
-    right? and Done; `Train` also holds the connection (Fennec Service's
-    check, Connect and Disconnect) and, while connected, sends, pulls fixes
-    and watches the session while Fennec runs.
+  - `Train.swift`: Fennec server, for as long as Fennec runs: the connection
+    (Fennec Service's check, Connect and Disconnect) and, while connected,
+    the session: Start, sending, reading it, pulling fixes, the speaker's
+    downloads, Finish, Delete now, and the cards.
   - `DictationsView.swift`: Dictations: list, detail, To check, player,
     error marks, Delete sheet.
   - `ModelsView.swift`: Models: the table, row details, the Swift Charts

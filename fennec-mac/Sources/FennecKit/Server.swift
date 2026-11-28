@@ -173,7 +173,7 @@ public struct ServerFile: Sendable, Equatable {
 
 extension ISO8601DateFormatter {
     /// The server's times: ISO 8601 UTC, with or without fractions of a second.
-    static func server(_ text: String) -> Date? { plain.date(from: text) ?? fractional.date(from: text) }
+    public static func server(_ text: String) -> Date? { plain.date(from: text) ?? fractional.date(from: text) }
     // Made once: a formatter is slow to make, and never changed after, so parsing with it is thread-safe.
     nonisolated(unsafe) private static let plain = ISO8601DateFormatter()
     nonisolated(unsafe) private static let fractional = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
@@ -353,6 +353,11 @@ public struct ServerClient: Sendable {
         let (status, data) = try await call("POST", "session/finish")
         guard status == 200 else { throw Self.failure(status, data) }
     }
+    /// Delete now: the server deletes the session at once.
+    public func deleteSession() async throws {
+        let (status, data) = try await call("DELETE", "session")
+        guard status == 200 || status == 404 else { throw Self.failure(status, data) }
+    }
 }
 
 // MARK: The session's manifest
@@ -504,16 +509,5 @@ public final class RangeDownload: NSObject, URLSessionDataDelegate, @unchecked S
         else if let error = error as? URLError, error.code == .cancelled { continuation?.resume(throwing: CancellationError()) }
         else if error != nil { continuation?.resume(throwing: ServerError.offline) }
         else { continuation?.resume() }
-    }
-}
-
-extension Words {
-    /// The ranges in `text` of the words that `other` doesn't have in the same place, for marking what differs.
-    public static func differing(_ text: String, from other: String) -> [NSRange] {
-        let a = tokens(text), b = tokens(other)
-        return align(a.map(\.text), b.map(\.text)).compactMap { pair in
-            guard let i = pair.reference else { return nil }
-            return pair.hypothesis.map { b[$0].text } == a[i].text ? nil : a[i].range
-        }
     }
 }

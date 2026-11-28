@@ -27,6 +27,8 @@ final class Dictation: ObservableObject {
     @Published private(set) var suggestions = Suggestions(recordings: [])
     /// When Fennec server deletes a session with fixes or models not yet in Fennec, from a day before (Train sets it).
     @Published var serverExpiring: Date?
+    /// The active session on Fennec server, for Home's suggestions (Train sets it).
+    @Published var serverSession = Suggestions.Session() { didSet { if serverSession != oldValue { updateSuggestions() } } }
     var busy: Bool { !inFlight.isEmpty }
     @Published private(set) var backfilling = false { didSet { if oldValue, !backfilling { idleSince = Date() } } }
     /// The speaker's own model being run on its held-out dictations, and how far it got.
@@ -144,7 +146,8 @@ final class Dictation: ObservableObject {
             return Suggestions.Own(id: id, name: manifest.name, createdAt: manifest.created_at, on: (enabled ?? models.enabled).contains(id))
         }
         let tune = [defaults.string(forKey: DefaultsKey.tunedAt), defaults.string(forKey: DefaultsKey.tuneNotNow)].compactMap(\.self).max()
-        let next = Suggestions(recordings: history, own: own, postponed: .init(tune: tune, train: defaults.string(forKey: DefaultsKey.trainNotNow), turnOn: defaults.string(forKey: DefaultsKey.turnOnNotNow)))
+        let next = Suggestions(recordings: history, own: own, postponed: .init(tune: tune, train: defaults.string(forKey: DefaultsKey.trainNotNow), turnOn: defaults.string(forKey: DefaultsKey.turnOnNotNow),
+                                                                              download: defaults.string(forKey: DefaultsKey.downloadNotNow)), session: serverSession)
         if next != suggestions { suggestions = next }
     }
     /// Not now: Tune waits for 20 more dictations, Train for 30 more minutes, Turn on for another model.
@@ -154,6 +157,7 @@ final class Dictation: ObservableObject {
         case .tune: defaults.set(now, forKey: DefaultsKey.tuneNotNow)
         case .train: defaults.set(now, forKey: DefaultsKey.trainNotNow)
         case .turnOn: defaults.set(suggestions.newest?.id, forKey: DefaultsKey.turnOnNotNow)
+        case .download: defaults.set(serverSession.ready?.id, forKey: DefaultsKey.downloadNotNow)
         default: return
         }
         updateSuggestions()
