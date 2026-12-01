@@ -6,12 +6,13 @@ import Testing
 @testable import FennecKit
 
 /// Fast and slow cloud models in use that hear "red" and "blue", combined by Claude Haiku, and one on this Mac, off.
-@MainActor private func fixture() throws -> AppFixture {
+/// A test that needs slow still answering after fast gives it seconds: a busy CI runner spends 300 ms between steps.
+@MainActor private func fixture(slow: Duration = .milliseconds(300)) throws -> AppFixture {
     let f = try AppFixture(cloud: ["fast", "slow"], local: ["here"])
     f.app.models.enabled = ["fast", "slow"]
     f.defaults.set("anthropic", forKey: DefaultsKey.combining)
     f.app.inferenceOverride = { model, _ in
-        try await Task.sleep(for: .milliseconds(model.id == "fast" ? 10 : 300))
+        try await Task.sleep(for: model.id == "fast" ? .milliseconds(10) : slow)
         return Inference(text: model.id == "fast" ? "Send the red report tomorrow." : "Send the blue report tomorrow.", latency: model.id == "fast" ? 0.01 : 0.3)
     }
     f.app.combiningOverride = { _, _, _ in Inference(text: "Send the red report tomorrow.", latency: 0.01) }
@@ -72,7 +73,7 @@ import Testing
 }
 
 @Test @MainActor func dontWaitFreezesGuessAndLateResultsAreRetained() async throws {
-    let f = try fixture(); defer { f.cleanup() }
+    let f = try fixture(slow: .seconds(3)); defer { f.cleanup() }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.canCombine }
     f.app.combineNow()
@@ -87,7 +88,7 @@ import Testing
 }
 
 @Test @MainActor func cancellationKeepsLateModelResultsWithoutAReference() async throws {
-    let f = try fixture(); defer { f.cleanup() }
+    let f = try fixture(slow: .seconds(3)); defer { f.cleanup() }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.canCombine }
     f.app.cancel()
