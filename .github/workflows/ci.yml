@@ -34,18 +34,15 @@ jobs:
   fennec:
     name: Fennec macOS app
     needs: changes
-    runs-on: [self-hosted, macOS]
-    # Only this repository's branches run on the self-hosted Mac; a hung step must not hold the one runner.
-    if: needs.changes.outputs.mac == 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: xcode-27
+    if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
     defaults:
       run:
         working-directory: fennec-mac
     steps:
       - uses: actions/checkout@v7
-        with:
-          clean: false # keep .build between runs on the Mac runner
-      - run: git clean -ffdx -e .build # drop every other leftover
+      - run: brew install swiftlint
       - run: swiftlint lint --strict --quiet
       - run: swift test
       - run: FENNEC_SIGN_IDENTITY=- sh build.sh

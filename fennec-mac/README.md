@@ -56,9 +56,7 @@ swiftlint lint --strict
 ```
 
 The tests need no keys, downloads or microphone. CI runs them, the lint and
-the app build on a self-hosted Mac only for branches of this repository; a
-pull request from a fork gets only the secret and link checks, so run both
-commands locally before opening one. `sh Scenarios/run.sh voice-test` (or
+the app build on GitHub's macOS runner. `sh Scenarios/run.sh voice-test` (or
 `dictation`, `training-speech`) drives a debug build end to end for a video
 and screenshots; it takes over the screen. To point a debug build
 (`sh build.sh debug`) at a Fennec server, launch it with
