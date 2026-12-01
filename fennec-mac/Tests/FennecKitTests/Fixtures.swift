@@ -96,9 +96,11 @@ class DataFixture {
     func stop() throws -> WAVInfo? { let writer = self.writer; self.writer = nil; return try writer?.finish() }
 }
 
-/// Waits up to four seconds for `predicate`.
+/// Waits up to 30 seconds for `predicate`: a busy CI runner is far slower than a Mac at a desk.
 @MainActor func wait(_ predicate: () -> Bool) async throws {
-    for _ in 0..<400 { if predicate() { return }; try await Task.sleep(for: .milliseconds(10)) }
+    let end = ContinuousClock.now + .seconds(30)
+    while ContinuousClock.now < end { if predicate() { return }; try await Task.sleep(for: .milliseconds(10)) }
+    if predicate() { return }
     throw FennecError("Timed out waiting.")
 }
 

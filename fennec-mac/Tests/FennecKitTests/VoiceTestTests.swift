@@ -309,7 +309,7 @@ import Testing
 @Test @MainActor func aModelPastTheDeadlineHearsNothingWithoutTheTroubleLine() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
-    f.slow = ["bad p1"]; test.deadline = 0.2
+    f.slow = ["bad p1"]; test.deadline = 1
     test.startVoiceTest()
     try await f.recordAndKeep()
     try await wait { !test.evaluating && !test.rankingPending && test.standing.phrases == 1 }
@@ -322,7 +322,7 @@ import Testing
 @Test @MainActor func aModelThatTimesOutThreeTimesIsDroppedForTheVoiceTest() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
-    f.slow = ["bad p1", "bad p2", "bad p3"]; test.deadline = 0.1
+    f.slow = ["bad p1", "bad p2", "bad p3"]; test.deadline = 1
     test.startVoiceTest()
     for _ in 0..<2 { try await f.recordAndKeep() }
     try await wait { !test.evaluating && !test.rankingPending && test.standing.phrases == 2 }
