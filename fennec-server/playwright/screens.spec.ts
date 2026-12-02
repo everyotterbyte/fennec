@@ -290,14 +290,15 @@ test("Session deleted, What deleting means, and a used link", async ({ page, ope
 });
 
 test("Update Fennec server", async ({ page, open }) => {
-  // This development server, as if it were 0.0.9 with 0.1.0 out; put back to dev, which never blocks.
-  convexEnv("SERVER_VERSION", "0.0.9");
-  convex("run", "updates:save", JSON.stringify({ newest: "0.1.0" }));
+  // This development server, as if it were 0.0.9 with 0.1.0 out; then dev again, with no answer kept.
   try {
+    convexEnv("SERVER_VERSION", "0.0.9");
+    convex("run", "updates:save", JSON.stringify({ newest: "0.1.0" }));
     await open("/");
     await expect(page.getByRole("heading", { name: "Update Fennec server" })).toBeVisible();
     await shot(page, "update-needed");
   } finally {
     convexEnv("SERVER_VERSION", "dev");
+    convex("run", "updates:save", JSON.stringify({ newest: null }));
   }
 });

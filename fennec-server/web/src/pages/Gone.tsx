@@ -1,11 +1,10 @@
 // Pages without a session to work on: an expired or used link (REVIEW.md 20), no session yet, a
 // session being deleted and deleted (session.html), What deleting means (R27), and an update the
 // server needs before the page works again (spec: Updates).
+import { useEffect, useState } from "react";
 import { type Go, type Session, TopBar } from "../App";
 import ruby from "../assets/ruby.svg";
 import { Btn, Glyph } from "../components/ui";
-
-const UPDATE = "curl -fLO https://github.com/everyotterbyte/fennec/releases/latest/download/compose.yaml && docker compose up -d --wait";
 
 export function Expired() {
   return (
@@ -21,18 +20,33 @@ export function Expired() {
 }
 
 export function UpdateNeeded({ current, newest }: { current: string; newest: string }) {
+  const command = `curl -fLO https://github.com/everyotterbyte/fennec/releases/download/server-v${newest}/compose.yaml && docker compose up -d --wait`;
+  const [copied, setCopied] = useState<string>("");
+  useEffect(() => {
+    document.title = "Update Fennec server · Fennec";
+  }, []);
   return (
     <>
-      <TopBar current="" session={null} go={() => undefined} />
+      <TopBar current="" session={null} go={() => undefined} settings={false} />
       <main className="gone" id="main">
         <img src={ruby} alt="" />
         <h1>Update Fennec server</h1>
         <p>
           This is {current}; {newest} is out. In the server’s folder, run:
         </p>
-        <p className="secret">{UPDATE}</p>
+        <p className="secret">{command}</p>
         <p>
-          <Btn onClick={() => void navigator.clipboard.writeText(UPDATE)}>Copy</Btn>
+          <Btn
+            onClick={() =>
+              void navigator.clipboard.writeText(command).then(
+                () => setCopied("Copied"),
+                () => setCopied("Couldn’t copy; select the command instead"),
+              )
+            }
+          >
+            Copy
+          </Btn>{" "}
+          <span role="status">{copied}</span>
         </p>
       </main>
     </>

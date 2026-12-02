@@ -153,9 +153,12 @@ function Signed({ token, onNewKey }: { token: string; onNewKey: (key: string) =>
   useEffect(() => {
     if (prefs) document.documentElement.dataset.textSize = prefs.textSize;
   }, [prefs]);
+  // A server 0.1 or more behind the newest release stops here until it is updated. Decided when the
+  // page opens, so a check that ends while someone is editing never takes the editor away.
+  const blocked = useRef<{ current: string; newest: string } | null | undefined>(undefined);
+  if (blocked.current === undefined && update !== undefined) blocked.current = update.blocked && update.newest ? { current: update.current, newest: update.newest } : null;
+  if (blocked.current) return <UpdateNeeded {...blocked.current} />;
   if (session === undefined || prefs === undefined || update === undefined) return <TopBar current="" session={null} go={go} />;
-  // A server 0.1 or more behind the newest release stops here until it is updated.
-  if (update.blocked && update.newest) return <UpdateNeeded current={update.current} newest={update.newest} />;
   const live = session && session.state !== "deleting" ? session : null;
   const gone = session === null || (session.state === "deleting" && watched.current !== null && session.id !== watched.current);
   let body: ReactNode;
@@ -179,7 +182,7 @@ function Signed({ token, onNewKey }: { token: string; onNewKey: (key: string) =>
   );
 }
 
-export function TopBar({ current, session, go }: { current: string; session: Session | null; go: Go }) {
+export function TopBar({ current, session, go, settings = true }: { current: string; session: Session | null; go: Go; settings?: boolean }) {
   const tab = (path: string, label: string, count?: number) => (
     <a
       href={path}
@@ -221,9 +224,11 @@ export function TopBar({ current, session, go }: { current: string; session: Ses
           </Info>
         </div>
       )}
-      <nav className="tabs" aria-label="Server">
-        {tab("/settings", "Settings")}
-      </nav>
+      {settings && (
+        <nav className="tabs" aria-label="Server">
+          {tab("/settings", "Settings")}
+        </nav>
+      )}
     </header>
   );
 }
