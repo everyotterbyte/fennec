@@ -1,10 +1,12 @@
 # Fennec server: `docker compose up` (see README.md). Every port is bound to 127.0.0.1.
+# A release's copy of this file (its compose.yaml asset) has no `build:` sections and pulls that
+# release's images; here, `--build` builds them from this folder as the `dev` version.
 name: fennec-server
 
 services:
   secrets:
     build: { context: ., dockerfile: docker/init.Dockerfile }
-    image: fennec-server-init
+    image: ghcr.io/everyotterbyte/fennec-server-init:${FENNEC_SERVER_VERSION:-dev}
     command: ["secrets"]
     # The image inherits the backend's VOLUME /convex/data; mounting it here keeps Docker from
     # making an anonymous volume for it.
@@ -17,8 +19,8 @@ services:
       GARAGE_RPC_SECRET_FILE: /secrets/garage-rpc
       GARAGE_ADMIN_TOKEN_FILE: /secrets/garage-admin
       RUST_LOG: warn # at info it logs every request, signed links included
+    configs: [{ source: garage, target: /etc/garage.toml }]
     volumes:
-      - ./docker/garage.toml:/etc/garage.toml:ro
       - secrets:/secrets:ro
       - store-meta:/var/lib/garage/meta
       - store-data:/var/lib/garage/data
@@ -60,14 +62,14 @@ services:
       context: .
       dockerfile: docker/deployer.Dockerfile
       additional_contexts: { trainer: ../fennec-trainer }
-    image: fennec-server-deployer
+    image: ghcr.io/everyotterbyte/fennec-server-deployer:${FENNEC_SERVER_VERSION:-dev}
     volumes: [secrets:/secrets:ro]
     depends_on: { secrets: { condition: service_completed_successfully } }
     restart: unless-stopped
 
   init:
     build: { context: ., dockerfile: docker/init.Dockerfile }
-    image: fennec-server-init
+    image: ghcr.io/everyotterbyte/fennec-server-init:${FENNEC_SERVER_VERSION:-dev}
     command: ["deploy"]
     environment:
       PUBLIC_STORE_URL: http://127.0.0.1:3900
@@ -85,7 +87,7 @@ services:
 
   web:
     build: { context: ., dockerfile: docker/web.Dockerfile }
-    image: fennec-server-web
+    image: ghcr.io/everyotterbyte/fennec-server-web:${FENNEC_SERVER_VERSION:-dev}
     ports: ["127.0.0.1:8770:80"]
     depends_on: { init: { condition: service_completed_successfully } }
     restart: unless-stopped
@@ -95,3 +97,25 @@ volumes:
   store-meta:
   store-data:
   backend:
+
+# Garage, the S3-compatible store that holds the audio (one node). Secrets come from files in the
+# secrets volume (GARAGE_RPC_SECRET_FILE, GARAGE_ADMIN_TOKEN_FILE above).
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      # Stored as written, so deletion can be checked by searching the disk for a take's bytes.
+      compression_level = "none"
+
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "[::]:3900"
+
+      [admin]
+      api_bind_addr = "[::]:3903"

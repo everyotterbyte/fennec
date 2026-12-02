@@ -34,7 +34,9 @@ S3-compatible store, holds the audio.
   settings when they changed, then checks the deployed trainer), `web` (nginx
   serving the built page). `docker/`: the init, web and deployer Dockerfiles,
   `init.sh` (also the `key`, `limit` and `run` commands), `deployer.py`,
-  `garage.toml`, `nginx.conf`. The deployer image is built with
+  `nginx.conf`; Garage's config is inline in `compose.yaml`, so a release's
+  copy runs on its own. A `server-v*` tag publishes the images and that copy
+  ([README](README.md#releasing)). The deployer image is built with
   `../fennec-trainer` as a second build context; nothing there is edited.
 - `convex/`: the functions.
   - `schema.ts`: users, keys, web links and sign-ins, the Modal token and its

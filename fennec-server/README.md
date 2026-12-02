@@ -14,12 +14,19 @@ of every screen are in [planning/server/screens/](../planning/server/screens/).
 
 ## Run it
 
-Needs Docker with Compose. From `fennec-server/`:
+Needs Docker with Compose 2.23 or later. In an empty folder of its own, with
+the newest release's `compose.yaml`:
 
 ```sh
-docker compose up -d --wait --build  # first time: pulls and builds, a few minutes
+curl -fLO https://github.com/everyotterbyte/fennec/releases/latest/download/compose.yaml
+docker compose up -d --wait          # first time: pulls the images, a few minutes
 docker compose run --rm init key     # once: creates your user and prints its API key, once
 ```
+
+The images are built for Intel and ARM machines by the release workflow;
+`gh attestation verify oci://ghcr.io/everyotterbyte/fennec-server-web:<version> --repo everyotterbyte/fennec`
+checks one. To run it from this folder instead, with your own changes, add
+`--build` to `up`: Compose builds the images here, as the `dev` version.
 
 The app connects to `http://127.0.0.1:3211` with that key. Running `key`
 again replaces the key; the old one stops working. Every port listens on
@@ -33,9 +40,8 @@ again replaces the key; the old one stops working. Every port listens on
 | 3900 | the file store, for signed audio links |
 
 `docker compose down` stops it and keeps the data; `docker compose up -d
---wait --build` starts it again (rebuilding images after new code) and
-deploys only if the functions or settings changed. `docker compose down -v`
-deletes everything it holds.
+--wait` starts it again and deploys only if the functions or settings
+changed. `docker compose down -v` deletes everything it holds.
 
 Training runs on your Modal account. Open the page from Fennec, go to
 Settings and paste a Modal token (`modal token new`, or the `token_id` and
@@ -64,14 +70,35 @@ docker compose exec backend ./generate_admin_key.sh          # Convex's admin ke
 
 ### Upgrading
 
+To move to a new release, download its `compose.yaml` over the old one (the
+`curl` line above) and `docker compose up -d --wait`. The data stays in the
+same volumes.
+
 The Convex backend and Garage images are pinned in `compose.yaml`. To
-upgrade, change the tag and `docker compose up -d --wait`: Convex migrates
+upgrade them, change the tag and `docker compose up -d --wait`: Convex migrates
 its database in place on start (its log says `Executing Migration N`). An
 upgrade from `cf39368` to `f1fe37b` with an uncollected fix kept the fix
 ([proofs](../planning/server/proofs.md#proof-1-docker-start)). Collect fixes
 first when you can. Convex's own advice is an `npx convex export` before
 upgrading; that file holds your dictations' text, so delete it once the
 upgrade works. There is no downgrade.
+
+### Releasing
+
+Tag the commit on `main` and push the tag:
+
+```sh
+git tag server-v0.2.0
+git push origin server-v0.2.0
+```
+
+The [server's release workflow](../.github/workflows/release-server.yml)
+builds the `init`, `deployer` and `web` images for `linux/amd64` and
+`linux/arm64`, pushes them to `ghcr.io/everyotterbyte/fennec-server-*` with
+that version, attests them, and publishes the release with a `compose.yaml`
+that has no build sections and pulls those images. It is marked latest, so
+the download link above always gets the newest one; the Mac app's releases
+never are.
 
 ## End-to-end check
 

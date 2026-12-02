@@ -8,6 +8,8 @@ What is open, by project. Not in priority order.
   [Releasing](../fennec-mac/docs/releasing.md), then tag `mac-v0.1.0`. Still
   unchecked live: installing with Open Anyway, and an update from one release
   to the next keeping the microphone and Accessibility permissions.
+- The first server release: tag `server-v0.1.0`, then make its images
+  public if GitHub left them private.
 
 ## fennec-mac
 
