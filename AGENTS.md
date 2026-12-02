@@ -62,8 +62,9 @@ then, not before.
   anything else that stays on this Mac go here; clear it when a piece of work
   is done. Nothing in the repository may depend on it.
 - `.github/`: the CI workflow (each project's job runs when its folder
-  changes; the secret and link checks always run), the Mac app's release
-  workflow (a `mac-v*` tag) and the templates.
+  changes; the secret and link checks always run), the release
+  workflows (a `mac-v*` tag for the Mac app, `server-v*` for the server's
+  images) and the templates.
 - `.claude/`: a hook that lints each Swift or Python file an agent edits.
 
 Data never lives in the repository: the app keeps its own in

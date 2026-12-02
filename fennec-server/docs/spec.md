@@ -24,8 +24,10 @@ variables) and deploys the functions; it skips the deploy when a fingerprint
 of the functions and settings matches the one the backend holds, so a
 restart redeploys nothing. Then it asks `settings:ensureDeployed`, which
 deploys the trainer to Modal again when the one deployed is not the one this
-server ships. After pulling new code, `docker compose up -d --wait --build`
-rebuilds the images; without `--build` Compose keeps the old ones. Volumes: `backend`, `store-meta`, `store-data`,
+server ships. A release's `compose.yaml` pulls that release's images from
+GitHub's container registry; in this folder, `docker compose up -d --wait
+--build` builds them from the code as the `dev` version, and without
+`--build` Compose keeps the ones it has. Volumes: `backend`, `store-meta`, `store-data`,
 `secrets`.
 
 Convex's usage beacon is off (`DISABLE_BEACON`), and its errors to clients
