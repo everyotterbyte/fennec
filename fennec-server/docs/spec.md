@@ -35,6 +35,22 @@ are redacted. The Convex CLI in `init` runs with `CI=1`, which keeps it from
 reporting to Convex's Sentry. Garage logs at `warn`, so no request (and no
 signed link) is logged. nginx logs nothing.
 
+**Updates.** A release knows its version (`SERVER_VERSION`, set by `init`
+from the image the release workflow built). When `init` starts the server
+and every 6 hours after, `updates:check` asks GitHub's API for this
+repository's latest release, with a 10 s limit. That is always the newest
+server release, since the Mac app's are never marked latest; it counts only
+as a `server-vX.Y.Z` with its `compose.yaml`, and anything else clears the
+answer. The request carries nothing about the server, and a failed one keeps
+the last answer. While this server is 0.1 or more behind (a newer major, or
+the same major and a newer minor), every signed-in page shows only **Update
+Fennec server**, without Settings: both versions and the command that
+downloads that release's `compose.yaml` and starts it, with Copy, which says
+whether it copied. This is decided when the page opens, so a check that ends
+while someone is editing never takes the page away. A patch behind changes
+nothing. A build from the repository (`dev`) never asks. The browser never
+contacts GitHub.
+
 **Why Garage.** It must delete for real, serve range requests, take
 checksummed uploads and sign short-lived links. Garage (AGPL-3.0, maintained
 by Deuxfleurs, releases monthly; v2.5.0 of 2026-10-24) does all four: it
@@ -547,7 +563,9 @@ every screen and state, light and dark, are in
 [planning/server/screens/](../../planning/server/screens/). It signs in
 with the app's one-time link and keeps the sign-in in the tab; a used,
 expired or missing link, or a sign-in that ended (Replace the key), shows
-**Open this page from Fennec again**. The top bar has Review (with the
+**Open this page from Fennec again**, and a server 0.1 or more behind the
+newest release shows **Update Fennec server** instead of any page
+([Updates](#parts)). The top bar has Review (with the
 count left to look at), Train, Session, **Kept until** and Settings; without
 a session, only Settings.
 

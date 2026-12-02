@@ -34,6 +34,11 @@ ensure_trainer() {
   npx convex run settings:ensureDeployed '{}' 2>/dev/null | tr -d '"' | sed 's/^/init: /' || echo "init: could not check the deployed trainer; it is checked on the next start" >&2
 }
 
+# The newest server release, for the page's update check (convex/updates.ts); every 6 hours after.
+check_updates() {
+  npx convex run updates:check '{}' 2>/dev/null | tr -d '"' | sed 's/^/init: /' || echo "init: could not check for updates; it is checked again within 6 hours" >&2
+}
+
 wait_for_deployer() {
   for _ in $(seq 1 60); do curl -s -o /dev/null http://deployer:8000/version && return 0; sleep 1; done
 }
@@ -77,11 +82,13 @@ deploy)
     "TRAINER_SECRET=${TRAINER_SECRET:-}"
     "DEPLOYER_URL=http://deployer:8000"
     "DEPLOYER_SECRET=$(cat $S/deployer)"
+    "SERVER_VERSION=$FENNEC_SERVER_VERSION"
   )
   fingerprint=$( (find convex package-lock.json -type f -not -path 'convex/_generated/*' | sort | xargs cat; printf '%s\n' "${settings[@]}") | sha256sum | cut -c1-64)
   if [ "$(npx convex env get DEPLOYED_FINGERPRINT 2>/dev/null || true)" = "$fingerprint" ]; then
     echo "init: functions and settings unchanged; nothing to deploy"
     ensure_trainer
+    check_updates
     exit 0
   fi
   for kv in "${settings[@]}"; do
@@ -97,6 +104,7 @@ deploy)
   npx convex env set DEPLOYED_FINGERPRINT "$fingerprint" > /dev/null
   echo "init: deployed"
   ensure_trainer
+  check_updates
   ;;
 
 key)

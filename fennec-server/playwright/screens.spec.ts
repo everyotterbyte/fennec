@@ -23,14 +23,16 @@ const env: Record<string, string | undefined> = Object.fromEntries(
 const fake = (body: object) =>
   fetch("http://127.0.0.1:8787/v1/_control", { method: "POST", headers: { Authorization: `Bearer ${env.FENNEC_TRAINER_SECRET ?? ""}` }, body: JSON.stringify(body) });
 
-/** Sets (or with null removes) one of the functions' settings, as init.sh does. */
-function convexEnv(name: string, value: string | null) {
+/** Runs the Convex CLI against the running backend, as init.sh does. */
+function convex(...args: string[]) {
   const admin = execFileSync("docker", ["compose", "exec", "-T", "backend", "./generate_admin_key.sh"], { encoding: "utf8" }).trim().split("\n").at(-1) ?? "";
-  execFileSync("npx", ["convex", "env", value === null ? "remove" : "set", name, ...(value === null ? [] : [value])], {
+  execFileSync("npx", ["convex", ...args], {
     env: { ...process.env, CI: "1", CONVEX_SELF_HOSTED_URL: "http://127.0.0.1:3210", CONVEX_SELF_HOSTED_ADMIN_KEY: admin },
     stdio: "ignore",
   });
 }
+/** Sets (or with null removes) one of the functions' settings. */
+const convexEnv = (name: string, value: string | null) => (value === null ? convex("env", "remove", name) : convex("env", "set", name, value));
 
 async function openIn(browser: Browser, path: string, options: Parameters<Browser["newContext"]>[0]): Promise<Page> {
   const context = await browser.newContext({ baseURL: process.env.WEB_URL ?? "http://127.0.0.1:8770", ...options });
@@ -285,4 +287,18 @@ test("Session deleted, What deleting means, and a used link", async ({ page, ope
   await expect(other.getByRole("heading", { name: "Open this page from Fennec again" })).toBeVisible();
   await shot(other, "link-expired");
   await context.close();
+});
+
+test("Update Fennec server", async ({ page, open }) => {
+  // This development server, as if it were 0.0.9 with 0.1.0 out; then dev again, with no answer kept.
+  try {
+    convexEnv("SERVER_VERSION", "0.0.9");
+    convex("run", "updates:save", JSON.stringify({ newest: "0.1.0" }));
+    await open("/");
+    await expect(page.getByRole("heading", { name: "Update Fennec server" })).toBeVisible();
+    await shot(page, "update-needed");
+  } finally {
+    convexEnv("SERVER_VERSION", "dev");
+    convex("run", "updates:save", JSON.stringify({ newest: null }));
+  }
 });

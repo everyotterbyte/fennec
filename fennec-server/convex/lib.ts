@@ -2,7 +2,8 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 
-export const SERVER_VERSION = "0.1.0";
+/** This server's version: a release's, set by init from its image (spec: Updates), or `dev`. */
+export const serverVersion = () => process.env.SERVER_VERSION ?? "dev";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const EXPIRY_MS = 3 * DAY_MS; // R23: a session with no activity for 3 days is deleted

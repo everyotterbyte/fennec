@@ -1,17 +1,50 @@
 // Pages without a session to work on: an expired or used link (REVIEW.md 20), no session yet, a
-// session being deleted and deleted (session.html), and What deleting means (R27).
+// session being deleted and deleted (session.html), What deleting means (R27), and an update the
+// server needs before the page works again (spec: Updates).
+import { useState } from "react";
 import { type Go, type Session, TopBar } from "../App";
 import ruby from "../assets/ruby.svg";
-import { Glyph } from "../components/ui";
+import { Btn, Glyph } from "../components/ui";
 
 export function Expired() {
   return (
     <>
-      <TopBar current="" session={null} go={() => undefined} />
+      <TopBar current="" session={null} />
       <main className="gone" id="main">
         <img src={ruby} alt="" />
         <h1>Open this page from Fennec again</h1>
         <p>This link was used or is too old.</p>
+      </main>
+    </>
+  );
+}
+
+export function UpdateNeeded({ current, newest }: { current: string; newest: string }) {
+  const command = `curl -fLO https://github.com/everyotterbyte/fennec/releases/download/server-v${newest}/compose.yaml && docker compose up -d --wait`;
+  const [copied, setCopied] = useState("");
+  return (
+    <>
+      <TopBar current="" session={null} />
+      <main className="gone" id="main">
+        <img src={ruby} alt="" />
+        <h1>Update Fennec server</h1>
+        <p>
+          This is {current}; {newest} is out. In the server’s folder, run:
+        </p>
+        <p className="secret">{command}</p>
+        <p>
+          <Btn
+            onClick={() =>
+              void navigator.clipboard.writeText(command).then(
+                () => setCopied("Copied"),
+                () => setCopied("Couldn’t copy; select the command instead"),
+              )
+            }
+          >
+            Copy
+          </Btn>{" "}
+          <span role="status">{copied}</span>
+        </p>
       </main>
     </>
   );

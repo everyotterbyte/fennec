@@ -43,6 +43,10 @@ again replaces the key; the old one stops working. Every port listens on
 --wait` starts it again and deploys only if the functions or settings
 changed. `docker compose down -v` deletes everything it holds.
 
+A release checks GitHub for a newer one when it starts and every 6 hours.
+While it is 0.1 or more behind (0.1.x when 0.2.0 is out), its page shows only
+how to update; the app's API keeps working.
+
 Training runs on your Modal account. Open the page from Fennec, go to
 Settings and paste a Modal token (`modal token new`, or the `token_id` and
 `token_secret` in `~/.modal.toml`). The `deployer` container then deploys the

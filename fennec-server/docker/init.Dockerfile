@@ -6,6 +6,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY convex ./convex
 COPY docker/init.sh /init.sh
-# CI=1 keeps the Convex CLI from sending errors and traces to Convex's Sentry.
-ENV CI=1 NPM_CONFIG_UPDATE_NOTIFIER=false
+# CI=1 keeps the Convex CLI from sending errors and traces to Convex's Sentry. The release workflow
+# sets VERSION; a build from the repository is `dev`, which never checks for updates.
+ARG VERSION=dev
+ENV CI=1 NPM_CONFIG_UPDATE_NOTIFIER=false FENNEC_SERVER_VERSION=$VERSION
 ENTRYPOINT ["/init.sh"]

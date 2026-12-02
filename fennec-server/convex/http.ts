@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { keyUser } from "./auth";
-import { type ApiErrorData, fail, iso, MAX_AUDIO_BYTES, newSecret, SERVER_VERSION, sha256Hex, UPLOAD_LINK_SECONDS } from "./lib";
+import { type ApiErrorData, fail, iso, MAX_AUDIO_BYTES, newSecret, serverVersion, sha256Hex, UPLOAD_LINK_SECONDS } from "./lib";
 import { deleteObject, getObject, presign } from "./store";
 import { parsePackageLinks, trainer, TrainerUnavailable } from "./trainer";
 import { APP_ID, format, integer, object, parseConfirmations, parseManifest, sha256, string } from "./validate";
@@ -235,7 +235,7 @@ const handle = httpAction(async (ctx, req) => {
   try {
     if (req.method === "GET" && path === "/health") {
       const connected = await ctx.runQuery(internal.settings.connected, {});
-      return json({ format: 1, server_version: SERVER_VERSION, modal: connected ? "connected" : "missing" });
+      return json({ format: 1, server_version: serverVersion(), modal: connected ? "connected" : "missing" });
     }
     const key = bearer(req);
     const userId = key ? await keyUser(ctx as ActionCtx, key) : null;

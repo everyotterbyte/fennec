@@ -70,6 +70,8 @@ S3-compatible store, holds the audio.
     deletion that retries until every part is gone and outlasts the session's
     upload links, and the hourly `orphans` sweep of the file store.
     `crons.ts`: the jobs.
+  - `updates.ts`: the newest server release from GitHub, and whether the
+    page stops for it (0.1 or more behind).
   - `store.ts`: Garage over S3 (aws4fetch): signed links, get, delete, list.
   - `lib.ts`: constants (limits, prices, times), errors, hashing, ownership
     helpers.
