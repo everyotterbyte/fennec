@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="design/brand/ruby-seated.svg" alt="Ruby, Fennec's mascot: a fennec fox with big pink ears, sitting" width="180">
-</p>
-
-<h1 align="center">Fennec</h1>
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/brand/title-dark.png">
+    <img src="design/brand/title-light.png" alt="Fennec" width="560">
+  </picture>
+</h1>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="marketing/visuals/fennec-home-dark.png">
