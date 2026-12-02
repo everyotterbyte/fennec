@@ -36,8 +36,8 @@ Which models hear a voice well is hard to guess, so Fennec tests them on
 yours. You read short phrases aloud, one at a time. Each phrase you keep goes
 to every cloud speech model your key can use, and once they have all
 answered, the ranking on the right takes it in: each model's words heard
-right (100% minus its word error rate) and, from 10 phrases, a band where it
-could still land.
+right (100% minus its word error rate) and, once 10 phrases are in, a band
+where it could still land.
 
 The top 4 are not simply the four best scores. Models that make the same
 mistakes add nothing, so Fennec looks for models that between them hear the
@@ -49,8 +49,8 @@ the top 4 is settled. Results shows every model with its accuracy, speed and
 price, the top 4 ticked; the models you keep ticked are the ones your
 dictations go to.
 
-The recording is a [scenario](fennec-mac/docs/spec.md#scenarios) run of the
-real app: the first phrase at its own pace, the rest six times faster
+Recorded from a [scenario](fennec-mac/docs/spec.md#scenarios) run of the real
+app, sped up after the first phrase
 ([full quality](marketing/visuals/fennec-voice-test.mp4)).
 
 ## Get it

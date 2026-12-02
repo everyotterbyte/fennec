@@ -1631,10 +1631,8 @@ screenshot and the frame at its time
 scenario to check the fix.
 
 **Feature video.** `python3 Scenarios/feature-video.py <voice-test-run> <out.mp4>`
-cuts a voice-test run's video for the README: the introduction and first
-phrase as they happened, then the other phrases and the wait for scoring six
-times faster, ending on Results with its frame held, before the smaller Your
-model window shows the screen around it.
+cuts a voice-test run into the README's video, sped up after the first
+phrase and ending on Results.
 
 The voice-test cassette holds OpenRouter's answers to the 50 test phrases;
 the dictation cassette its transcriptions and combining.
