@@ -19,3 +19,5 @@ voice.
 | [planning/](planning/roadmap.md) | What is open |
 
 Each project's README has its build and test commands.
+
+Fennec is open source under the [MIT License](LICENSE).
