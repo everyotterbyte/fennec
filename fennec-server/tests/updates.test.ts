@@ -39,13 +39,13 @@ test("the check stores the newest release, and the page stops while this server 
   const { t } = setup();
   const a = await user(t, "a");
   vi.stubEnv("SERVER_VERSION", "0.1.0");
-  expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: null, blocked: false });
+  expect(await t.query(api.updates.status, { token: a.token })).toBeNull();
   const asked = github(() => Response.json(LATEST));
   await t.action(internal.updates.check, {});
   expect(asked).toEqual(["https://api.github.com/repos/everyotterbyte/fennec/releases/latest"]);
-  expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: "0.2.1", blocked: true });
+  expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: "0.2.1" });
   vi.stubEnv("SERVER_VERSION", "0.2.0");
-  expect((await t.query(api.updates.status, { token: a.token })).blocked).toBe(false);
+  expect(await t.query(api.updates.status, { token: a.token })).toBeNull();
 });
 
 test("a failed check keeps the last answer; a development build never asks; the status needs a sign-in", async () => {
@@ -60,7 +60,7 @@ test("a failed check keeps the last answer; a development build never asks; the 
     throw new TypeError("fetch failed");
   });
   expect(await t.action(internal.updates.check, {})).toMatch(/could not reach/);
-  expect((await t.query(api.updates.status, { token: a.token })).newest).toBe("0.2.1");
+  expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: "0.2.1" });
   vi.stubEnv("SERVER_VERSION", "dev");
   const asked = github(() => Response.json(LATEST));
   await t.action(internal.updates.check, {});
@@ -74,8 +74,8 @@ test("a latest release that isn't a server release clears the answer, so nothing
   vi.stubEnv("SERVER_VERSION", "0.1.0");
   github(() => Response.json(LATEST));
   await t.action(internal.updates.check, {});
-  expect((await t.query(api.updates.status, { token: a.token })).blocked).toBe(true);
+  expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: "0.2.1" });
   github(() => Response.json({ tag_name: "mac-v0.9.0", assets: [] }));
   await t.action(internal.updates.check, {});
-  expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: null, blocked: false });
+  expect(await t.query(api.updates.status, { token: a.token })).toBeNull();
 });

@@ -268,5 +268,5 @@ export default defineSchema({
     .index("by_run", ["runId"]),
 
   // The newest server release on GitHub (updates.ts), one row.
-  updates: defineTable({ newest: v.string(), checkedAt: v.number() }),
+  updates: defineTable({ newest: v.string() }),
 });

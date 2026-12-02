@@ -12,7 +12,7 @@ describe("access", () => {
   test("health needs no key; everything else needs a valid one", async () => {
     const { t } = setup();
     const h = await t.fetch("/api/v1/health");
-    expect(await h.json()).toEqual({ format: 1, server_version: "0.1.0", modal: "connected" });
+    expect(await h.json()).toEqual({ format: 1, server_version: "dev", modal: "connected" });
     expect((await t.fetch("/api/v1/session")).status).toBe(401);
     const wrong = await t.fetch("/api/v1/session", { headers: { Authorization: "Bearer fk_not_a_real_key_0123456789" } });
     expect(wrong.status).toBe(401);

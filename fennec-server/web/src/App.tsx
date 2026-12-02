@@ -122,7 +122,7 @@ export function App() {
 function Failed() {
   return (
     <>
-      <TopBar current="" session={null} go={() => undefined} />
+      <TopBar current="" session={null} />
       <main className="gone" id="main">
         <h1>The page stopped</h1>
         <p>Your work is saved on the server.</p>
@@ -141,24 +141,26 @@ const TITLES: Record<string, string> = { "/": "Review", "/train": "Train", "/ses
 function Signed({ token, onNewKey }: { token: string; onNewKey: (key: string) => void }) {
   const session = useQuery(api.web.session, { token });
   const prefs = useQuery(api.settings.get, { token });
-  const update = useQuery(api.updates.status, { token });
+  // A server 0.1 or more behind the newest release stops here until it is updated. Decided when the
+  // page opens, so a check that ends while someone is editing never takes the editor away.
+  const [blocked, setBlocked] = useState<FunctionReturnType<typeof api.updates.status> | undefined>(undefined);
+  const update = useQuery(api.updates.status, blocked === undefined ? { token } : "skip");
+  useEffect(() => {
+    if (blocked === undefined && update !== undefined) setBlocked(update);
+  }, [blocked, update]);
   const [path, go] = usePath();
   // The session this page worked on; once it is gone, an older one still being deleted is not it.
   const watched = useRef<string | null>(null);
   if (session && (session.state !== "deleting" || watched.current === null)) watched.current = session.id;
   const page = TITLES[path] ? path : "/";
   useEffect(() => {
-    document.title = `${TITLES[page]} · Fennec`;
-  }, [page]);
+    document.title = `${blocked ? "Update Fennec server" : TITLES[page]} · Fennec`;
+  }, [page, blocked]);
   useEffect(() => {
     if (prefs) document.documentElement.dataset.textSize = prefs.textSize;
   }, [prefs]);
-  // A server 0.1 or more behind the newest release stops here until it is updated. Decided when the
-  // page opens, so a check that ends while someone is editing never takes the editor away.
-  const blocked = useRef<{ current: string; newest: string } | null | undefined>(undefined);
-  if (blocked.current === undefined && update !== undefined) blocked.current = update.blocked && update.newest ? { current: update.current, newest: update.newest } : null;
-  if (blocked.current) return <UpdateNeeded {...blocked.current} />;
-  if (session === undefined || prefs === undefined || update === undefined) return <TopBar current="" session={null} go={go} />;
+  if (blocked) return <UpdateNeeded {...blocked} />;
+  if (session === undefined || prefs === undefined || blocked === undefined) return <TopBar current="" session={null} go={go} />;
   const live = session && session.state !== "deleting" ? session : null;
   const gone = session === null || (session.state === "deleting" && watched.current !== null && session.id !== watched.current);
   let body: ReactNode;
@@ -182,7 +184,8 @@ function Signed({ token, onNewKey }: { token: string; onNewKey: (key: string) =>
   );
 }
 
-export function TopBar({ current, session, go, settings = true }: { current: string; session: Session | null; go: Go; settings?: boolean }) {
+/** The top bar; without `go` (a page that can't move on), it has no Settings tab. */
+export function TopBar({ current, session, go }: { current: string; session: Session | null; go?: Go }) {
   const tab = (path: string, label: string, count?: number) => (
     <a
       href={path}
@@ -190,7 +193,7 @@ export function TopBar({ current, session, go, settings = true }: { current: str
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
-        go(path);
+        go?.(path);
       }}
     >
       {label}
@@ -224,7 +227,7 @@ export function TopBar({ current, session, go, settings = true }: { current: str
           </Info>
         </div>
       )}
-      {settings && (
+      {go && (
         <nav className="tabs" aria-label="Server">
           {tab("/settings", "Settings")}
         </nav>
