@@ -4,7 +4,10 @@ What is open, by project. Not in priority order.
 
 ## Publishing
 
-- Choose a license, then create the public GitHub repository and push.
+- The first Mac release: the one-time setup in
+  [Releasing](../fennec-mac/docs/releasing.md), then tag `mac-v0.1.0`. Still
+  unchecked live: installing with Open Anyway, and an update from one release
+  to the next keeping the microphone and Accessibility permissions.
 
 ## fennec-mac
 
@@ -23,6 +26,9 @@ What is open, by project. Not in priority order.
     that is intended; decide whether it is.
   - The review's marks have no scenario yet: the dictation scenario's three
     takes leave no marks.
+  - `ServerTests.aSentDictationDeletedInFennecIsWithdrawn` sometimes fails on
+    GitHub's runner: its last check finds a withdrawal still pending. A re-run
+    passes.
 
 ## fennec-server
 
