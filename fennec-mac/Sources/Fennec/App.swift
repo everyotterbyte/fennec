@@ -220,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = add("Dictations", #selector(openDictations))
         _ = add("Settings…", #selector(openSettings), key: ",")
         menu.addItem(.separator())
-        if let updater { menu.addItem(withTitle: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "").target = updater }
+        if let updater, !updateWaiting { menu.addItem(withTitle: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "").target = updater }
         menu.addItem(withTitle: "Quit Fennec", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
     }

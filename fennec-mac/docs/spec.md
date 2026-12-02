@@ -130,7 +130,7 @@ Suggestions never badge it. Its menu:
   Sparkle's update window, even beside a problem), and, when nothing needs
   you, Home's suggestion (Tune: Compare Models on Your Dictations…).
 - **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,, **Check for
-  Updates…** (in a release only), **Quit Fennec** ⌘Q.
+  Updates…** (in a release, unless Update Fennec… is showing), **Quit Fennec** ⌘Q.
 
 A release updates itself: Sparkle downloads an update in the background and
 installs it when Fennec quits, unless the person turned that off in Sparkle's
