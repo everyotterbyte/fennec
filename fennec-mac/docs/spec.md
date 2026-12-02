@@ -117,12 +117,14 @@ deleted within a day with fixes or models not yet in Fennec. Pasting not allowed
 here, since approval copies the text instead.
 Suggestions never badge it. Its menu:
 
-- **Start Dictation** ⌃R; while dictating, **Finish Dictation** ⌃R and
-  **Cancel Dictation** Esc instead.
+- **Start Dictation** ⌃R, or **Finish Setup…** ⌃R until Setup is finished;
+  while dictating, **Finish Dictation** ⌃R and **Cancel Dictation** Esc
+  instead.
 - **Copy Last Dictation** ⌃⌘C copies the newest final text, for a paste that
   went to the wrong place.
 - When something is due, a short section: under **Needs you**, one item per
-  problem that opens its fix (Finish Setup…, Allow the Microphone…,
+  problem that opens its fix, except Setup, which the first item already
+  offers (Allow the Microphone…,
   OpenRouter Didn't Accept Your Key…, OpenRouter Is Out of Credit…, Review a
   Recovered Recording…, Collect From Your Server, which collects now and
   opens Training at the session's card). Under **Worth doing next**,

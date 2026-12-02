@@ -204,11 +204,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = add(title, #selector(toggle), key: GlobalShortcut.key, modifiers: GlobalShortcut.flags)
         if phase != .idle { _ = add("Cancel Dictation", #selector(cancelDictation), key: "\u{1b}", modifiers: []) }
         else { _ = add("Copy Last Dictation", #selector(copyLast), key: "c", modifiers: [.control, .command]).isEnabled = lastText != nil }
-        if !needs.isEmpty {
+        // Unfinished Setup is already the first item, so Needs you leaves it out.
+        let listed = phase == .idle ? needs.filter { $0 != .setup } : needs
+        if !listed.isEmpty {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Needs you"))
-            for need in needs { add(need.item, #selector(fix(_:))).representedObject = need }
+            for need in listed { add(need.item, #selector(fix(_:))).representedObject = need }
         }
-        // A waiting update shows even beside a problem; Home's suggestion only without one.
+        // A waiting update shows even beside a problem; Home's suggestion only when nothing needs you.
         let suggestion = needs.isEmpty ? next : nil
         if updateWaiting || suggestion != nil {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Worth doing next"))
