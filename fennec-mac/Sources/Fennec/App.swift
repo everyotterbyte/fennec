@@ -207,10 +207,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !needs.isEmpty {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Needs you"))
             for need in needs { add(need.item, #selector(fix(_:))).representedObject = need }
-        } else if updateWaiting || next != nil {
+        }
+        // A waiting update shows even beside a problem; Home's suggestion only without one.
+        let suggestion = needs.isEmpty ? next : nil
+        if updateWaiting || suggestion != nil {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Worth doing next"))
             if updateWaiting { _ = add("Update Fennec…", #selector(showUpdate)) }
-            if let next { _ = add(next, #selector(doNext)) }
+            if let suggestion { _ = add(suggestion, #selector(doNext)) }
         }
         menu.addItem(.separator())
         _ = add("Open Fennec", #selector(openFennec))
