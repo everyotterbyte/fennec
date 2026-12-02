@@ -81,6 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var explainer: NSWindow?
     /// Sparkle, only in a release build: `release.sh` writes its public key into Info.plist.
     private var updater: SPUStandardUpdaterController?
+    /// A scheduled update Sparkle would show behind other windows waits in the menu instead.
+    private var updateWaiting = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -136,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.train = train
         if !testRun {
             if Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil {
-                updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+                updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
             }
             do { shortcut = try GlobalShortcut { [weak self] in self?.shortcutPressed() } }
             catch { dictation.message = error.localizedDescription; openLibrary(section: .settings) }
@@ -184,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatus() {
         guard status != nil else { return }
         let phase = dictation.phase, needs = Need.all(dictation), next = dictation.suggestions.next?.item
-        let key = "\(phase)|\(needs)|\(String(describing: next))|\(GlobalShortcut.label)"
+        let key = "\(phase)|\(needs)|\(String(describing: next))|\(updateWaiting)|\(GlobalShortcut.label)"
         guard key != lastStatus else { return }
         lastStatus = key
         let working = phase == .transcribing || phase == .combining
@@ -205,9 +207,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !needs.isEmpty {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Needs you"))
             for need in needs { add(need.item, #selector(fix(_:))).representedObject = need }
-        } else if let next {
+        } else if updateWaiting || next != nil {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Worth doing next"))
-            _ = add(next, #selector(doNext))
+            if updateWaiting { _ = add("Update Fennec…", #selector(showUpdate)) }
+            if let next { _ = add(next, #selector(doNext)) }
         }
         menu.addItem(.separator())
         _ = add("Open Fennec", #selector(openFennec))
@@ -232,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let next = dictation.suggestions.next else { return }
         next.run(dictation)
     }
+    @objc private func showUpdate() { updater?.checkForUpdates(nil) }
     @objc private func openFennec() { openLibrary(section: .home) }
     @objc private func openDictations() { openLibrary(section: .dictations) }
     @objc private func openSettings() { openLibrary(section: .settings) }
@@ -469,4 +473,15 @@ enum DefaultsKey {
     /// Fennec server's address (its key is in the Keychain), the session Fennec sent to it until the server deletes it, and
     /// the `client_id` of that send.
     static let serverURL = "serverURL", serverSession = "serverSession", serverClient = "serverClient"
+}
+
+/// Sparkle's gentle reminders: Fennec has no Dock icon, so a scheduled update shows at once only in focus, otherwise as Update Fennec… in the menu.
+extension AppDelegate: @preconcurrency SPUStandardUserDriverDelegate {
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool { immediateFocus }
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        updateWaiting = !handleShowingUpdate; updateStatus()
+    }
+    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) { updateWaiting = false; updateStatus() }
+    func standardUserDriverWillFinishUpdateSession() { updateWaiting = false; updateStatus() }
 }
