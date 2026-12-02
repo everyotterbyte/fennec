@@ -28,6 +28,28 @@ which then runs on your Mac alongside the others. You start training from the
 command line or from a server you run; either way it runs on a GPU you rent
 from Modal.
 
+## The voice test
+
+<img src="marketing/visuals/fennec-voice-test.gif" alt="Fennec's voice test: phrases read aloud, a live ranking of speech models, and the four models chosen at the end." width="880">
+
+Which models hear a voice well is hard to guess, so Fennec tests them on
+yours. You read short phrases aloud, one at a time. As soon as you keep a
+phrase, every cloud speech model transcribes it, and the ranking on the right
+updates: each model's share of words heard right, with a band where it could
+still land.
+
+The top 4 are not simply the four best scores. Models that make the same
+mistakes add nothing, so Fennec picks the models that between them hear the
+most words: the most accurate first, then each time the one that gets right
+the most words the others missed. "Recorded enough?" fills as that top 4
+settles, checked by resampling the phrases. You can stop from 10 phrases,
+and Fennec tells you once the top 4 is settled. Results then shows every model with its accuracy, speed and cost per minute,
+the top 4 ticked, and those become the models your dictations go to.
+
+The recording is a [scenario](fennec-mac/docs/spec.md#scenarios) run of the
+real app, phrases 2 to 10 sped up six times
+([full quality](marketing/visuals/fennec-voice-test.mp4)).
+
 ## Get it
 
 Fennec is a preview. It needs macOS 26 on Apple silicon and an

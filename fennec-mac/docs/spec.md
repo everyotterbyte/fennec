@@ -1630,6 +1630,14 @@ screenshot and the frame at its time
 (`ffmpeg -ss <time> -i video.mp4 -frames:v 1 frame.png`), then re-run the
 scenario to check the fix.
 
+**Feature video.** `python3 Scenarios/feature-video.py <run-folder> <out.mp4>`
+cuts a run's video into a short one of the feature: stretches between steps,
+each at its own speed, ending on a step with its last frame held. For the
+voice test, the first phrase plays as it happened, phrases 2 to 10 six times
+faster, and it ends on Results, before the smaller Your model window shows
+the screen around it. The README's voice test video is one, made from a run
+on a real voice.
+
 The voice-test cassette holds OpenRouter's answers to the 50 test phrases;
 the dictation cassette its transcriptions and combining.
 
