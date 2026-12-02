@@ -46,13 +46,12 @@ jobs:
           FENNEC_SIGN_IDENTITY: Fennec
           FENNEC_SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        # The run number only grows, so Sparkle always sees a newer build.
-        run: sh release.sh "${GITHUB_REF_NAME#mac-v}" "$GITHUB_RUN_NUMBER"
+        run: sh release.sh "${GITHUB_REF_NAME#mac-v}"
       - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: fennec-mac/.build/release/Fennec-*.dmg
       # Installed copies read the appcast from the fixed mac-updates release, which also holds
-      # Fennec.dmg for the README's download link; it moves only to a newer build.
+      # Fennec.dmg for the README's download link; it moves only to a newer version.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,8 +59,9 @@ jobs:
           version=${GITHUB_REF_NAME#mac-v}
           gh release create "$GITHUB_REF_NAME" .build/release/* --latest=false --title "Fennec $version (preview)" --notes "A preview for testers. Fennec isn't notarized by Apple yet, so macOS asks you to allow it once: see [Install](https://github.com/everyotterbyte/fennec/tree/main/fennec-mac#install)."
           gh release view mac-updates >/dev/null 2>&1 || gh release create mac-updates --prerelease --latest=false --target main --title "Fennec updates" --notes "The newest Fennec for the Mac, and the feed that updates it. Each version has its own mac-v release."
+          build=$(plutil -extract CFBundleVersion raw .build/Fennec.app/Contents/Info.plist)
           current=$(gh release download mac-updates -p appcast.xml -O - 2>/dev/null | sed -n 's#.*<sparkle:version>\([0-9]*\)</sparkle:version>.*#\1#p')
-          if [ "$GITHUB_RUN_NUMBER" -gt "${current:-0}" ]; then
+          if [ "$build" -gt "${current:-0}" ]; then
             cp ".build/release/Fennec-$version.dmg" .build/release/Fennec.dmg
             gh release upload mac-updates .build/release/Fennec.dmg .build/release/appcast.xml --clobber
           else

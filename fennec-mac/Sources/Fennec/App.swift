@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var shortcutObservation: AnyCancellable?
     private var lastStatus: String?
     private var explainer: NSWindow?
-    /// Sparkle, only in a release build: `release.sh` writes the update feed into Info.plist.
+    /// Sparkle, only in a release build: `release.sh` writes its public key into Info.plist.
     private var updater: SPUStandardUpdaterController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -134,10 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         self.train = train
-        if !testRun, Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
-            updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
-        }
         if !testRun {
+            if Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil {
+                updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+            }
             do { shortcut = try GlobalShortcut { [weak self] in self?.shortcutPressed() } }
             catch { dictation.message = error.localizedDescription; openLibrary(section: .settings) }
         }

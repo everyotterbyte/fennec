@@ -20,15 +20,15 @@ git push origin mac-v0.2.0
 
 The [Release workflow](../../.github/workflows/release.yml) runs
 [`release.sh`](../release.sh). It builds and signs the app with that
-version and the workflow's run number as the build number, packs the DMG,
+version and a build number made from it (0.2.0 is 200), packs the DMG,
 signs it for Sparkle, checks that signature against the public key inside
 the app, and writes `appcast.xml`. It attests that the DMG was built by this
-workflow and publishes the `mac-v0.2.0` release with the DMG, its SHA-256
-and the appcast. Releases run one at a time.
+workflow and publishes the `mac-v0.2.0` release with the DMG and the
+appcast. Releases run one at a time.
 
 Installed copies read the appcast from a fixed release, `mac-updates`, which
 also holds the newest DMG as `Fennec.dmg` for the README's download link.
-The workflow creates it the first time and moves it only to a newer build,
+The workflow creates it the first time and moves it only to a newer version,
 so no other project's release can break updates.
 
 ## One-time setup
@@ -94,7 +94,7 @@ Import `fennec.p12` into the login Keychain first, then:
 ```sh
 FENNEC_SIGN_IDENTITY=Fennec \
 FENNEC_SPARKLE_PUBLIC_KEY="$(.build/artifacts/sparkle/Sparkle/bin/generate_keys -p)" \
-sh release.sh 0.2.0 1
+sh release.sh 0.2.0
 ```
 
 Without `SPARKLE_PRIVATE_KEY`, it signs with the Sparkle key in the Keychain.
