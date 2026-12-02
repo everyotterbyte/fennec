@@ -21,9 +21,27 @@ muscular dystrophy. [core.md](../core.md) says what it is for and how it works.
 Everything is built. The live checks still open are the unticked items in
 the spec's [Acceptance criteria](docs/spec.md#acceptance-criteria).
 
+## Install
+
+Fennec needs macOS 26 on a Mac with Apple silicon.
+
+1. [Download Fennec](https://github.com/everyotterbyte/fennec/releases/download/mac-updates/Fennec.dmg),
+   open the DMG and drag Fennec into Applications.
+2. Open Fennec. macOS says it can't check Fennec for malware, because Fennec
+   isn't notarized by Apple yet. Click **Done**.
+3. Open System Settings › Privacy & Security, scroll to Security and click
+   **Open Anyway** next to Fennec, then enter your password.
+
+macOS asks this only once. Fennec updates itself when you quit it, and
+updates keep your permissions.
+
+To check that a download was built from this repository by its release
+workflow: `gh attestation verify Fennec.dmg --repo everyotterbyte/fennec --signer-workflow everyotterbyte/fennec/.github/workflows/release.yml`.
+[Releasing](docs/releasing.md) says how releases are made.
+
 ## Build
 
-Requires macOS 26 and Xcode with Swift 6.2 or later.
+To build it yourself instead, you need macOS 26 and Xcode with Swift 6.2 or later.
 
 ```sh
 ./build.sh

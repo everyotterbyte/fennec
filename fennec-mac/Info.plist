@@ -12,5 +12,9 @@
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Fennec records your dictation and keeps the audio with your corrected text.</string>
+    <key>SUFeedURL</key><string>https://github.com/everyotterbyte/fennec/releases/download/mac-updates/appcast.xml</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
     <key>NSSpeechRecognitionUsageDescription</key><string>Fennec transcribes your recorded dictation on this Mac.</string>
 </dict></plist>

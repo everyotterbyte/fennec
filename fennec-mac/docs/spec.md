@@ -125,10 +125,20 @@ Suggestions never badge it. Its menu:
   problem that opens its fix (Finish Setup…, Allow the Microphone…,
   OpenRouter Didn't Accept Your Key…, OpenRouter Is Out of Credit…, Review a
   Recovered Recording…, Collect From Your Server, which collects now and
-  opens Training at the session's card); otherwise under **Worth doing next**, Home's
-  suggestion (Tune: Compare Models on Your Dictations…).
-- **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,, **Quit Fennec**
-  ⌘Q.
+  opens Training at the session's card). Under **Worth doing next**,
+  **Update Fennec…** while an update found in the background waits (it opens
+  Sparkle's update window, even beside a problem), and, when nothing needs
+  you, Home's suggestion (Tune: Compare Models on Your Dictations…).
+- **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,, **Check for
+  Updates…** (in a release, unless Update Fennec… is showing), **Quit Fennec** ⌘Q.
+
+A release updates itself: Sparkle downloads an update in the background and
+installs it when Fennec quits, unless the person turned that off in Sparkle's
+update window. When Sparkle does show an update found in the background, its
+window opens only when Fennec would show it in front; otherwise the update
+waits as Update Fennec… in the menu until the person opens it or the update
+session ends. A build from
+source never updates itself ([Releasing](releasing.md)).
 
 No Dock icon (`LSUIElement`). The app icon (see the
 [style guide](style-guide.md#app-icon)) shows in Finder, Spotlight

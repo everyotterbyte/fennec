@@ -13,6 +13,12 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Framewor
 cp "$bin/Fennec" "$app/Contents/MacOS/Fennec"
 cp Info.plist "$app/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"
+# release.sh stamps a release's version and Sparkle's public key; without the key, a build never updates itself.
+if [ -n "${FENNEC_VERSION:-}" ]; then
+    plutil -replace CFBundleShortVersionString -string "$FENNEC_VERSION" "$app/Contents/Info.plist"
+    plutil -replace CFBundleVersion -string "${FENNEC_BUILD_NUMBER:?}" "$app/Contents/Info.plist"
+    plutil -replace SUPublicEDKey -string "${FENNEC_SPARKLE_PUBLIC_KEY:?}" "$app/Contents/Info.plist"
+fi
 rsync -a --delete "$bin/Fennec_Fennec.bundle/" "$app/Contents/Resources/Fennec_Fennec.bundle/"
 # The Icon Composer icon compiles to Assets.car (Liquid Glass) plus AppIcon.icns.
 xcrun actool "$PWD/AppIcon.icon" --compile "$app/Contents/Resources" --app-icon AppIcon --platform macosx \
@@ -26,12 +32,23 @@ transcribe="$artifacts/CTranscribe/TranscribeCpp.xcframework/macos-arm64_x86_64/
 rsync -a --delete "$transcribe/" "$app/Contents/Frameworks/CTranscribe.framework/"
 mkdir -p "$app/Contents/Resources/transcribe-licenses"
 cp "$artifacts"/CTranscribe/TranscribeCpp.xcframework/LICENSE* "$app/Contents/Resources/transcribe-licenses/"
+sparkle_artifact="$PWD/.build/artifacts/sparkle/Sparkle"
+rsync -a --delete "$sparkle_artifact/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/" "$app/Contents/Frameworks/Sparkle.framework/"
+# Sparkle's XPC services are for sandboxed apps; Fennec isn't one.
+rm -rf "$app/Contents/Frameworks/Sparkle.framework/XPCServices" "$app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices"
+mkdir -p "$app/Contents/Resources/sparkle-license"
+cp "$sparkle_artifact/LICENSE" "$app/Contents/Resources/sparkle-license/"
 install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Fennec"
 # A stable identity keeps macOS permission grants across rebuilds; ad hoc
 # signing changes on every build and macOS asks again.
 identity=${FENNEC_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')}
 codesign --force --sign "${identity:--}" "$app/Contents/Frameworks/whisper.framework"
 codesign --force --sign "${identity:--}" "$app/Contents/Frameworks/CTranscribe.framework"
+# Sparkle's helpers are signed inside out, as its documentation says.
+sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+codesign --force --sign "${identity:--}" "$sparkle/Autoupdate"
+codesign --force --sign "${identity:--}" "$sparkle/Updater.app"
+codesign --force --sign "${identity:--}" "$app/Contents/Frameworks/Sparkle.framework"
 codesign --force --sign "${identity:--}" --identifier "$id" "$app"
 codesign --verify --deep --strict "$app"
 "$app/Contents/MacOS/Fennec" --check-installation
