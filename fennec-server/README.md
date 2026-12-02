@@ -14,7 +14,7 @@ of every screen are in [planning/server/screens/](../planning/server/screens/).
 
 ## Run it
 
-Needs Docker with Compose 2.23 or later. In an empty folder of its own, with
+Needs Docker with Compose 2.23.1 or later. In an empty folder of its own, with
 the newest release's `compose.yaml`:
 
 ```sh
@@ -93,12 +93,19 @@ git push origin server-v0.2.0
 ```
 
 The [server's release workflow](../.github/workflows/release-server.yml)
+waits for your approval in the `release` environment, as the Mac app's does,
+and refuses a tag that isn't on `main` or a version already released. It
 builds the `init`, `deployer` and `web` images for `linux/amd64` and
 `linux/arm64`, pushes them to `ghcr.io/everyotterbyte/fennec-server-*` with
 that version, attests them, and publishes the release with a `compose.yaml`
-that has no build sections and pulls those images. It is marked latest, so
-the download link above always gets the newest one; the Mac app's releases
-never are.
+that has no build sections and pins each image by the digest it pushed. The
+newest version is marked latest, so the download link above gets it; the
+Mac app's releases never are.
+
+The first release stops before publishing, because GitHub makes new
+packages private: on GitHub, open each of the three `fennec-server-*`
+packages, Package settings › Change visibility › Public, then re-run the
+failed job.
 
 ## End-to-end check
 
