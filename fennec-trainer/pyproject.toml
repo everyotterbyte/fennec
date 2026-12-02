@@ -3,6 +3,7 @@ name = "fennec-trainer"
 version = "0.1.0"
 description = "Fine-tunes speech-to-text models on a speaker's Fennec dictations"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
     "huggingface-hub>=0.26",
     "jiwer>=3.0",
