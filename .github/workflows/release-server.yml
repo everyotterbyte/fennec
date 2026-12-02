@@ -17,10 +17,33 @@ defaults:
     shell: bash # with pipefail
 
 jobs:
+  # A version is published once, from a commit on main, after the owner's approval.
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#server-v}
+          expr "x$version" : 'x[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$' >/dev/null || { echo "The tag must look like server-v1.2.3." >&2; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME isn't on main." >&2; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "$GITHUB_REF_NAME is already released." >&2; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   image:
     name: ${{ matrix.image }} image
+    needs: check
     runs-on: ubuntu-latest
-    environment: release # waits for the owner's approval
     timeout-minutes: 60
     permissions:
       contents: read
@@ -32,18 +55,6 @@ jobs:
         image: [init, deployer, web]
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      # A version is published once, from a commit on main.
-      - name: Check the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=${GITHUB_REF_NAME#server-v}
-          expr "x$version" : 'x[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$' >/dev/null || { echo "The tag must look like server-v1.2.3." >&2; exit 1; }
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME isn't on main." >&2; exit 1; }
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "$GITHUB_REF_NAME is already released." >&2; exit 1; fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: docker/setup-qemu-action@v4.4.0
       - uses: docker/setup-buildx-action@v4.4.1
       - uses: docker/login-action@v4.8.0
@@ -59,7 +70,7 @@ jobs:
           build-contexts: trainer=fennec-trainer
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/fennec-server-${{ matrix.image }}:${{ env.VERSION }}
+          tags: ghcr.io/${{ github.repository_owner }}/fennec-server-${{ matrix.image }}:${{ needs.check.outputs.version }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       - uses: actions/attest-build-provenance@v4.2.2
         with:
@@ -69,40 +80,31 @@ jobs:
 
   publish:
     name: Publish
-    needs: image
+    needs: [check, image]
     runs-on: ubuntu-latest
     permissions:
       contents: write # the release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      # GitHub makes a new package private; the README's download pulls without signing in.
-      - name: Check the images are public
-        run: |
-          for image in init deployer web; do
-            docker manifest inspect "ghcr.io/${GITHUB_REPOSITORY_OWNER}/fennec-server-$image:${GITHUB_REF_NAME#server-v}" >/dev/null || {
-              echo "fennec-server-$image isn't public: make it public in its package settings on GitHub, then re-run this job." >&2; exit 1; }
-          done
       # People run the release's compose.yaml on its own: no build sections, and each image pinned by
-      # the digest this run pushed, so it can't change behind the release.
+      # the digest this run pushed, read without signing in, as people will pull it.
       - name: Write compose.yaml
         run: |
-          version=${GITHUB_REF_NAME#server-v}
           yq 'del(.services[].build)' fennec-server/compose.yaml > compose.yaml
-          for image in init deployer web; do
-            ref=ghcr.io/${GITHUB_REPOSITORY_OWNER}/fennec-server-$image
-            digest=$(docker buildx imagetools inspect "$ref:$version" --format '{{json .Manifest.Digest}}' | tr -d '"')
-            sed -i "s#$ref:\${FENNEC_SERVER_VERSION:-dev}#$ref:$version@$digest#" compose.yaml
+          for ref in $(yq '.services[].image | select(test("/fennec-server-"))' compose.yaml | sort -u); do
+            ref=${ref%:dev}
+            digest=$(docker buildx imagetools inspect "$ref:$VERSION" --format '{{json .Manifest.Digest}}' | tr -d '"') || {
+              echo "${ref#*/*/} isn't public: GitHub makes a new package private. Make it public in its package settings, then re-run this job." >&2; exit 1; }
+            sed -i "s#$ref:dev#$ref:$VERSION@$digest#" compose.yaml
           done
           docker compose -f compose.yaml config --quiet
-          [ "$(yq '[.services[] | select(has("build"))] | length' compose.yaml)" = 0 ]
-          [ "$(yq '[.services[].image | select(test("fennec-server-.*@sha256:"))] | length' compose.yaml)" = 4 ]
-          if grep -q FENNEC_SERVER_VERSION compose.yaml; then echo "compose.yaml still names FENNEC_SERVER_VERSION." >&2; exit 1; fi
-      # The release is marked latest, for the README's download link, only if no newer one is.
+          if grep -Eq 'fennec-server-[a-z]+:dev' compose.yaml; then echo "compose.yaml still names a dev image." >&2; exit 1; fi
+      # Marked latest, for the README's download link, only if no newer server release is.
       - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          version=${GITHUB_REF_NAME#server-v}
-          newest=$({ gh release list --limit 200 --json tagName -q '.[].tagName' | sed -n 's/^server-v//p'; echo "$version"; } | sort -V | tail -1)
-          latest=$([ "$newest" = "$version" ] && echo --latest || echo --latest=false)
-          gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag "$latest" --title "Fennec server $version" --notes "Run it with Docker: see [Run it](https://github.com/everyotterbyte/fennec/tree/main/fennec-server#run-it)."
+          newest=$({ gh release list --limit 200 --json tagName -q '.[].tagName' | sed -n 's/^server-v//p'; echo "$VERSION"; } | sort -V | tail -1)
+          latest=$([ "$newest" = "$VERSION" ] && echo --latest || echo --latest=false)
+          gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag "$latest" --title "Fennec server $VERSION" --notes "Run it with Docker: see [Run it](https://github.com/everyotterbyte/fennec/tree/main/fennec-server#run-it)."

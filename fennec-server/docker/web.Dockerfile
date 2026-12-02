@@ -1,5 +1,6 @@
-# The web interface: built with Vite, served as static files by nginx.
-FROM ghcr.io/convex/convex-backend:cf39368b85da10d95522e27960d57833c048ea56 AS build
+# The web interface: built with Vite, served as static files by nginx. The static files are the same
+# on every platform, so they are built once, on the builder's own.
+FROM --platform=$BUILDPLATFORM ghcr.io/convex/convex-backend:cf39368b85da10d95522e27960d57833c048ea56 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund

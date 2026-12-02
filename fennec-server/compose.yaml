@@ -6,7 +6,7 @@ name: fennec-server
 services:
   secrets:
     build: { context: ., dockerfile: docker/init.Dockerfile }
-    image: ghcr.io/everyotterbyte/fennec-server-init:${FENNEC_SERVER_VERSION:-dev}
+    image: ghcr.io/everyotterbyte/fennec-server-init:dev
     command: ["secrets"]
     # The image inherits the backend's VOLUME /convex/data; mounting it here keeps Docker from
     # making an anonymous volume for it.
@@ -62,14 +62,14 @@ services:
       context: .
       dockerfile: docker/deployer.Dockerfile
       additional_contexts: { trainer: ../fennec-trainer }
-    image: ghcr.io/everyotterbyte/fennec-server-deployer:${FENNEC_SERVER_VERSION:-dev}
+    image: ghcr.io/everyotterbyte/fennec-server-deployer:dev
     volumes: [secrets:/secrets:ro]
     depends_on: { secrets: { condition: service_completed_successfully } }
     restart: unless-stopped
 
   init:
     build: { context: ., dockerfile: docker/init.Dockerfile }
-    image: ghcr.io/everyotterbyte/fennec-server-init:${FENNEC_SERVER_VERSION:-dev}
+    image: ghcr.io/everyotterbyte/fennec-server-init:dev
     command: ["deploy"]
     environment:
       PUBLIC_STORE_URL: http://127.0.0.1:3900
@@ -87,7 +87,7 @@ services:
 
   web:
     build: { context: ., dockerfile: docker/web.Dockerfile }
-    image: ghcr.io/everyotterbyte/fennec-server-web:${FENNEC_SERVER_VERSION:-dev}
+    image: ghcr.io/everyotterbyte/fennec-server-web:dev
     ports: ["127.0.0.1:8770:80"]
     depends_on: { init: { condition: service_completed_successfully } }
     restart: unless-stopped
