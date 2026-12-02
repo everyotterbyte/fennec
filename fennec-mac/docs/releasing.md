@@ -21,63 +21,88 @@ git push origin mac-v0.2.0
 The [Release workflow](../../.github/workflows/release.yml) runs
 [`release.sh`](../release.sh). It builds and signs the app with that
 version and the workflow's run number as the build number, packs the DMG,
-signs it for Sparkle and writes `appcast.xml`. It attests that the DMG was
-built from this repository and publishes the release with the DMG, its
-SHA-256 and the appcast. Sparkle reads the appcast from the latest release,
-so only the Mac app's releases may be marked latest. Releases of the other
-projects use `--latest=false`.
+signs it for Sparkle, checks that signature against the public key inside
+the app, and writes `appcast.xml`. It attests that the DMG was built by this
+workflow and publishes the `mac-v0.2.0` release with the DMG, its SHA-256
+and the appcast. Releases run one at a time.
+
+Installed copies read the appcast from a fixed release, `mac-updates`, which
+also holds the newest DMG as `Fennec.dmg` for the README's download link.
+The workflow creates it the first time and moves it only to a newer build,
+so no other project's release can break updates.
 
 ## One-time setup
 
-Run these steps on the owner's Mac. They create the two keys every release
-needs and hand them to GitHub. Keep both keys, with their passwords, in a
-password manager:
+Run these steps on the owner's Mac, from the repository's `fennec-mac`
+folder. They create the two keys every release needs and hand them to
+GitHub as secrets of the `release` environment. Keep both keys, with their
+passwords, in a password manager:
 
 - **Losing the signing identity** means the next release has a new identity,
   and everyone grants permissions again once.
 - **Losing the Sparkle key** means people already on Fennec no longer receive
   updates.
 
-1. **The signing identity.** Make a self-signed code-signing certificate
-   valid for 20 years. Use macOS's own `openssl`: Homebrew's OpenSSL 3
-   writes a `.p12` file that `security` can't read.
+1. **The environment.** Create it, then in the repository's Settings ›
+   Environments › release add yourself as a required reviewer, so every
+   release waits for your approval:
 
    ```sh
-   cd "$(mktemp -d)"
-   /usr/bin/openssl req -x509 -newkey rsa:3072 -sha256 -days 7300 -nodes -subj "/CN=Fennec" \
-     -addext "keyUsage=critical,digitalSignature" \
-     -addext "extendedKeyUsage=critical,codeSigning" \
-     -addext "basicConstraints=critical,CA:FALSE" \
-     -keyout fennec.key -out fennec.crt
-   /usr/bin/openssl pkcs12 -export -inkey fennec.key -in fennec.crt -name Fennec -out fennec.p12
-   base64 -i fennec.p12 | gh secret set FENNEC_SIGNING_P12 -R everyotterbyte/fennec
-   gh secret set FENNEC_SIGNING_P12_PASSWORD -R everyotterbyte/fennec
+   gh api -X PUT repos/everyotterbyte/fennec/environments/release
+   ```
+
+2. **The signing identity.** A self-signed code-signing certificate valid
+   for 20 years, made in a temporary folder. Use macOS's own `openssl`:
+   Homebrew's OpenSSL 3 writes a `.p12` file that `security` can't read.
+
+   ```sh
+   dir=$(mktemp -d) && (
+     set -e; cd "$dir"
+     /usr/bin/openssl req -x509 -newkey rsa:3072 -sha256 -days 7300 -nodes -subj "/CN=Fennec" \
+       -addext "keyUsage=critical,digitalSignature" \
+       -addext "extendedKeyUsage=critical,codeSigning" \
+       -addext "basicConstraints=critical,CA:FALSE" \
+       -keyout fennec.key -out fennec.crt
+     /usr/bin/openssl pkcs12 -export -inkey fennec.key -in fennec.crt -name Fennec -out fennec.p12
+     base64 -i fennec.p12 | gh secret set FENNEC_SIGNING_P12 -R everyotterbyte/fennec --env release
+     gh secret set FENNEC_SIGNING_P12_PASSWORD -R everyotterbyte/fennec --env release
+   ) && open "$dir"
    ```
 
    Save `fennec.p12` and its password in the password manager, then delete
-   the folder.
+   the folder: `rm -rf "$dir"`.
 
-2. **The Sparkle key.** Sparkle's `generate_keys` keeps the private key in
-   the login Keychain. Export it once for GitHub:
+3. **The Sparkle key.** Sparkle's `generate_keys` keeps the private key in
+   the login Keychain. This exports it once for GitHub, into a temporary
+   folder it removes:
 
    ```sh
-   cd fennec-mac && swift package resolve
-   bin=.build/artifacts/sparkle/Sparkle/bin
-   $bin/generate_keys
-   gh variable set SPARKLE_PUBLIC_KEY -R everyotterbyte/fennec --body "$($bin/generate_keys -p)"
-   $bin/generate_keys -x sparkle.key
-   gh secret set SPARKLE_PRIVATE_KEY -R everyotterbyte/fennec < sparkle.key
-   rm sparkle.key
+   (
+     set -e; swift package resolve
+     bin=$PWD/.build/artifacts/sparkle/Sparkle/bin
+     "$bin/generate_keys"
+     gh variable set SPARKLE_PUBLIC_KEY -R everyotterbyte/fennec --env release --body "$("$bin/generate_keys" -p)"
+     key=$(mktemp -d); trap 'rm -rf "$key"' EXIT
+     "$bin/generate_keys" -x "$key/sparkle.key"
+     gh secret set SPARKLE_PRIVATE_KEY -R everyotterbyte/fennec --env release < "$key/sparkle.key"
+   )
    ```
 
 `release.sh` also runs on this Mac to try a release without publishing it.
-Import `fennec.p12` into the login Keychain first, then run
-`FENNEC_SIGN_IDENTITY=Fennec FENNEC_SPARKLE_PUBLIC_KEY=<public key> sh release.sh 0.2.0 1`.
+Import `fennec.p12` into the login Keychain first, then:
+
+```sh
+FENNEC_SIGN_IDENTITY=Fennec \
+FENNEC_SPARKLE_PUBLIC_KEY="$(.build/artifacts/sparkle/Sparkle/bin/generate_keys -p)" \
+sh release.sh 0.2.0 1
+```
+
 Without `SPARKLE_PRIVATE_KEY`, it signs with the Sparkle key in the Keychain.
 
 ## Later: Developer ID
 
-With an Apple Developer ID, macOS opens Fennec without asking. Switching
-changes the app's identity once: everyone grants the permissions again and
-lets Fennec read its Keychain key once. Keep the same Sparkle key in that
-release, so Sparkle accepts the change of signature.
+With an Apple Developer ID, signing with the hardened runtime, and
+notarization, macOS opens Fennec without asking. Switching changes the
+app's identity once: everyone grants the permissions again and
+lets Fennec read its Keychain key once. Sign that release with the same
+Sparkle key: Fennec checks the key before it opens an update.

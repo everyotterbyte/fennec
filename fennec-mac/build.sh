@@ -17,9 +17,11 @@ plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"
 if [ -n "${FENNEC_VERSION:-}" ]; then
     plutil -replace CFBundleShortVersionString -string "$FENNEC_VERSION" "$app/Contents/Info.plist"
     plutil -replace CFBundleVersion -string "${FENNEC_BUILD_NUMBER:?}" "$app/Contents/Info.plist"
-    plutil -replace SUFeedURL -string "https://github.com/everyotterbyte/fennec/releases/latest/download/appcast.xml" "$app/Contents/Info.plist"
+    plutil -replace SUFeedURL -string "https://github.com/everyotterbyte/fennec/releases/download/mac-updates/appcast.xml" "$app/Contents/Info.plist"
     plutil -replace SUPublicEDKey -string "${FENNEC_SPARKLE_PUBLIC_KEY:?}" "$app/Contents/Info.plist"
     plutil -replace SUEnableAutomaticChecks -bool YES "$app/Contents/Info.plist"
+    # Sparkle checks an update's signature before it opens the DMG.
+    plutil -replace SUVerifyUpdateBeforeExtraction -bool YES "$app/Contents/Info.plist"
 fi
 rsync -a --delete "$bin/Fennec_Fennec.bundle/" "$app/Contents/Resources/Fennec_Fennec.bundle/"
 # The Icon Composer icon compiles to Assets.car (Liquid Glass) plus AppIcon.icns.
@@ -34,7 +36,10 @@ transcribe="$artifacts/CTranscribe/TranscribeCpp.xcframework/macos-arm64_x86_64/
 rsync -a --delete "$transcribe/" "$app/Contents/Frameworks/CTranscribe.framework/"
 mkdir -p "$app/Contents/Resources/transcribe-licenses"
 cp "$artifacts"/CTranscribe/TranscribeCpp.xcframework/LICENSE* "$app/Contents/Resources/transcribe-licenses/"
-rsync -a --delete "$PWD/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/" "$app/Contents/Frameworks/Sparkle.framework/"
+sparkle_artifact="$PWD/.build/artifacts/sparkle/Sparkle"
+rsync -a --delete "$sparkle_artifact/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/" "$app/Contents/Frameworks/Sparkle.framework/"
+mkdir -p "$app/Contents/Resources/sparkle-license"
+cp "$sparkle_artifact/LICENSE" "$app/Contents/Resources/sparkle-license/"
 install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Fennec"
 # A stable identity keeps macOS permission grants across rebuilds; ad hoc
 # signing changes on every build and macOS asks again.
