@@ -127,8 +127,11 @@ Suggestions never badge it. Its menu:
   Recovered Recording…, Collect From Your Server, which collects now and
   opens Training at the session's card); otherwise under **Worth doing next**, Home's
   suggestion (Tune: Compare Models on Your Dictations…).
-- **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,, **Quit Fennec**
-  ⌘Q.
+- **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,, **Check for
+  Updates…** (in a release only), **Quit Fennec** ⌘Q.
+
+A release checks for updates by itself, through Sparkle's own windows; a
+build from source never updates itself ([Releasing](releasing.md)).
 
 No Dock icon (`LSUIElement`). The app icon (see the
 [style guide](style-guide.md#app-icon)) shows in Finder, Spotlight

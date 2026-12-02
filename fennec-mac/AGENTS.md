@@ -22,10 +22,11 @@ the server's API is in [its spec](../fennec-server/docs/spec.md#the-api).
 ## Code map
 
 A SwiftPM package (`Package.swift`, macOS 26) with whisper.cpp, sherpa-onnx,
-ONNX Runtime and transcribe.cpp as checksummed binary targets, and macOS's
-own SQLite and libarchive. `build.sh` produces `.build/Fennec.app`, signed
+ONNX Runtime and transcribe.cpp as checksummed binary targets, Sparkle for
+updates, and macOS's own SQLite and libarchive. `build.sh` produces `.build/Fennec.app`, signed
 with a stable identity so macOS keeps its permission grants across rebuilds
-(`FENNEC_SIGN_IDENTITY=-` signs ad hoc).
+(`FENNEC_SIGN_IDENTITY=-` signs ad hoc). `release.sh` makes a release from
+it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
 
 - `Sources/FennecKit/`: the library the tests exercise.
   - `Store.swift`: opening SQLite, the schema and its migrations, the query

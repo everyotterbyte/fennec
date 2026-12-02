@@ -1,0 +1,57 @@
+name: Release
+
+# A mac-v* tag publishes that version of the Mac app (fennec-mac/docs/releasing.md).
+on:
+  push:
+    tags: ['mac-v*']
+
+permissions:
+  contents: write # the release
+  id-token: write # the build attestation
+  attestations: write
+
+jobs:
+  mac:
+    name: Fennec macOS app
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: fennec-mac
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load the Fennec signing identity
+        env:
+          P12: ${{ secrets.FENNEC_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.FENNEC_SIGNING_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 -d > "$RUNNER_TEMP/fennec.p12"
+          security import "$RUNNER_TEMP/fennec.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/fennec.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+      - name: Build
+        env:
+          FENNEC_SIGN_IDENTITY: Fennec
+          FENNEC_SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        # The run number only grows, so Sparkle always sees a newer build.
+        run: sh release.sh "${GITHUB_REF_NAME#mac-v}" "$GITHUB_RUN_NUMBER"
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: fennec-mac/.build/release/Fennec-*.dmg
+      # The appcast is found at releases/latest, so only the Mac app's releases are ever marked latest.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#mac-v}
+          gh release create "$GITHUB_REF_NAME" .build/release/* --latest --title "Fennec $version (preview)" --notes "A preview for testers. Fennec isn't notarized by Apple yet, so macOS asks you to allow it once: see [Install](https://github.com/everyotterbyte/fennec/tree/main/fennec-mac#install)."
+      - name: Remove the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true

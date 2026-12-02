@@ -4,6 +4,7 @@ import Combine
 import Darwin
 import FennecKit
 import QuartzCore
+import Sparkle
 import SwiftUI
 
 @main
@@ -78,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var shortcutObservation: AnyCancellable?
     private var lastStatus: String?
     private var explainer: NSWindow?
+    /// Sparkle, only in a release build: `release.sh` writes the update feed into Info.plist.
+    private var updater: SPUStandardUpdaterController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -131,6 +134,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         self.train = train
+        if !testRun, Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
+            updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
         if !testRun {
             do { shortcut = try GlobalShortcut { [weak self] in self?.shortcutPressed() } }
             catch { dictation.message = error.localizedDescription; openLibrary(section: .settings) }
@@ -208,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = add("Dictations", #selector(openDictations))
         _ = add("Settings…", #selector(openSettings), key: ",")
         menu.addItem(.separator())
+        if let updater { menu.addItem(withTitle: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "").target = updater }
         menu.addItem(withTitle: "Quit Fennec", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
     }
