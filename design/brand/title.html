@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>-</title><style>
+  html,body{margin:0;background:transparent}
+  .stage{position:relative}
+  .word{position:absolute;font:700 300px/1 "SF Pro Display",-apple-system,system-ui,sans-serif;letter-spacing:-.03em;color:var(--c,#9A5B25);white-space:nowrap}
+  .mark{display:inline-block;width:0;height:0}
+  .ruby{position:absolute;left:0;height:440px}
+</style></head><body>
+<div class="stage" id="s"><span class="word" id="w">Fennec<span class="mark" id="m"></span></span><img class="ruby" id="r" src="ruby-seated.svg" alt=""></div>
+<script>
+  const q=new URLSearchParams(location.search); if(q.get('c')) document.body.style.setProperty('--c','#'+q.get('c'));
+  const $=id=>document.getElementById(id);
+  const PAWS=1146/1192, TAIL=1180/1192, OVERLAP=+(q.get('o')||0.5);
+  function lay(){
+    const w=$('w'), r=$('r'), h=r.offsetHeight, rw=h*880/1192;
+    const base=Math.round(h*PAWS);                       // the paws' bottom, in the stage
+    w.style.left=(rw*OVERLAP)+'px'; w.style.top='0px';
+    const off=$('m').getBoundingClientRect().bottom - w.getBoundingClientRect().top; // baseline within the word box
+    w.style.top=(base-off)+'px'; r.style.top='0px';
+    const W=Math.ceil(rw*OVERLAP + w.offsetWidth + 8), H=Math.ceil(h*TAIL + 6);
+    $('s').style.width=W+'px'; $('s').style.height=H+'px'; document.title=W+'x'+H;
+  }
+  Promise.all([document.fonts.ready, r_ready()]).then(lay);
+  function r_ready(){const r=$('r');return r.complete?Promise.resolve():new Promise(f=>r.onload=f)}
+</script></body></html>
