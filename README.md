@@ -1,4 +1,13 @@
-# Fennec
+<p align="center">
+  <img src="design/brand/ruby-seated.svg" alt="Ruby, Fennec's mascot: a fennec fox with big pink ears, sitting" width="180">
+</p>
+
+<h1 align="center">Fennec</h1>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="marketing/visuals/fennec-home-dark.png">
+  <img src="marketing/visuals/fennec-home-light.png" alt="How Fennec works: you speak, several models listen, one best guess, you check it and paste. Every fix teaches Fennec your voice.">
+</picture>
 
 A macOS dictation app that does everything it can to write down what you
 actually said. It is for people existing dictation apps serve badly, such as
