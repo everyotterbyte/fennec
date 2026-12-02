@@ -8,7 +8,7 @@ import ruby from "./assets/ruby.svg";
 import { Btn, Info, Modal } from "./components/ui";
 import { dateLong } from "./lib/format";
 import { signedOut } from "./lib/errors";
-import { Deleted, Deleting, Expired, NoSession, WhatDeletingMeans } from "./pages/Gone";
+import { Deleted, Deleting, Expired, NoSession, UpdateNeeded, WhatDeletingMeans } from "./pages/Gone";
 import { Review } from "./pages/Review";
 import { SessionPage } from "./pages/Session";
 import { Settings } from "./pages/Settings";
@@ -141,6 +141,7 @@ const TITLES: Record<string, string> = { "/": "Review", "/train": "Train", "/ses
 function Signed({ token, onNewKey }: { token: string; onNewKey: (key: string) => void }) {
   const session = useQuery(api.web.session, { token });
   const prefs = useQuery(api.settings.get, { token });
+  const update = useQuery(api.updates.status, { token });
   const [path, go] = usePath();
   // The session this page worked on; once it is gone, an older one still being deleted is not it.
   const watched = useRef<string | null>(null);
@@ -152,7 +153,9 @@ function Signed({ token, onNewKey }: { token: string; onNewKey: (key: string) =>
   useEffect(() => {
     if (prefs) document.documentElement.dataset.textSize = prefs.textSize;
   }, [prefs]);
-  if (session === undefined || prefs === undefined) return <TopBar current="" session={null} go={go} />;
+  if (session === undefined || prefs === undefined || update === undefined) return <TopBar current="" session={null} go={go} />;
+  // A server 0.1 or more behind the newest release stops here until it is updated.
+  if (update.blocked && update.newest) return <UpdateNeeded current={update.current} newest={update.newest} />;
   const live = session && session.state !== "deleting" ? session : null;
   const gone = session === null || (session.state === "deleting" && watched.current !== null && session.id !== watched.current);
   let body: ReactNode;

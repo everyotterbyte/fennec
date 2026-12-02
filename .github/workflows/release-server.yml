@@ -68,6 +68,7 @@ jobs:
           context: fennec-server
           file: fennec-server/docker/${{ matrix.image }}.Dockerfile
           build-contexts: trainer=fennec-trainer
+          build-args: VERSION=${{ needs.check.outputs.version }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/fennec-server-${{ matrix.image }}:${{ needs.check.outputs.version }}

@@ -20,6 +20,7 @@ import type * as settings from "../settings.js";
 import type * as store from "../store.js";
 import type * as trainer from "../trainer.js";
 import type * as training from "../training.js";
+import type * as updates from "../updates.js";
 import type * as validate from "../validate.js";
 import type * as web from "../web.js";
 
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   store: typeof store;
   trainer: typeof trainer;
   training: typeof training;
+  updates: typeof updates;
   validate: typeof validate;
   web: typeof web;
 }>;

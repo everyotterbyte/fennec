@@ -1,8 +1,11 @@
 // Pages without a session to work on: an expired or used link (REVIEW.md 20), no session yet, a
-// session being deleted and deleted (session.html), and What deleting means (R27).
+// session being deleted and deleted (session.html), What deleting means (R27), and an update the
+// server needs before the page works again (spec: Updates).
 import { type Go, type Session, TopBar } from "../App";
 import ruby from "../assets/ruby.svg";
-import { Glyph } from "../components/ui";
+import { Btn, Glyph } from "../components/ui";
+
+const UPDATE = "curl -fLO https://github.com/everyotterbyte/fennec/releases/latest/download/compose.yaml && docker compose up -d --wait";
 
 export function Expired() {
   return (
@@ -12,6 +15,25 @@ export function Expired() {
         <img src={ruby} alt="" />
         <h1>Open this page from Fennec again</h1>
         <p>This link was used or is too old.</p>
+      </main>
+    </>
+  );
+}
+
+export function UpdateNeeded({ current, newest }: { current: string; newest: string }) {
+  return (
+    <>
+      <TopBar current="" session={null} go={() => undefined} />
+      <main className="gone" id="main">
+        <img src={ruby} alt="" />
+        <h1>Update Fennec server</h1>
+        <p>
+          This is {current}; {newest} is out. In the server’s folder, run:
+        </p>
+        <p className="secret">{UPDATE}</p>
+        <p>
+          <Btn onClick={() => void navigator.clipboard.writeText(UPDATE)}>Copy</Btn>
+        </p>
       </main>
     </>
   );
