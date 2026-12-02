@@ -199,13 +199,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         let dictating = phase == .starting || phase == .listening
-        let title = phase == .idle ? (Need.setupFinished ? "Start Dictation" : "Finish Setup…") : dictating ? "Finish Dictation" : "Show Dictation"
-        NSApp.mainMenu?.items.first?.submenu?.items.first?.title = title
-        _ = add(title, #selector(toggle), key: GlobalShortcut.key, modifiers: GlobalShortcut.flags)
+        let finishSetup = phase == .idle && !Need.setupFinished
+        let title = finishSetup ? "Finish Setup…" : phase == .idle ? "Start Dictation" : dictating ? "Finish Dictation" : "Show Dictation"
+        // Finish Setup… opens Setup even while one of its takes owns the shortcut.
+        let action = finishSetup ? #selector(finishSetupChosen) : #selector(toggle)
+        if let first = NSApp.mainMenu?.items.first?.submenu?.items.first { first.title = title; first.action = action }
+        _ = add(title, action, key: GlobalShortcut.key, modifiers: GlobalShortcut.flags)
         if phase != .idle { _ = add("Cancel Dictation", #selector(cancelDictation), key: "\u{1b}", modifiers: []) }
         else { _ = add("Copy Last Dictation", #selector(copyLast), key: "c", modifiers: [.control, .command]).isEnabled = lastText != nil }
-        // Unfinished Setup is already the first item, so Needs you leaves it out.
-        let listed = phase == .idle ? needs.filter { $0 != .setup } : needs
+        // Unfinished Setup is already the first item while idle, so Needs you leaves it out then.
+        let listed = finishSetup ? needs.filter { $0 != .setup } : needs
         if !listed.isEmpty {
             menu.addItem(.separator()); menu.addItem(.sectionHeader(title: "Needs you"))
             for need in listed { add(need.item, #selector(fix(_:))).representedObject = need }
@@ -230,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastText: String? { dictation.history.first { $0.finalText != nil && !$0.isTrainingSpeech && $0.status == .approved }?.finalText }
 
     @objc private func toggle() { shortcutPressed() }
+    @objc private func finishSetupChosen() { openSetup() }
     @objc private func cancelDictation() { dictation.cancel() }
     @objc private func copyLast() {
         guard let text = lastText else { return }
