@@ -334,17 +334,12 @@ final class Train: ObservableObject {
         }
     }
     /// Reads the session, sends what is left, pulls fixes, lists the models and continues the speaker's downloads. A
-    /// session gone from the server is over; one Fennec didn't start is shown, never collected.
-    /// `fresh`, after a change: a read already on its way may have started before it, so it is waited for and Fennec
-    /// reads again.
+    /// session gone from the server is over; one Fennec didn't start is shown, never collected. `fresh`, after a change,
+    /// waits out a read already on its way and reads again.
     func refresh(fresh: Bool = false) async {
-        while let refreshTask {
-            await refreshTask.value
-            if !fresh { return }
-        }
+        while let refreshTask { await refreshTask.value; if !fresh { return } }
         guard let client else { return }
-        // The read lets itself go as it ends, so no refresh after it joins a finished one; one Disconnect cancelled may
-        // already have been replaced.
+        // The read lets itself go as it ends, unless Disconnect cancelled it.
         let task = Task { await read(client); if !Task.isCancelled { refreshTask = nil } }
         refreshTask = task
         await task.value
