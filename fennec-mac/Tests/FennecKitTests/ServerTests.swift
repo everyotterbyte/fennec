@@ -937,7 +937,9 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         try await wait { data.train.arrived == 2 && data.train.total == 2 }
         #expect(server.with { $0.withdrawn } == [takes[0].id] && data.train.trouble == nil)
         #expect(try data.store.withdrawals().isEmpty)
-        // Once training fixed the takes, the server can't drop one: no error, and Fennec stops asking.
+        // Once training fixed the takes, the server can't drop one: no error, and Fennec stops asking. The read the last
+        // upload started finishes first, since a refresh while it is on its way joins it.
+        await data.train.refresh()
         server.with { $0.frozen = true }
         try data.store.deleteConfirmed([takes[1].id])
         await data.train.refresh()

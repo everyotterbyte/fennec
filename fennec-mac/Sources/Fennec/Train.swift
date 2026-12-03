@@ -336,7 +336,9 @@ final class Train: ObservableObject {
     /// Reads the session, sends what is left, pulls fixes, lists the models and continues the speaker's downloads. A
     /// session gone from the server is over; one Fennec didn't start is shown, never collected.
     func refresh() async {
-        if let refreshTask { return await refreshTask.value }
+        // A caller joining a read can resume before the one that started it: whichever is first lets the finished read go,
+        // so the next refresh reads again.
+        if let refreshTask { await refreshTask.value; if self.refreshTask == refreshTask { self.refreshTask = nil }; return }
         guard let client else { return }
         let task = Task { await read(client) }
         refreshTask = task
