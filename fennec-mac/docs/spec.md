@@ -1530,10 +1530,9 @@ Universal-3.5 Pro, Scribe v2 and Whisper 1, Your model, Finish), with the
 Fennec window in front. Each dictation starts from the menu bar menu and is
 listening, transcribing, review and Paste, which copies, and Close; the first also
 shows what each model heard. A review with marked words shows what each model
-heard, then Tab walks the marks: at each, the reading that brings the text
-closer to what was said (the test-set phrase the take's file is named after) is
-picked, else the word is kept, and whatever still differs is typed. One
-dictation is cancelled while listening. Then the
+heard, then Tab walks the marks, picking readings closer to the test-set
+phrase that was said and typing whatever still differs. One dictation is
+cancelled while listening. Then the
 window: Home, Dictations with a dictation's detail and editing, Models as a
 table and a chart, and Settings to its end. `--phrases` is the number of
 dictations, 3 by default.
