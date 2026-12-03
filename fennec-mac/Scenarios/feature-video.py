@@ -9,10 +9,11 @@ CUTS = {
     "voice-test": [("voice-test-introduction", "phrase-2-ready", 1, 0), ("phrase-2-ready", "enough", 6, 0),
                    ("enough", "results", 1, 3)],
     # A dictation: Home's how it's made, the second dictation heard, transcribed and combined, what each model heard,
-    # the marked word's readings (not the one before it, which the resting pointer previews), the pick, and copied.
+    # the marked word's readings held (not the one before it, which the resting pointer previews), the pick, and copied.
     "dictation": [("home", "home", 1, 3), ("dictation-2-listening", "dictation-2-review", 1.5, 1),
                   ("dictation-2-review", "dictation-2-what-each-model-heard", 1, 3),
-                  ("dictation-2-marked-word", "dictation-2-corrected", 1, 2), ("dictation-2-corrected", "dictation-2-copied", 1, 3)],
+                  ("dictation-2-marked-word", "dictation-2-marked-word", 1, 3),
+                  ("dictation-2-marked-word", "dictation-2-corrected", 1, 1.5), ("dictation-2-corrected", "dictation-2-copied", 1, 3)],
 }
 # The share of the window kept (x, y, width, height), so the dictation panel's text reads at the README's size.
 CROPS = {"dictation": (0.145, 0, 0.855, 0.82)}
