@@ -57,8 +57,8 @@ final class DictationScenario: Scenario {
         step("settings-end", of: window)
     }
 
-    /// One dictation: Start Dictation from the menu, the take heard, Done, the models' chips, review (and what each model
-    /// heard when walked) and Paste.
+    /// One dictation: Start Dictation from the menu, the take heard, Done, the models' chips, review (what each model heard
+    /// when walked or when words are marked, then corrected) and Paste.
     private func dictate(_ name: String, walk: Bool) throws {
         menu("Start Dictation")
         XCTAssert(text("Listening").waitForExistence(timeout: 15), "\(name) never started listening.")
@@ -68,11 +68,37 @@ final class DictationScenario: Scenario {
         let paste = panel.buttons["Paste"]
         XCTAssert(paste.waitForExistence(timeout: 120), "\(name) never reached review.")
         step("\(name)-review", of: panel)
-        if walk {
+        let marked = text("worth a look").exists
+        if walk || marked {
             panel.typeKey("e", modifierFlags: .command)
             step("\(name)-what-each-model-heard", of: panel)
-            panel.typeKey("e", modifierFlags: .command)
         }
+        // Marked words: Tab walks them, and at each the reading that brings the text closer to what was said is picked
+        // (picking selects the next mark), else Tab keeps the word. Whatever still differs is typed as it was said.
+        if marked, let said {
+            let words = { (text: String) in text.lowercased().split { !$0.isLetter && !$0.isNumber && !"'%".contains($0) }.map(String.init) }
+            let wrong = { (text: String) in words(text).difference(from: words(said)).count }
+            let field = panel.textViews["What you said"], current = { (field.value as? String) ?? "" }
+            panel.typeKey(.tab, modifierFlags: [])
+            for _ in 0..<9 {
+                let readings = panel.scrollViews.matching(NSPredicate(format: "label BEGINSWITH 'Readings of '")).firstMatch
+                guard readings.waitForExistence(timeout: 2) else { break }
+                // The pointer resting on a reading would preview it in the text.
+                field.hover()
+                let now = current(), word = String(readings.label.dropFirst("Readings of ".count))
+                // Each reading reads "Command 1, the reading, the models behind it"; Keep comes first.
+                let picks = readings.buttons.allElementsBoundByIndex.dropFirst().map { reading in
+                    let heard = reading.label.components(separatedBy: ", ").dropFirst().dropLast().joined(separator: ", ")
+                    return (reading, now.range(of: word).map { wrong(now.replacingCharacters(in: $0, with: heard)) } ?? .max)
+                }
+                if let best = picks.min(by: { $0.1 < $1.1 }), best.1 < wrong(now) {
+                    step("\(name)-marked-word", of: panel)
+                    best.0.click()
+                } else { panel.typeKey(.tab, modifierFlags: []) }
+            }
+            if wrong(current()) > 0 { panel.typeKey("a", modifierFlags: .command); panel.typeText(said) }
+            step("\(name)-corrected", of: panel)
+        } else if walk { panel.typeKey("e", modifierFlags: .command) }
         paste.click()
         XCTAssert(panel.buttons["Close"].waitForExistence(timeout: 5), "\(name) wasn't copied.")
         step("\(name)-copied", of: panel)
