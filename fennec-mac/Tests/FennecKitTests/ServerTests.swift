@@ -940,7 +940,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         // Once training fixed the takes, the server can't drop one: no error, and Fennec stops asking.
         server.with { $0.frozen = true }
         try data.store.deleteConfirmed([takes[1].id])
-        await data.train.refresh()
+        await data.train.refresh(fresh: true)
         #expect(data.train.trouble == nil && server.with { $0.withdrawn } == [takes[0].id])
         #expect(try data.store.withdrawals().isEmpty)
     }

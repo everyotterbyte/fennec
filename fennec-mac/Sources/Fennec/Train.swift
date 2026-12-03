@@ -334,14 +334,15 @@ final class Train: ObservableObject {
         }
     }
     /// Reads the session, sends what is left, pulls fixes, lists the models and continues the speaker's downloads. A
-    /// session gone from the server is over; one Fennec didn't start is shown, never collected.
-    func refresh() async {
-        if let refreshTask { return await refreshTask.value }
+    /// session gone from the server is over; one Fennec didn't start is shown, never collected. `fresh`, after a change,
+    /// waits out a read already on its way and reads again.
+    func refresh(fresh: Bool = false) async {
+        while let refreshTask { await refreshTask.value; if !fresh { return } }
         guard let client else { return }
-        let task = Task { await read(client) }
+        // The read lets itself go as it ends, unless Disconnect cancelled it.
+        let task = Task { await read(client); if !Task.isCancelled { refreshTask = nil } }
         refreshTask = task
         await task.value
-        if refreshTask == task { refreshTask = nil }
     }
     private func read(_ client: ServerClient) async {
         defer { if !Task.isCancelled { dictation.serverExpiring = session?.expiresSoon() == true ? session?.expiry : nil; updateSuggestion() } }
@@ -606,7 +607,7 @@ final class Train: ObservableObject {
                 try await client.finish()
                 try store.setSessionState(id, "finished")
             } catch { trouble = error.localizedDescription }
-            await refresh()
+            await refresh(fresh: true)
         }
     }
     /// Delete now: the server deletes the session at once; what isn't in Fennec yet is lost.
@@ -615,7 +616,7 @@ final class Train: ObservableObject {
         Task {
             guard await ours(client) else { return }
             do { try await client.deleteSession(); try store.setSessionState(id, "deleting") } catch { trouble = error.localizedDescription; return }
-            await refresh()
+            await refresh(fresh: true)
         }
     }
 
