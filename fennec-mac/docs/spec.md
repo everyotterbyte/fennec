@@ -1529,7 +1529,11 @@ key without screenshots, Pick models myself with MAI-Transcribe 2,
 Universal-3.5 Pro, Scribe v2 and Whisper 1, Your model, Finish), with the
 Fennec window in front. Each dictation starts from the menu bar menu and is
 listening, transcribing, review and Paste, which copies, and Close; the first also
-shows what each model heard. One dictation is cancelled while listening. Then the
+shows what each model heard. A review with marked words shows what each model
+heard, then Tab walks the marks: a marked word that was said is kept, and for
+one that wasn't, the reading that was said is picked (with none, the text is
+typed as it was said). What was said is the test set's phrase the take's file
+is named after (`03-m01.wav`). One dictation is cancelled while listening. Then the
 window: Home, Dictations with a dictation's detail and editing, Models as a
 table and a chart, and Settings to its end. `--phrases` is the number of
 dictations, 3 by default.
@@ -1630,9 +1634,11 @@ screenshot and the frame at its time
 (`ffmpeg -ss <time> -i video.mp4 -frames:v 1 frame.png`), then re-run the
 scenario to check the fix.
 
-**Feature video.** `python3 Scenarios/feature-video.py <voice-test-run> <out.mp4>`
-cuts a voice-test run into the README's video, sped up after the first
-phrase and ending on Results.
+**Feature video.** `python3 Scenarios/feature-video.py <run-folder> <out.mp4>`
+cuts a voice-test or dictation run into the README's video: stretches between
+steps, sped up and held, ending before the screen around Fennec's window can
+show. The dictation's is cropped to the panel and Home's how it's made, and
+uses the second dictation, so it wants a take with a marked word there.
 
 The voice-test cassette holds OpenRouter's answers to the 50 test phrases;
 the dictation cassette its transcriptions and combining.

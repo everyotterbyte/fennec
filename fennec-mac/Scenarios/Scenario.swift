@@ -20,6 +20,13 @@ class Scenario: XCTestCase {
             .filter { $0.pathExtension.lowercased() == "wav" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }()
     private var heard = 0
+    /// What was said in the take heard last: the test set's phrase its file is named after (`03-m01.wav`).
+    var said: String? {
+        let id = audio[heard - 1].deletingPathExtension().lastPathComponent.split(separator: "-").last.map(String.init)
+        let set = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../Sources/Fennec/Resources/test-set.json")
+        let phrases = (try? JSONSerialization.jsonObject(with: Data(contentsOf: set))) as? [[String: String]] ?? []
+        return phrases.first { $0["id"] == id }?["text"]
+    }
 
     func launch() {
         for name in ["FENNEC_TEST_HOME", "FENNEC_TEST_AUDIO", "FENNEC_CASSETTE", "FENNEC_CASSETTE_MODE", "FENNEC_CASSETTE_SPEED", "FENNEC_CASSETTE_FAULTS", "FENNEC_PAGE_LINKS"] {

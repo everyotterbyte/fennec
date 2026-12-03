@@ -53,6 +53,27 @@ Recorded from a [scenario](fennec-mac/docs/spec.md#scenarios) run of the real
 app, sped up after the first phrase
 ([full quality](marketing/visuals/fennec-voice-test.mp4)).
 
+## Dictating
+
+<img src="marketing/visuals/fennec-dictation.gif" alt="A Fennec dictation: four models transcribe, GPT-6 Luna combines, a marked word lists what each model heard, and picking MAI-Transcribe 2's reading fixes it." width="880">
+
+A dictation goes to every model in use, and a language model, GPT-6
+Luna by default, combines what they heard: it works out which pieces fit
+together and make sense. **What each model heard** ⌘E shows every
+transcript against the text.
+
+Where the models split with no clear majority, the word is marked. Tab walks
+the marked words, and each lists what the models heard there with the models
+behind it: ⌘1 to ⌘9 picks one, Tab keeps the word, or you type. One model
+hearing the right word is often enough. Return pastes the text, and the text
+you paste is what Fennec learns your voice from.
+
+Recorded from a scenario run of the real app, with the listening sped up
+([full quality](marketing/visuals/fennec-dictation.mp4)). With this voice,
+Luna chose "sheet" on its own; to show a pick, its answer was staged as the
+majority's "shade", and MAI-Transcribe 2's transcript as the "sheet" it heard
+in the speaker's voice test.
+
 ## Get it
 
 Fennec is a preview. It needs macOS 26 on Apple silicon and an
