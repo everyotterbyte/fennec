@@ -25,7 +25,7 @@ struct SuggestionEditor: NSViewRepresentable {
         let view = ReviewTextView(frame: .zero, textContainer: container)
         view.isRichText = false; view.allowsUndo = true; view.drawsBackground = false; view.textColor = .labelColor
         view.textContainerInset = NSSize(width: 14, height: 0); view.isVerticallyResizable = true; view.isHorizontallyResizable = false; view.autoresizingMask = [.width]
-        view.delegate = context.coordinator; view.controller = dictation; view.fromTop = true
+        view.delegate = context.coordinator; view.controller = dictation
         view.setAccessibilityLabel("What you said")
         let scroll = NSScrollView(), clip = LineClipView()
         scroll.contentView = clip; scroll.documentView = view; scroll.drawsBackground = false; scroll.autohidesScrollers = true
@@ -146,7 +146,7 @@ final class ReviewTextView: NSTextView {
     /// Set while the view takes the model's text, or shows a preview, so neither counts as the speaker's edit.
     var applying = false, previewing = false
     /// A new guess shows from its first line, though the caret waits at the end, until the speaker moves in it or edits it.
-    var fromTop = false
+    var fromTop = true
     var speaking: Bool { !applying && !previewing }
     /// Ends a preview at once: the text and selection come back, so the key, click or undo that ended it acts on the text.
     func endPreview() {
@@ -180,9 +180,7 @@ final class ReviewTextView: NSTextView {
         // The text laid out again: keep a selected mark in view, or where a new guess was, which NSTextView would scroll
         // away from to keep the caret in view when the scroller appears.
         if resized, selectedRange().length > 0 { center(selectedRange()) }
-        else if fromTop, let clip, let origin, clip.bounds.origin != origin {
-            clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size)).origin); enclosingScrollView?.reflectScrolledClipView(clip)
-        }
+        else if fromTop, let origin, clip?.bounds.origin != origin { scrollClip(to: origin.y) }
     }
     /// Centres a range in the field, stopping on a whole line.
     func center(_ range: NSRange) {
@@ -192,7 +190,12 @@ final class ReviewTextView: NSTextView {
         let height = layout.usedRect(for: container).height
         if frame.height < height { setFrameSize(NSSize(width: frame.width, height: height)) }
         let box = layout.boundingRect(forGlyphRange: layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil), in: container)
-        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: box.midY - clip.bounds.height / 2), size: clip.bounds.size)).origin)
+        scrollClip(to: box.midY - clip.bounds.height / 2)
+    }
+    /// Scrolls the field as near to `y` as it goes, on a whole line.
+    private func scrollClip(to y: CGFloat) {
+        guard let clip = enclosingScrollView?.contentView else { return }
+        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: y), size: clip.bounds.size)).origin)
         enclosingScrollView?.reflectScrolledClipView(clip)
     }
     /// A picked reading, as an undoable edit; `registerPick` adds the marks' state to the same undo step.
