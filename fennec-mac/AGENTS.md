@@ -73,7 +73,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `App.swift`: the menu bar and its menu, the panel, `Navigate` (where
     screens send the person: a window or a section of the Fennec window),
     `DefaultsKey` (every preference key), and `--check-installation`. `FoxIcon.swift`: the menu
-    bar's fox.
+    bar's fox. `Feedback.swift`: Report a Problem… and Suggest an Idea…, GitHub's
+    issue forms with the diagnostics.
   - `Dictation.swift`: the dictation flow: states, problems, combining,
     walking, picking and undoing the review's marks, batches of past
     dictations, and the speaker's models run on their held-out dictations.

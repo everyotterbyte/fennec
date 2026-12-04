@@ -225,6 +225,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = add("Dictations", #selector(openDictations))
         _ = add("Settings…", #selector(openSettings), key: ",")
         menu.addItem(.separator())
+        _ = add("Report a Problem…", #selector(reportProblem))
+        _ = add("Suggest an Idea…", #selector(suggestIdea))
+        menu.addItem(.separator())
         if let updater, !updateWaiting { menu.addItem(withTitle: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "").target = updater }
         menu.addItem(withTitle: "Quit Fennec", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
@@ -248,6 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openFennec() { openLibrary(section: .home) }
     @objc private func openDictations() { openLibrary(section: .dictations) }
     @objc private func openSettings() { openLibrary(section: .settings) }
+    @objc private func reportProblem() { Feedback.open(.problem, dictation: dictation, serverConnected: train?.client != nil) }
+    @objc private func suggestIdea() { Feedback.open(.idea, dictation: dictation, serverConnected: train?.client != nil) }
     /// Where `Navigate.to` goes.
     func open(_ destination: Navigate.Destination) {
         switch destination {
