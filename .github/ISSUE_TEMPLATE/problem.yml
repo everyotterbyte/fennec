@@ -1,0 +1,38 @@
+name: Problem
+description: Something in Fennec doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't include dictations, recordings, keys or personal details. Fennec's Report a problem window fills this in without them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: "1. "
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of Fennec
+      options:
+        - Mac app
+        - Trainer (CLI)
+        - Server
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Versions, chosen models and recent error codes. Filled in by the app.
+      render: text
