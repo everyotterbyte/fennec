@@ -17,6 +17,8 @@ import FennecKit
         var parts = URLComponents(string: "https://github.com/everyotterbyte/fennec/issues/new")!
         parts.queryItems = [URLQueryItem(name: "template", value: "\(form.rawValue).yml"), URLQueryItem(name: "part", value: "Mac app")]
             + (diagnostics.map { [URLQueryItem(name: "diagnostics", value: $0)] } ?? [])
+        // URLComponents leaves "+" as is, and GitHub reads it as a space.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return parts.url!
     }
 

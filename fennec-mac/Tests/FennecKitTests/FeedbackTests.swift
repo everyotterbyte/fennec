@@ -19,6 +19,11 @@ import Testing
         #expect(url.utf8.count < 8000)
     }
 
+    @Test func aPlusSurvivesTheLink() {
+        #expect(URLComponents(url: Feedback.url(.problem, diagnostics: "C++ & 50%"), resolvingAgainstBaseURL: false)?.queryItems?.last?.value == "C++ & 50%")
+        #expect(!Feedback.url(.problem, diagnostics: "C++").absoluteString.contains("+"))
+    }
+
     @Test func anIdeaCarriesNoDiagnostics() {
         #expect(Feedback.url(.idea, diagnostics: nil).absoluteString == "https://github.com/everyotterbyte/fennec/issues/new?template=idea.yml&part=Mac%20app")
     }
