@@ -207,12 +207,12 @@ private func entry(_ provider: String, _ id: String) throws -> Model {
             #expect(await OpenRouterKey.check("router-key", speech: speech, http: mockHTTP()).status == status)
         }
     }
-    @Test func agentPromptNamesEveryModelTheKeyNeedsAndKeepsTheKeyOutOfTheChat() {
+    @Test func agentPromptNamesEveryModelTheKeyNeedsAndLeavesTheKeyAndBillingToTheUser() {
         let prompt = OpenRouterKey.agentPrompt(speech: ["elevenlabs/scribe-v2", "deepgram/nova-3"])
-        for slug in ["openai/gpt-6-luna", "anthropic/claude-haiku-4.5", "elevenlabs/scribe-v2", "deepgram/nova-3", OpenRouterKey.guide.absoluteString] {
-            #expect(prompt.contains(slug))
+        for needed in ["openai/gpt-6-luna", "anthropic/claude-haiku-4.5", "elevenlabs/scribe-v2", "deepgram/nova-3", OpenRouterKey.guide.absoluteString,
+                       "Never pay", "Auto Top-Up", "before \"Create\"", "Never look at"] {
+            #expect(prompt.contains(needed))
         }
-        #expect(prompt.contains("Never pay") && prompt.contains("Don't show it in this chat"))
     }
     @Test func combiningUsesOpenRouterForBothPinnedModelsAndRejectsTruncation() async throws {
         for (method, model, expectedCost) in [("openai", "openai/gpt-6-luna", 0.000015), ("anthropic", "anthropic/claude-haiku-4.5", 0.00015)] {

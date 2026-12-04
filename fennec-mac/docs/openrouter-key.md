@@ -9,8 +9,8 @@ and a dictation costs a fraction of a cent.
 
 Rather have help? On Fennec's Key step, click **Copy a prompt for your AI
 agent** and paste it to an agent that can use your browser, such as Claude in
-Chrome. It walks you through these same steps, and leaves paying and copying
-the key to you.
+Chrome. It walks you through these same steps and hands over to you for
+paying and for creating and copying the key, so it never sees the key.
 
 ## Quick setup
 
@@ -25,9 +25,10 @@ Go to [openrouter.ai](https://openrouter.ai) and click **Sign in**, or
 
 ### 2. Add credit
 
-Open [Credits](https://openrouter.ai/settings/credits) and click **Add
-credits**. $5 to $10 is plenty to start: it covers the voice test and months
-of dictation for most people.
+Open [Credits](https://openrouter.ai/settings/credits). If the account
+already has credit, skip to step 3. Otherwise click **Add credits**. $5 to $10
+is plenty to start: it covers the voice test and months of dictation for most
+people.
 
 ![The Credits page, with Add credits](images/openrouter-key/2-credits.png)
 
@@ -58,10 +59,12 @@ and make a new one.
 
 ## Optional: a spend limit
 
-A limit caps what the key can spend, whatever happens. In **Create API key**,
-under **Key limit**, set **Credit limit** to one of the amounts, or to
-**Custom amount**, for example 10. **Reset limit every…** can then renew it
-each day, week or month. Fennec shows what is left on the key once it works.
+A limit caps how much of your OpenRouter credit the key can spend. Set it when
+you create the key, or later on the key Fennec already uses: on the Keys page,
+edit the Fennec key from the ⋮ menu at the end of its row. Under **Key
+limit**, set **Credit limit** to one of the amounts, or to **Custom amount**,
+for example 10. **Reset limit every…** can then renew it each day, week or
+month. Fennec shows what is left on the key once it works.
 
 ![Key limit: a custom credit limit](images/openrouter-key/5-spend-limit.png)
 
@@ -87,6 +90,10 @@ be spent on anything else.
 5. On **Assign**, click **+ Add**, choose your Fennec key, and click **Create
    guardrail**.
 
+**Only Allow...** also blocks every model added later. When a Fennec update
+adds a speech model, add it to this guardrail too: Fennec leaves out the
+models the key can't use.
+
 The speech models: `mistralai/voxtral-small-transcribe-3-0`,
 `mistralai/voxtral-mini-transcribe-3-0`, `assemblyai/universal-3-6-pro`,
 `elevenlabs/scribe-v2`, `elevenlabs/scribe-v2-medical`,
@@ -107,10 +114,10 @@ The speech models: `mistralai/voxtral-small-transcribe-3-0`,
 
 | Fennec says | What to do |
 | --- | --- |
-| OpenRouter didn't accept this key. | Copy the whole key again, from `sk-or-v1-` to the end. If you can't, make a new one. |
-| This key has no credit left. | Add credit (step 2), or raise the key's credit limit. |
+| OpenRouter didn't accept this key. | Paste the whole key again, from `sk-or-v1-` to the end, or a new one. Fennec checks it as soon as it changes. |
+| This key has no credit left. | The key's own credit limit, or a budget on its guardrail, is used up. Raise it (see the spend limit above), or set it to **No limit**. |
 | This key can't use Luna or Haiku. | Add them to the key's guardrail, or check [Privacy](https://openrouter.ai/settings/privacy) for a data policy that blocks them. |
 | This key can't use any speech models. | Add the speech models to the key's guardrail, or check [Privacy](https://openrouter.ai/settings/privacy). |
 | Can't reach OpenRouter. | Check your internet connection. |
 
-Then click **Check again**.
+After fixing any of the last four, click **Check again**.

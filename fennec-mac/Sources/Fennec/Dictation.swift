@@ -117,7 +117,7 @@ final class Dictation: ObservableObject {
     /// check replaces an older one, whose answer is dropped, and the status is unknown until the newer one answers.
     func checkKey() {
         keyCheck?.cancel(); keyGeneration += 1
-        let generation = keyGeneration, speech = Set(models.catalog.filter { $0.isCloud }.compactMap(\.model))
+        let generation = keyGeneration, speech = Set(models.cloudSpeech)
         key = nil
         keyCheck = Task {
             guard let value = (try? readKey("openrouter")) ?? nil else { return }

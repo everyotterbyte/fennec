@@ -186,17 +186,18 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
    and **Check again** while a retry could help (no credit, no Luna or Haiku,
    no speech model, offline). A key that works keeps a combining model it can
    use: the saved choice if allowed, else Luna, else Haiku. Until the key
-   works, two links sit under the status line: **How to get a key** opens
+   works, two links sit under the status line: **How to get a key** ⌘G opens
    the illustrated [guide](openrouter-key.md) on GitHub, and **Copy a prompt
-   for your AI agent** copies a prompt (`OpenRouterKey.agentPrompt`) that
+   for your AI agent** ⌘⇧C copies a prompt (`OpenRouterKey.agentPrompt`) that
    asks an agent using the speaker's browser to walk them through the
-   guide's quick setup: sign in, credit (the speaker pays) and a key named
-   Fennec that never expires, pasted into Fennec by the speaker and never
-   shown in the agent's chat. Only then does it offer the optional extras: a
-   credit limit, and a guardrail that allows only Fennec's combining and
-   speech models. The link then reads
-   **Prompt copied**. The "?" says where to get a key
-   (openrouter.ai/settings/keys, and the guide), the voice test's estimated cost (from the
+   guide's quick setup: sign in, credit and a key named Fennec that never
+   expires. The agent never pays or touches billing, and stops before
+   **Create**: the speaker creates the key, copies it into Fennec and closes
+   the dialog, so the agent never sees the key. Only then does it offer the
+   optional extras: a credit limit, and a guardrail that allows only
+   Fennec's combining and speech models. The button then reads **Prompt
+   copied**, or **Couldn't copy, try again** if the clipboard refused it. The "?" says where to get a key
+   (openrouter.ai/settings/keys), the voice test's estimated cost (from the
    duration prices of the models the key can use, for 20 phrases, with
    token-priced models named as extra), that a dictation costs a fraction of
    a cent, and that the key stays in the Keychain and

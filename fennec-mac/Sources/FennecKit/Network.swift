@@ -131,15 +131,17 @@ public enum OpenRouterKey {
 
         Walk me through it in my browser, one step at a time. Keep it quick: only these four steps are needed.
         1. Sign in to https://openrouter.ai, or help me create an account.
-        2. At https://openrouter.ai/settings/credits, check that the account has credit. If it has none, help me \
-        add a little ($5 to $10 is plenty to start). Never pay or enter card details yourself: I do that.
+        2. At https://openrouter.ai/settings/credits, check that the account has credit. If it has some, go on. \
+        If it has none, show me "Add credits" and wait while I add a little ($5 to $10 is plenty to start). \
+        Never pay, enter card details, change payment methods or turn on Auto Top-Up yourself: billing is mine.
         3. At https://openrouter.ai/settings/keys, click "New key": name it "Fennec", set Expiration to \
-        "No expiration" and Credit limit to "No limit", then click "Create".
-        4. Tell me to copy the key and paste it into Fennec's Setup myself. Don't show it in this chat, don't \
-        save it anywhere and don't send it anywhere else.
+        "No expiration" and Credit limit to "No limit". Stop there, before "Create": the next dialog shows the \
+        key, and you must never see it.
+        4. Hand over to me: I click "Create", copy the key, paste it into Fennec's Setup and close the dialog. \
+        Wait until I say I'm done. Never look at, show, save or send the key.
 
         Once the key works, offer me two optional extras, and do each only if I say yes:
-        - A spend limit: a credit limit on the key, for example $10.
+        - A spend limit: edit the Fennec key on the keys page and give it a credit limit, for example $10.
         - Only Fennec's models: a "Model & provider access" guardrail, assigned to the key, with Restriction \
         Mode "Only Allow..." and these Allowed Models only: the combining models \
         \(Combiner.models.map(\.slug).joined(separator: " and ")) and these speech-to-text models, all of them, so \
