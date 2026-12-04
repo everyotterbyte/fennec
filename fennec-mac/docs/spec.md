@@ -151,7 +151,8 @@ installs it when Fennec quits, unless the person turned that off in Sparkle's
 update window. When Sparkle does show an update found in the background, its
 window opens only when Fennec would show it in front; otherwise the update
 waits as Update Fennec… in the menu until the person opens it or the update
-session ends. A build from
+session ends. With Settings › Fennec › Get nightly builds for testing on, it
+also offers nightly builds of `main` and looks for them every hour. A build from
 source never updates itself ([Releasing](releasing.md)).
 
 No Dock icon (`LSUIElement`). The app icon (see the
@@ -733,7 +734,8 @@ One page, grouped:
   OpenAI or Anthropic key calls that LLM directly): OpenRouter with its state
   and credit, **Replace…** and **Remove…**; OpenAI and Anthropic, optional,
   **Add a key…**.
-- **Fennec:** Open Fennec when I log in; Your data (**Show in Finder**);
+- **Fennec:** Open Fennec when I log in; in a release, Updates (Get nightly
+  builds for testing); Your data (**Show in Finder**);
   Setup (**Run setup again…**, and
   **Watch "How Fennec works"**, which opens the explainer in its own window).
 
@@ -1716,6 +1718,7 @@ keys or displays they name.
 - [ ] A model with no server list (imported from the command line, or its session gone) is compared on the dictations the trainer's rule held out, only those whose text hasn't changed since the model was made; a server's list wins, and a server model still waiting for one waits.
 - [ ] Edit its instructions… saves a new prompt version used by the next dictation.
 - [ ] Settings holds the shortcut, text size, sounds, microphone, pasting, keys, login, data and Setup, on one page.
+- [ ] With Get nightly builds for testing on, a release offers a nightly build published within the last hour, and each later release; turned off, only releases.
 - [ ] Open Fennec when I log in registers Fennec as a login item, and turning it off removes it.
 
 ### Setup

@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var explainer: NSWindow?
     /// Sparkle, only in a release build: `release.sh` writes its public key into Info.plist.
     private var updater: SPUStandardUpdaterController?
+    private var channelObservation: AnyCancellable?
     /// A scheduled update Sparkle would show behind other windows waits in the menu instead.
     private var updateWaiting = false
 
@@ -138,7 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.train = train
         if !testRun {
             if Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil {
-                updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+                updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
+                channelChanged(check: false)
+                channelObservation = NotificationCenter.default.publisher(for: .updateChannelChanged).sink { [weak self] _ in
+                    MainActor.assumeIsolated { self?.channelChanged(check: true) }
+                }
             }
             do { shortcut = try GlobalShortcut { [weak self] in self?.shortcutPressed() } }
             catch { dictation.message = error.localizedDescription; openLibrary(section: .settings) }
@@ -248,6 +253,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         next.run(dictation)
     }
     @objc private func showUpdate() { updater?.checkForUpdates(nil) }
+    /// Nightly builds are looked for every hour, Sparkle's shortest interval; releases once a day.
+    private func channelChanged(check: Bool) {
+        guard let updater = updater?.updater else { return }
+        let nightly = UserDefaults.standard.bool(forKey: DefaultsKey.nightlyUpdates)
+        updater.updateCheckInterval = nightly ? 3_600 : 86_400
+        if check && nightly { updater.checkForUpdatesInBackground() }
+    }
     @objc private func openFennec() { openLibrary(section: .home) }
     @objc private func openDictations() { openLibrary(section: .dictations) }
     @objc private func openSettings() { openLibrary(section: .settings) }
@@ -487,6 +499,8 @@ enum DefaultsKey {
     /// Fennec server's address (its key is in the Keychain), the session Fennec sent to it until the server deletes it, and
     /// the `client_id` of that send.
     static let serverURL = "serverURL", serverSession = "serverSession", serverClient = "serverClient"
+    /// Settings › Fennec › Updates: the feed's nightly items are offered too.
+    static let nightlyUpdates = "nightlyUpdates"
 }
 
 /// Sparkle's gentle reminders: Fennec has no Dock icon, so a scheduled update shows at once only in focus, otherwise as Update Fennec… in the menu.
@@ -499,3 +513,12 @@ extension AppDelegate: @preconcurrency SPUStandardUserDriverDelegate {
     func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) { updateWaiting = false; updateStatus() }
     func standardUserDriverWillFinishUpdateSession() { updateWaiting = false; updateStatus() }
 }
+
+/// The feed holds the newest release and the newest nightly build; Sparkle offers the newer of those it is allowed.
+extension AppDelegate: @preconcurrency SPUUpdaterDelegate {
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        UserDefaults.standard.bool(forKey: DefaultsKey.nightlyUpdates) ? ["nightly"] : []
+    }
+}
+
+extension Notification.Name { static let updateChannelChanged = Notification.Name("FennecUpdateChannelChanged") }

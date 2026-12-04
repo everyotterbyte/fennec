@@ -380,7 +380,7 @@ enum Gallery {
         func settings(_ key: OpenRouterKey.Status) -> () -> AnyView {
             {
                 dictation.key = key
-                return AnyView(LibraryView(dictation: dictation, section: .settings, detail: AnyView(SettingsView(dictation: dictation, group: .constant(nil)))).frame(width: 1_000, height: 680))
+                return AnyView(LibraryView(dictation: dictation, section: .settings, detail: AnyView(SettingsView(dictation: dictation, group: .constant(nil), updates: true))).frame(width: 1_000, height: 680))
             }
         }
         // Settings sees an OpenRouter key saved, never the Keychain.

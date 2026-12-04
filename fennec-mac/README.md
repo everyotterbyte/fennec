@@ -33,7 +33,8 @@ Fennec needs macOS 26 on a Mac with Apple silicon.
    **Open Anyway** next to Fennec, then enter your password.
 
 macOS asks this only once. Fennec updates itself when you quit it, and
-updates keep your permissions.
+updates keep your permissions. To test what's coming, turn on Settings ›
+Fennec › **Get nightly builds for testing**.
 
 To check that a download was built from this repository by its release
 workflow: `gh attestation verify Fennec.dmg --repo everyotterbyte/fennec --signer-workflow everyotterbyte/fennec/.github/workflows/release.yml`.
