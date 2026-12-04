@@ -64,7 +64,9 @@ then, not before.
 - `.github/`: the CI workflow (each project's job runs when its folder
   changes; the secret and link checks always run), the release
   workflows (a `mac-v*` tag for the Mac app, `server-v*` for the server's
-  images) and the templates.
+  images) and the templates: the issue forms (Work item for the owner's
+  planned work; Problem and Idea for users, which the app will pre-fill)
+  and the pull request template. Ideas are voted on in Discussions.
 - `.claude/`: a hook that lints each Swift or Python file an agent edits.
 
 Data never lives in the repository: the app keeps its own in

@@ -1,0 +1,25 @@
+name: Idea
+description: A feature or change you'd like in Fennec.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't include dictations, recordings, keys or personal details.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it would help with
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of Fennec
+      options:
+        - Mac app
+        - Trainer (CLI)
+        - Server
