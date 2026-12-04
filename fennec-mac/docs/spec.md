@@ -136,11 +136,12 @@ Suggestions never badge it. Its menu:
   Idea form in the browser with Mac app chosen; the speaker writes, or
   dictates, there. A problem's Diagnostics field is filled in with technical
   facts only: Fennec's version and build, macOS, the chip and memory, the
-  speech models in use and the combining LLM, whether Setup is finished,
+  speech models in use (the speaker's own counted, never named) and the
+  combining LLM, whether Setup is finished,
   the microphone and pasting are allowed and a Fennec server is connected,
   which keys are saved (names only), the current problems, and how many
-  dictations, training speech, voice test takes and models of your own there
-  are. Never a key, a dictation's text or audio, a name, an address or a path.
+  kept dictations, training speech, voice test takes and models of your own
+  there are. Never a key, a dictation's text or audio, a name, an address or a path.
 - **Check for Updates…** (in a release, unless Update Fennec… is showing),
   **Quit Fennec** ⌘Q.
 

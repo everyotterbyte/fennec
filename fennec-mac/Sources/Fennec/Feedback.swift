@@ -30,6 +30,9 @@ import FennecKit
         let combining = Combiner.models.first { $0.id == defaults.string(forKey: DefaultsKey.combining) ?? "openai" }?.name ?? "Consensus"
         let keys = [("openrouter", "OpenRouter"), ("openai", "OpenAI"), ("anthropic", "Anthropic")]
             .filter { ((try? dictation.readKey($0.0)) ?? nil) != nil }.map(\.1)
+        // The speaker's own models are only counted: a package's name is whatever they called it.
+        let own = models.active.count(where: \.isOwn)
+        let speech = models.active.filter { !$0.isOwn }.map(\.name).sorted() + (own > 0 ? ["\(own) of your own"] : [])
         let problems = Need.all(dictation, microphone: microphone).map(\.line)
         let takes = ((try? dictation.store.testSets()) ?? []).filter { $0.id != TestSet.dictationsID }.reduce(0) { $0 + $1.count }
         func yes(_ value: Bool) -> String { value ? "yes" : "no" }
@@ -37,7 +40,7 @@ import FennecKit
         Fennec \(version)
         macOS \(ProcessInfo.processInfo.operatingSystemVersionString.replacingOccurrences(of: "Version ", with: ""))
         \(chip), \(memory) GB
-        Speech models: \(models.active.map(\.name).sorted().joined(separator: ", ").ifEmpty("none"))
+        Speech models: \(speech.joined(separator: ", ").ifEmpty("none"))
         Combining: \(combining)
         Setup finished: \(yes(Need.setupFinished))
         Microphone allowed: \(yes(microphone == .authorized))
@@ -45,7 +48,7 @@ import FennecKit
         Keys: \(keys.joined(separator: ", ").ifEmpty("none"))
         Fennec server connected: \(yes(serverConnected))
         Problems: \(problems.joined(separator: "; ").ifEmpty("none"))
-        Dictations: \(dictation.history.count { !$0.isTrainingSpeech }), training speech: \(dictation.history.count(where: \.isTrainingSpeech)), voice test takes: \(takes), your models: \(models.catalog.count(where: \.isOwn))
+        Dictations: \(dictation.history.count { $0.isApproved && !$0.isTrainingSpeech }), training speech: \(dictation.history.count { $0.isApproved && $0.isTrainingSpeech }), voice test takes: \(takes), your models: \(models.catalog.count(where: \.isOwn))
         """
     }
 

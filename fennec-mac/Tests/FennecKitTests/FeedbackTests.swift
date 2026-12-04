@@ -19,6 +19,14 @@ import Testing
         #expect(url.utf8.count < 8000)
     }
 
+    @Test func theSpeakersOwnModelsAreCountedNotNamed() throws {
+        let f = try AppFixture(cloud: ["fast"]); defer { f.cleanup() }
+        f.app.models.catalog.append(Model(id: "imported:jane", name: "Jane Doe's voice", kind: "local"))
+        f.app.models.enabled = ["fast", "imported:jane"]
+        let text = Feedback.diagnostics(f.app, serverConnected: false, defaults: f.defaults, microphone: .authorized, pasting: true)
+        #expect(text.contains("Speech models: Fast, 1 of your own\n") && !text.contains("Jane"))
+    }
+
     @Test func aPlusSurvivesTheLink() {
         #expect(URLComponents(url: Feedback.url(.problem, diagnostics: "C++ & 50%"), resolvingAgainstBaseURL: false)?.queryItems?.last?.value == "C++ & 50%")
         #expect(!Feedback.url(.problem, diagnostics: "C++").absoluteString.contains("+"))
