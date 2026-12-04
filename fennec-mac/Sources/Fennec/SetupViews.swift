@@ -32,6 +32,7 @@ private struct KeyStep: View {
     @ObservedObject var setup: Setup
     @State private var shown = false
     @FocusState private var focused: Bool
+    @State private var copied = false
     var body: some View {
         WizardWindow(steps: Setup.steps, current: 0, title: "Add your OpenRouter key",
                      subtitle: "Enter an OpenRouter key with access to speech-to-text models and to Luna or Haiku.",
@@ -58,6 +59,13 @@ private struct KeyStep: View {
                     }
                 }.controlSize(.large)
                 status.frame(minHeight: 44, alignment: .topLeading).padding(.top, Spacing.xs)
+                if !setup.keyWorks {
+                    HStack(spacing: Spacing.l) {
+                        WebLink(title: "How to get a key", url: OpenRouterKey.guide)
+                        Button(copied ? "Prompt copied" : "Copy a prompt for your AI agent", action: copyPrompt).buttonStyle(.fennecLink)
+                            .help("Your agent can walk you through getting the key in your browser.")
+                    }.font(.system(size: 15))
+                }
             }
         }
         .onAppear { focused = setup.key.isEmpty }
@@ -81,10 +89,17 @@ private struct KeyStep: View {
         case nil: nil
         }
     }
+    private func copyPrompt() {
+        let speech = setup.dictation.models.catalog.filter(\.isCloud).compactMap(\.model)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(OpenRouterKey.agentPrompt(speech: speech), forType: .string)
+        copied = true
+        AccessibilityNotification.Announcement("Prompt copied. Paste it to your AI agent.").post()
+    }
     @ViewBuilder private var about: some View {
         let cost = setup.voiceTestCost
         let extra = cost.tokenPriced.isEmpty ? "" : ", plus usage for \(ListFormatter.localizedString(byJoining: cost.tokenPriced)), billed by tokens"
-        Text("No key yet? Create one at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) and add a little credit.")
+        Text("No key yet? Create one at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) and add a little credit. [The guide](https://github.com/everyotterbyte/fennec/blob/main/fennec-mac/docs/openrouter-key.md) shows every step.")
         Text(verbatim: "The voice test costs about \(dollars(cost.low)) to \(dollars(cost.high)) for 20 phrases\(extra). A dictation costs a fraction of a cent.")
         Text("Fennec keeps the key in your Mac’s keychain and sends it only to OpenRouter.")
     }
