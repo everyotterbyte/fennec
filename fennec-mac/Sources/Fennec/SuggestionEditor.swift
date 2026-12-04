@@ -175,12 +175,14 @@ final class ReviewTextView: NSTextView {
     override func setFrameSize(_ size: NSSize) {
         var size = size
         if lineHeight > 0 { size.height = (size.height / lineHeight).rounded(.up) * lineHeight }
-        let resized = size != frame.size
+        let resized = size != frame.size, clip = enclosingScrollView?.contentView, origin = clip?.bounds.origin
         super.setFrameSize(size)
-        // The text laid out again: keep a selected mark in view, or a new guess's first line, which NSTextView would scroll
-        // away to keep the caret in view when the scroller appears.
+        // The text laid out again: keep a selected mark in view, or where a new guess was, which NSTextView would scroll
+        // away from to keep the caret in view when the scroller appears.
         if resized, selectedRange().length > 0 { center(selectedRange()) }
-        else if fromTop, let clip = enclosingScrollView?.contentView { clip.scroll(to: .zero); enclosingScrollView?.reflectScrolledClipView(clip) }
+        else if fromTop, let clip, let origin, clip.bounds.origin != origin {
+            clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size)).origin); enclosingScrollView?.reflectScrolledClipView(clip)
+        }
     }
     /// Centres a range in the field, stopping on a whole line.
     func center(_ range: NSRange) {
