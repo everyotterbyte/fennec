@@ -12,12 +12,6 @@ permissions:
   id-token: write # the build attestation
   attestations: write
 
-# One release at a time, so an older one never replaces a newer one's update feed. A run waiting
-# here is replaced by a newer one; a replaced release is run again.
-concurrency:
-  group: mac-release
-  cancel-in-progress: false
-
 jobs:
   mac:
     name: Fennec macOS app
@@ -25,6 +19,11 @@ jobs:
     runs-on: xcode-27
     # Both hold the signing secrets; only a release waits for the owner's approval.
     environment: ${{ github.event_name == 'push' && 'release' || 'nightly' }}
+    # One release at a time, so an older one never replaces a newer one's update feed. A run waiting
+    # here is replaced by a newer one; a replaced release is run again.
+    concurrency:
+      group: mac-release
+      cancel-in-progress: false
     timeout-minutes: 45
     defaults:
       run:
@@ -44,14 +43,16 @@ jobs:
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
           printf '%s' "$P12" | base64 -d > "$RUNNER_TEMP/fennec.p12"
-          security import "$RUNNER_TEMP/fennec.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/fennec.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign -x
           rm "$RUNNER_TEMP/fennec.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
       - name: Read the update feed
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download mac-updates -p appcast.xml -O "$RUNNER_TEMP/feed.xml" || true
+        # Only the very first release has no feed; any other failure stops the run, so the new appcast never drops an item.
+        run: |
+          if gh release view mac-updates >/dev/null 2>&1; then gh release download mac-updates -p appcast.xml -O "$RUNNER_TEMP/feed.xml"; fi
       - name: Build
         env:
           FENNEC_SIGN_IDENTITY: Fennec
@@ -76,20 +77,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(plutil -extract CFBundleShortVersionString raw .build/Fennec.app/Contents/Info.plist)
+          # --clobber deletes the old asset before uploading, so a failed upload would leave no feed: try again.
+          upload() { for wait in 5 15 45; do gh release upload "$@" --clobber && return; sleep "$wait"; done; gh release upload "$@" --clobber; }
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             gh release create "$GITHUB_REF_NAME" .build/release/* --latest=false --title "Fennec $version (preview)" --notes "A preview for testers. Fennec isn't notarized by Apple yet, so macOS asks you to allow it once: see [Install](https://github.com/everyotterbyte/fennec/tree/main/fennec-mac#install)."
             gh release view mac-updates >/dev/null 2>&1 || gh release create mac-updates --prerelease --latest=false --target main --title "Fennec updates" --notes "The newest Fennec for the Mac, and the feed that updates it. Each version has its own mac-v release."
             [ -f .build/release/appcast.xml ] || exit 0
             cp ".build/release/Fennec-$version.dmg" .build/release/Fennec.dmg
-            gh release upload mac-updates .build/release/Fennec.dmg .build/release/appcast.xml --clobber
+            upload mac-updates .build/release/Fennec.dmg .build/release/appcast.xml
           else
             [ -f .build/release/appcast.xml ] || exit 0
             gh release view mac-nightly >/dev/null 2>&1 || gh release create mac-nightly --prerelease --latest=false --target main --title "Fennec nightly builds" --notes "Builds of main for testers who turned on nightly builds in Settings. They may break."
-            gh release upload mac-nightly ".build/release/Fennec-$version.dmg" --clobber
-            gh release upload mac-updates .build/release/appcast.xml --clobber
-            # The newest three stay, so a download already under way still finds its DMG.
+            upload mac-nightly ".build/release/Fennec-$version.dmg"
+            upload mac-updates .build/release/appcast.xml
+            # The newest three stay, so a download already under way still finds its DMG; the feed's own always stays.
             gh release view mac-nightly --json assets -q '.assets[].name' | sed -n 's/.*nightly\.\([0-9]*\)\.dmg$/\1 &/p' | sort -rn | tail -n +4 |
-              while read -r _ name; do gh release delete-asset mac-nightly "$name" -y; done
+              while read -r _ name; do [ "$name" = "Fennec-$version.dmg" ] || gh release delete-asset mac-nightly "$name" -y; done
           fi
       - name: Remove the signing keychain
         if: always()

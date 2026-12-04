@@ -256,8 +256,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Nightly builds are looked for every hour, Sparkle's shortest interval; releases once a day.
     private func channelChanged(check: Bool) {
         guard let updater = updater?.updater else { return }
-        updater.updateCheckInterval = UserDefaults.standard.bool(forKey: DefaultsKey.nightlyUpdates) ? 3_600 : 86_400
-        if check { updater.checkForUpdatesInBackground() }
+        let nightly = UserDefaults.standard.bool(forKey: DefaultsKey.nightlyUpdates)
+        updater.updateCheckInterval = nightly ? 3_600 : 86_400
+        if check && nightly { updater.checkForUpdatesInBackground() }
     }
     @objc private func openFennec() { openLibrary(section: .home) }
     @objc private func openDictations() { openLibrary(section: .dictations) }
