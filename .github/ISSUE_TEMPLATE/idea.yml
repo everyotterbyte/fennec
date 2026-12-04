@@ -23,5 +23,3 @@ body:
         - Mac app
         - Trainer (CLI)
         - Server
-    validations:
-      required: true

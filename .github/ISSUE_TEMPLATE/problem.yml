@@ -28,11 +28,9 @@ body:
         - Mac app
         - Trainer (CLI)
         - Server
-    validations:
-      required: true
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Versions, chosen models and recent error codes. Filled in by the app.
+      description: Versions, chosen models and recent error codes.
       render: text
