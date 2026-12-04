@@ -56,7 +56,7 @@ Copy the app to Applications before granting permissions:
 `ditto .build/Fennec.app /Applications/Fennec.app`.
 
 You need an [OpenRouter](https://openrouter.ai) key for the cloud speech
-models and the combining LLM. Keys live only in the Keychain. A
+models and the combining LLM ([how to get one](docs/openrouter-key.md)). Keys live only in the Keychain. A
 [Fennec server](../fennec-server/) is optional; to train there, enter its
 address and key on Fennec Service and Connect.
 

@@ -10,6 +10,8 @@ final class Models: ObservableObject {
     @Published var enabled: Set<String>
     @Published var packages: [(ModelPackage, URL)] = []
     @Published var notice = ""
+    /// The OpenRouter IDs of the cloud speech models: what a key must reach.
+    var cloudSpeech: [String] { catalog.filter(\.isCloud).compactMap(\.model) }
     @Published var importing = false
     @Published private(set) var availableDisk: Int64?
     @Published private(set) var appleInstalled = false

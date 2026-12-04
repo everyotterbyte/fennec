@@ -79,7 +79,8 @@ test.
 ## Get it
 
 Fennec is a preview. It needs macOS 26 on Apple silicon and an
-[OpenRouter](https://openrouter.ai) key with credit: the cloud speech models
+[OpenRouter](https://openrouter.ai) key with credit
+([how to get one](fennec-mac/docs/openrouter-key.md)): the cloud speech models
 run through it, and so does the language model unless you add a key from its
 maker, OpenAI or Anthropic. Fennec is not yet notarized by Apple, so you allow
 it once in System Settings › Privacy & Security.

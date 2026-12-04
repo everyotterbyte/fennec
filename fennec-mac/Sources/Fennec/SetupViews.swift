@@ -32,6 +32,8 @@ private struct KeyStep: View {
     @ObservedObject var setup: Setup
     @State private var shown = false
     @FocusState private var focused: Bool
+    /// Whether the last copy reached the clipboard; nil before the first.
+    @State private var copied: Bool?
     var body: some View {
         WizardWindow(steps: Setup.steps, current: 0, title: "Add your OpenRouter key",
                      subtitle: "Enter an OpenRouter key with access to speech-to-text models and to Luna or Haiku.",
@@ -58,6 +60,15 @@ private struct KeyStep: View {
                     }
                 }.controlSize(.large)
                 status.frame(minHeight: 44, alignment: .topLeading).padding(.top, Spacing.xs)
+                if !setup.keyWorks {
+                    HStack(spacing: Spacing.l) {
+                        WebLink(title: "How to get a key", url: OpenRouterKey.guide, shortcut: ("⌘G", KeyboardShortcut("g", modifiers: .command)))
+                        // An action, not a link, though it looks like its neighbour.
+                        Button(action: copyPrompt) { KeyLabel(title: copyTitle, key: "⌘⇧C") }
+                        .buttonStyle(.fennecLink).accessibilityRemoveTraits(.isLink).keyboardShortcut("c", modifiers: [.command, .shift])
+                        .help("Your agent can walk you through getting the key in your browser.")
+                    }.font(.system(size: 15))
+                }
             }
         }
         .onAppear { focused = setup.key.isEmpty }
@@ -80,6 +91,15 @@ private struct KeyStep: View {
         case .offline: "Can’t reach OpenRouter. Check your connection, then check again."
         case nil: nil
         }
+    }
+    private var copyTitle: String {
+        switch copied { case true?: "Prompt copied"; case false?: "Couldn’t copy, try again"; case nil: "Copy a prompt for your AI agent" }
+    }
+    private func copyPrompt() {
+        PasteTarget.clipboard.clearContents()
+        let ok = PasteTarget.clipboard.setString(OpenRouterKey.agentPrompt(speech: setup.dictation.models.cloudSpeech), forType: .string)
+        copied = ok
+        AccessibilityNotification.Announcement(ok ? "Prompt copied. Paste it to your AI agent." : "Couldn’t copy the prompt. Try again.").post()
     }
     @ViewBuilder private var about: some View {
         let cost = setup.voiceTestCost

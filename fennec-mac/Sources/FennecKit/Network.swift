@@ -119,6 +119,38 @@ public enum OpenRouterKey {
     }
     /// The combining models, as OpenRouter names them.
     public static let combiners = Set(Combiner.models.map(\.slug))
+    /// The illustrated guide to getting a key, on GitHub.
+    public static let guide = URL(string: "https://github.com/everyotterbyte/fennec/blob/main/fennec-mac/docs/openrouter-key.md")!
+
+    /// A prompt the user hands to an AI agent that can use their browser, to set up the key with them.
+    /// `speech`: the OpenRouter IDs of the speech models Fennec supports.
+    public static func agentPrompt(speech: [String]) -> String {
+        """
+        Help me get an OpenRouter API key for Fennec, a Mac dictation app. Fennec sends my recorded speech to \
+        several speech-to-text models on OpenRouter and combines what they hear with a small language model.
+
+        Walk me through it in my browser, one step at a time. Keep it quick: only these four steps are needed.
+        1. Sign in to https://openrouter.ai, or help me create an account.
+        2. At https://openrouter.ai/settings/credits, check that the account has credit. If it has some, go on. \
+        If it has none, show me "Add credits" and wait while I add a little ($5 to $10 is plenty to start). \
+        Never pay, enter card details, change payment methods or turn on Auto Top-Up yourself: billing is mine.
+        3. At https://openrouter.ai/settings/keys, click "New key": name it "Fennec", set Expiration to \
+        "No expiration" and Credit limit to "No limit". Stop there, before "Create": the next dialog shows the \
+        key, and you must never see it.
+        4. Hand over to me: I click "Create", copy the key, paste it into Fennec's Setup and close the dialog. \
+        Wait until I say I'm done. Never look at, show, save or send the key.
+
+        Once the key works, offer me two optional extras, and do each only if I say yes:
+        - A spend limit: edit the Fennec key on the keys page and give it a credit limit, for example $10.
+        - Only Fennec's models: a "Model & provider access" guardrail, assigned to the key, with Restriction \
+        Mode "Only Allow..." and these Allowed Models only: the combining models \
+        \(Combiner.models.map(\.slug).joined(separator: " and ")) and these speech-to-text models, all of them, so \
+        Fennec's voice test can find the ones that hear me best: \(speech.joined(separator: ", "))
+
+        If something on the site doesn't match these steps, look at what's there and work out the equivalent. \
+        Fennec's own guide, with screenshots: \(guide.absoluteString)
+        """
+    }
 
     /// `speech`: the OpenRouter IDs of the speech models Fennec supports; the key must be able to use one of them.
     public static func check(_ key: String, speech: Set<String>, http: HTTP = HTTP()) async -> Check {

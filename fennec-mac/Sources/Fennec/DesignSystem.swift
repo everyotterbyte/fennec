@@ -143,11 +143,17 @@ struct FennecLinkStyle: ButtonStyle {
 extension ButtonStyle where Self == FennecLinkStyle {
     static var fennecLink: FennecLinkStyle { FennecLinkStyle() }
 }
-/// A web link in the link style, opened in the browser.
+/// A web link in the link style, opened in the browser; with a `shortcut`, its key cap shows beside it.
 struct WebLink: View {
     let title: String
     let url: URL
-    var body: some View { Button(title) { NSWorkspace.shared.open(url) }.buttonStyle(.fennecLink).help(url.absoluteString) }
+    var shortcut: (cap: String, key: KeyboardShortcut)?
+    var body: some View {
+        Button { NSWorkspace.shared.open(url) } label: {
+            if let shortcut { KeyLabel(title: title, key: shortcut.cap) } else { Text(title) }
+        }
+        .buttonStyle(.fennecLink).help(url.absoluteString).keyboardShortcut(shortcut?.key)
+    }
 }
 // MARK: Status
 

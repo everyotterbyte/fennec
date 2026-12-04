@@ -58,7 +58,7 @@ final class Setup: ObservableObject {
         let value = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { checking = false; return }
         checking = true
-        let speech = Set(dictation.models.catalog.filter { $0.isCloud }.compactMap(\.model))
+        let speech = Set(dictation.models.cloudSpeech)
         checkTask = Task {
             // Typing a key letter by letter sends one check, not one per letter.
             try? await Task.sleep(for: debounce)
