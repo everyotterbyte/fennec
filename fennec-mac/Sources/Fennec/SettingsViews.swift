@@ -64,6 +64,9 @@ struct SettingsView: View {
     @ObservedObject var dictation: Dictation
     /// The group another screen asked for, scrolled to: "Keys".
     @Binding var group: String?
+    /// Only a release updates itself, so only a release offers nightly builds.
+    var updates = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil
+    @AppStorage(DefaultsKey.nightlyUpdates) private var nightly = false
     @AppStorage(DefaultsKey.soundCues) private var soundCues = true
     @AppStorage(DefaultsKey.textSize) private var textSize = "M"
     @StateObject private var microphone = MicrophoneStatus()
@@ -124,6 +127,13 @@ struct SettingsView: View {
                 }
                 Section("Fennec") {
                     LabeledContent("Start") { Toggle("Open Fennec when I log in", isOn: Binding(get: { login }, set: changeLogin)).toggleStyle(.checkbox) }
+                    if updates {
+                        LabeledContent("Updates") {
+                            Toggle("Get nightly builds for testing", isOn: Binding(get: { nightly }, set: {
+                                nightly = $0; NotificationCenter.default.post(name: .updateChannelChanged, object: nil)
+                            })).toggleStyle(.checkbox)
+                        }
+                    }
                     LabeledContent("Your data") {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([dictation.store.root]) }.buttonStyle(FennecButtonStyle())
                     }

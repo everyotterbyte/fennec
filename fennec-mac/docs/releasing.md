@@ -31,6 +31,33 @@ also holds the newest DMG as `Fennec.dmg` for the README's download link.
 The workflow creates it the first time and moves it only to a newer version,
 so no other project's release can break updates.
 
+## Publish a nightly build
+
+Run the workflow on `main`, as often as you like:
+
+```sh
+gh workflow run release.yml --ref main
+```
+
+It builds `main` as a nightly build named after the last release and
+`main`'s commit count: after 0.2.0, commit 412 is version `0.2.0-nightly.412`,
+build `200.412`. That sorts after 0.2.0 and before 0.2.1 (build 201), so a
+nightly never hides the next release. It doesn't wait for approval. The DMG
+goes to the fixed `mac-nightly` release, which keeps the newest three, and the
+appcast in `mac-updates` gets a second item on Sparkle's `nightly` channel.
+Each run replaces only its own channel's item, and a build no newer than the
+feed's changes nothing.
+
+Only copies with Settings › Fennec › **Get nightly builds for testing** turned
+on are offered that item, and they look for updates every hour instead of
+once a day. Sparkle offers the newer of the two items, so they get each
+release too. Turning it off never moves a copy back: it stays on its nightly
+until the next release. To install a waiting update at once, choose **Check
+for Updates…** in the menu.
+
+Releases and nightlies run one at a time. A run waiting behind another is
+replaced by a newer one; if a release was replaced, run it again.
+
 ## One-time setup
 
 Run these steps on the owner's Mac, from the repository's `fennec-mac`
@@ -43,13 +70,22 @@ passwords, in a password manager:
 - **Losing the Sparkle key** means people already on Fennec no longer receive
   updates.
 
-1. **The environment.** Create it, then in the repository's Settings ›
-   Environments › release add yourself as a required reviewer, so every
-   release waits for your approval:
+1. **The environments.** Create `release`, then in the repository's
+   Settings › Environments › release add yourself as a required reviewer, so
+   every release waits for your approval. Create `nightly` too, limited to
+   `main` and without a reviewer:
 
    ```sh
    gh api -X PUT repos/everyotterbyte/fennec/environments/release
+   gh api -X PUT repos/everyotterbyte/fennec/environments/nightly --input - <<'EOF'
+   {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+   EOF
+   gh api -X POST repos/everyotterbyte/fennec/environments/nightly/deployment-branch-policies -f name=main -f type=branch
    ```
+
+   Steps 2 and 3 set the secrets of `release`. Set the same ones in
+   `nightly`: run each `gh secret set` or `gh variable set` line again with
+   `--env nightly`, from the saved `fennec.p12` and the Keychain's Sparkle key.
 
 2. **The signing identity.** A self-signed code-signing certificate valid
    for 20 years, made in a temporary folder. Use macOS's own `openssl`:
