@@ -93,7 +93,8 @@ idle ──⌃R──▶ listening ──⌃R──▶ transcribing, then combin
    dictation's guess. When every model has finished or failed, the
    transcripts go to the chosen LLM. If it fails (offline, refusal, no key),
    the review shows the consensus guess and says so.
-5. **Review.** The suggested text, editable, with the cursor at the end.
+5. **Review.** The suggested text, editable, shown from its first line with
+   the cursor at the end.
    See [Review](#review).
 6. **Approve (Return).** The panel closes, the original app is brought back,
    the text is pasted at its cursor, and the final text is stored.
