@@ -34,6 +34,9 @@ if [ "$scenario" = train ]; then
 elif [ -z "$audio" ] || [ ! -d "$audio" ]; then
     echo "Give the folder of recorded test phrases with --audio: one WAV per phrase, named in test-set order (01-p01.wav …); each recording plays the next." >&2; exit 2
 fi
+# The dictation scenario's synthetic context; its marker must reach one request and nothing stored.
+marker=scenario-context-7q4 context=""
+[ "$scenario" = dictation ] && context='{"app":"Mail","window":"Re: Thursday ('$marker')","before_cursor":"Hello Dr. Okafor,\n\n"}'
 key=""
 if [ $mode = record ]; then
     key=${OPENROUTER_API_KEY:-}
@@ -81,7 +84,7 @@ fi
 status=0
 TEST_RUNNER_FENNEC_SERVER_URL=$server TEST_RUNNER_FENNEC_SERVER_KEY=$serverkey TEST_RUNNER_FENNEC_SYNC=$sync TEST_RUNNER_FENNEC_TRAINER=$trainer \
 TEST_RUNNER_FENNEC_PAGE_LINKS=${sync:+$sync/page-link} TEST_RUNNER_FENNEC_APP="$PWD/../.build/FennecDebug.app" TEST_RUNNER_FENNEC_TEST_HOME="$work/home" TEST_RUNNER_FENNEC_TEST_AUDIO="$audio" \
-TEST_RUNNER_FENNEC_PHRASES=$phrases TEST_RUNNER_FENNEC_KEY="$key" TEST_RUNNER_FENNEC_CASSETTE="$PWD/cassettes/$scenario" \
+TEST_RUNNER_FENNEC_PHRASES=$phrases TEST_RUNNER_FENNEC_KEY="$key" TEST_RUNNER_FENNEC_TEST_CONTEXT="$context" TEST_RUNNER_FENNEC_CASSETTE="$PWD/cassettes/$scenario" \
 TEST_RUNNER_FENNEC_CASSETTE_MODE=$mode TEST_RUNNER_FENNEC_CASSETTE_SPEED=$speed TEST_RUNNER_FENNEC_CASSETTE_FAULTS="$faults" \
     xcodebuild test -project Scenarios.xcodeproj -scheme Scenarios -destination platform=macOS -only-testing:ScenarioTests/$test \
     -resultBundlePath "$work/result.xcresult" >"$work/xcodebuild.log" 2>&1 || status=$?
@@ -91,9 +94,9 @@ xcrun xcresulttool export attachments --path "$work/result.xcresult" --output-pa
 cp "$work/home/cassette.log" "$run/" 2>/dev/null || true
 # The web half's last step (the session deleting) comes once Fennec finished.
 [ -n "$webpid" ] && [ $status -eq 0 ] && { i=0; while kill -0 "$webpid" 2>/dev/null && [ $i -lt 300 ]; do sleep 1; i=$((i + 1)); done; }
-python3 - "$work/attachments" "$run" "$scenario" "$mode" "$phrases" "$speed" "$faults" "$work/home" <<'EOF'
+python3 - "$work/attachments" "$run" "$scenario" "$mode" "$phrases" "$speed" "$faults" "$work/home" "$marker" <<'EOF'
 import json, os, shutil, sqlite3, subprocess, sys
-attachments, run, scenario, mode, phrases, speed, faults, home = sys.argv[1:]
+attachments, run, scenario, mode, phrases, speed, faults, home, marker = sys.argv[1:]
 found = [a for test in json.load(open(f"{attachments}/manifest.json")) for a in test["attachments"]]
 named = {a["suggestedHumanReadableName"].rsplit("_", 2)[0]: a for a in found}
 header, *steps = json.load(open(f"{attachments}/{named['steps']['exportedFileName']}"))
@@ -122,6 +125,16 @@ for step in steps:
     step["offset"] = round(step.pop("time") - video["timestamp"], 2) if video else None
 log = open(f"{run}/cassette.log").read().split("\n") if os.path.exists(f"{run}/cassette.log") else []
 calls = {kind: sum(line.split(" ")[0].split("-")[0] == kind for line in log) for kind in ["replayed", "recorded", "unmatched", "fault"]}
+calls["with_context"] = sum(line.endswith(" context") for line in log)
+# The context is sent once, by Try again with context, and its marker is in no table of the store.
+leaks = []
+if scenario == "dictation":
+    db = sqlite3.connect(f"{home}/fennec.db")
+    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        columns = [c[1] for c in db.execute(f"PRAGMA table_info({table})")]
+        if any(db.execute(f"SELECT 1 FROM {table} WHERE " + " OR ".join(f"CAST({c} AS TEXT) LIKE ?" for c in columns), [f"%{marker}%"] * len(columns)).fetchall()): leaks.append(table)
+    if leaks: print(f"The synthetic context is stored in: {', '.join(leaks)}", file=sys.stderr)
+    if calls["with_context"] != 1: print(f"{calls['with_context']} requests carried the context; Try again with context sends it once.", file=sys.stderr)
 # What Train left in Fennec's store: counts only, never text.
 store = None
 if scenario == "train":
@@ -139,5 +152,6 @@ if store: print(f"store: {json.dumps(store)}")
 print(f"{run}\n{len(steps)} steps, calls {calls}" + (f", chosen: {', '.join(header['chosen']) or 'none'}" if "chosen" in header else ""))
 if video and w and h: print(f"Review it: python3 Scenarios/review.py {run}")
 if mode == "replay" and calls["unmatched"]: sys.exit(1)
+if scenario == "dictation" and (leaks or calls["with_context"] != 1): sys.exit(1)
 EOF
 [ $status -eq 0 ] || { echo "The scenario failed; see $run/xcodebuild.log." >&2; exit $status; }

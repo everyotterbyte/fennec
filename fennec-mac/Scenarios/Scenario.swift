@@ -29,7 +29,7 @@ class Scenario: XCTestCase {
     }
 
     func launch() {
-        for name in ["FENNEC_TEST_HOME", "FENNEC_TEST_AUDIO", "FENNEC_CASSETTE", "FENNEC_CASSETTE_MODE", "FENNEC_CASSETTE_SPEED", "FENNEC_CASSETTE_FAULTS", "FENNEC_PAGE_LINKS"] {
+        for name in ["FENNEC_TEST_HOME", "FENNEC_TEST_AUDIO", "FENNEC_CASSETTE", "FENNEC_CASSETTE_MODE", "FENNEC_CASSETTE_SPEED", "FENNEC_CASSETTE_FAULTS", "FENNEC_PAGE_LINKS", "FENNEC_TEST_CONTEXT"] {
             app.launchEnvironment[name] = environment[name]
         }
         continueAfterFailure = false

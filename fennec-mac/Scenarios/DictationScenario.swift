@@ -1,7 +1,7 @@
 import XCTest
 
 /// Dictating after Setup, then the Fennec window: Setup's quick path (Pick your models), Home, each dictation from the
-/// menu bar through listening, transcribing, review and Paste, one cancelled while
+/// menu bar through listening, transcribing, review and Paste, the first tried again with context, one cancelled while
 /// listening, then Dictations, Models and Settings with what the dictations left there.
 @MainActor
 final class DictationScenario: Scenario {
@@ -25,7 +25,7 @@ final class DictationScenario: Scenario {
         step("home", of: window)
 
         for dictation in 1...dictations {
-            try dictate("dictation-\(dictation)", walk: dictation == 1)
+            try dictate("dictation-\(dictation)", walk: dictation == 1, withContext: dictation == 1)
             if dictation == 1 { try cancelWhileListening() }
         }
 
@@ -59,7 +59,7 @@ final class DictationScenario: Scenario {
 
     /// One dictation: Start Dictation from the menu, the take heard, Done, the models' chips, review (what each model heard
     /// when walked or when words are marked, then corrected) and Paste.
-    private func dictate(_ name: String, walk: Bool) throws {
+    private func dictate(_ name: String, walk: Bool, withContext: Bool = false) throws {
         menu("Start Dictation")
         XCTAssert(text("Listening").waitForExistence(timeout: 15), "\(name) never started listening.")
         try listen("\(name)-listening", of: panel)
@@ -68,6 +68,15 @@ final class DictationScenario: Scenario {
         let paste = panel.buttons["Paste"]
         XCTAssert(paste.waitForExistence(timeout: 120), "\(name) never reached review.")
         step("\(name)-review", of: panel)
+        // The test run's synthetic context: Try again with context sends it once, and the new guess is reviewed as usual.
+        if withContext {
+            let retry = panel.buttons["Try again with context"]
+            XCTAssert(retry.exists, "\(name) offers no Try again with context.")
+            // The reply comes too soon to screenshot "Combining with context…"; the gallery draws it.
+            panel.typeKey("t", modifierFlags: .command)
+            XCTAssert(retry.waitForNonExistence(timeout: 120) && !text("Combining with context").exists, "\(name) never came back from Try again with context.")
+            step("\(name)-with-context", of: panel)
+        }
         let marked = text("worth a look").exists
         if walk || marked {
             panel.typeKey("e", modifierFlags: .command)
