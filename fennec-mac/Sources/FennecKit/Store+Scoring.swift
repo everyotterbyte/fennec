@@ -203,10 +203,13 @@ extension Store {
         let takes = try testRecordings(sets: sets), ids = takes.map(\.id)
         let heard = models.filter { $0 != Self.guess }
         var scores = Dictionary(uniqueKeysWithValues: models.map { ($0, Score()) })
-        // The guess shown in review on each take, and its own inputs, whose slowest answer came before the LLM's.
+        // The guess shown in review on each take, and its own inputs, whose slowest answer came before the LLM's; for a guess
+        // Try again with context made, the one shown before it, since the combining row compares the first guess.
         var shown: [String: (text: String, latency: Double, inputs: [Int64])] = [:]
         for (id, text, latency, inputs) in try query("""
-            SELECT f.recording_id, c.text, c.latency, c.input_transcription_ids FROM finals f JOIN consolidations c ON c.id = f.consolidation_id
+            SELECT f.recording_id, c.text, c.latency, c.input_transcription_ids FROM finals f JOIN consolidations s ON s.id = f.consolidation_id
+            JOIN consolidations c ON c.id = CASE WHEN s.with_context = 0 THEN s.id ELSE (SELECT MAX(id) FROM consolidations
+                WHERE recording_id = f.recording_id AND id < s.id AND status = 'ok' AND with_context = 0) END
             WHERE f.recording_id IN (SELECT value FROM json_each(?)) AND c.status = 'ok' ORDER BY f.id DESC
             """, [try Self.each(ids)], row: { (Self.string($0, 0), Self.string($0, 1), sqlite3_column_double($0, 2), Self.string($0, 3)) }) where shown[id] == nil {
             shown[id] = (text, latency, (try? JSONDecoder().decode([Int64].self, from: Data(inputs.utf8))) ?? [])
@@ -237,12 +240,15 @@ extension Store {
     }
 
     /// What combining with `method` costs per minute of dictation, as the provider billed it over the recordings it
-    /// combined; nil before any.
+    /// combined: every call, a Try again or Try again with context included, over each recording's minutes once; nil
+    /// before any.
     public func combiningCost(method: String) throws -> Double? {
         try query("""
-            SELECT SUM(c.cost) * 60 / SUM(r.duration) FROM consolidations c JOIN recordings r ON r.id = c.recording_id
+            SELECT SUM(c.cost) * 60 / (SELECT SUM(duration) FROM recordings WHERE duration > 0
+                AND id IN (SELECT recording_id FROM consolidations WHERE method = ? AND status = 'ok'))
+            FROM consolidations c JOIN recordings r ON r.id = c.recording_id
             WHERE c.method = ? AND c.status = 'ok' AND r.duration > 0
-            """, [.text(method)]) {
+            """, [.text(method), .text(method)]) {
             sqlite3_column_type($0, 0) == SQLITE_NULL ? nil : sqlite3_column_double($0, 0)
         }.first ?? nil
     }

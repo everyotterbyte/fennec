@@ -87,6 +87,11 @@ struct PanelView: View {
             if dictation.uncombined, let heard = dictation.heardHere {
                 StatusLine(kind: .warning, text: "This is what \(dictation.name(heard.model)) heard. Nothing was combined.")
             }
+            switch dictation.contextRetry {
+            case .running: StatusLine(kind: .running, text: "Combining with context…")
+            case .failed(let reason): StatusLine(kind: .warning, text: "Context didn’t help: \(reason)")
+            case .unused, .used: EmptyView()
+            }
             SuggestionEditor(dictation: dictation, fontSize: TextSize.suggestion(textSize), maxLines: selected == nil ? nil : 3)
                 .padding(.vertical, Spacing.m).background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: Radius.textField))
             if let selected { readings(selected) } else { heard }
@@ -212,14 +217,35 @@ struct PanelView: View {
                 }
             case .review:
                 cancel("Cancel")
+                if dictation.canTryWithContext || dictation.contextRetry == .running { tryWithContext }
                 button("Paste", "↩", primary: true, action: dictation.approve).keyboardShortcut(.defaultAction)
-                    .disabled(dictation.approving || dictation.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(dictation.approving || dictation.contextRetry == .running || dictation.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             case .copied:
                 button("Allow pasting…", "⌘,") { AccessibilityStatus.openSettings(); dictation.cancel() }.keyboardShortcut(",", modifiers: .command)
                 button("Close", "↩", primary: true, action: dictation.dismiss).keyboardShortcut(.defaultAction)
             case .error: problemButtons
             }
         }
+    }
+    /// Try again with context ⌘T, unless ⌘T is the dictation shortcut; its ⓘ shows exactly what is sent and where.
+    @ViewBuilder private var tryWithContext: some View {
+        let key = GlobalShortcut.key == "t" && GlobalShortcut.flags == .command ? nil : "⌘T"
+        if let context = dictation.context {
+            InfoButton(label: "What Try again with context sends") {
+                Text("One more request to \(dictation.contextRoute ?? "the LLM"), with this:")
+                ForEach(Array(contextLines(context).enumerated()), id: \.offset) { _, line in
+                    Text(line.0).font(.system(size: 13, weight: .semibold)) + Text(" " + line.1)
+                }
+            }
+        }
+        Group {
+            if let key { button("Try again with context", key, action: dictation.tryWithContext).keyboardShortcut("t", modifiers: .command) }
+            else { Button("Try again with context", action: dictation.tryWithContext).buttonStyle(FennecButtonStyle(.secondary)).fixedSize() }
+        }.disabled(dictation.contextRetry == .running).help("Try again with context" + (key.map { " · \($0)" } ?? ""))
+    }
+    private func contextLines(_ context: ScreenContext) -> [(String, String)] {
+        [("App", context.app), ("Window", context.window), ("Before the cursor", context.beforeCursor.map { "…" + $0 }),
+         ("Selected", context.selection), ("After the cursor", context.afterCursor.map { $0 + "…" })].compactMap { label, value in value.map { (label, $0) } }
     }
     @ViewBuilder private var problemButtons: some View {
         cancel("Close")

@@ -271,6 +271,10 @@ public final class Store {
                     """)
             }
         }
+        // A guess Try again with context made; its context itself is never stored.
+        if try !query("PRAGMA table_info(consolidations)", row: { Self.string($0, 1) }).contains("with_context") {
+            try run("ALTER TABLE consolidations ADD COLUMN with_context INTEGER NOT NULL DEFAULT 0")
+        }
         // A sent take deleted in Fennec stays until the server is told.
         if try !query("PRAGMA table_info(server_takes)", row: { Self.string($0, 1) }).contains("withdrawn") {
             try run("ALTER TABLE server_takes ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0")

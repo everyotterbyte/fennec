@@ -17,6 +17,8 @@ public enum TestMode {
     /// A file that gets the session page's newest one-time link instead of the browser, so a test run's own browser
     /// (Playwright) opens the page the hand-off made.
     public static let pageLinks = home == nil ? nil : environment["FENNEC_PAGE_LINKS"]
+    /// What a test run reads as the context around the cursor, as `screen_context`'s JSON, since it has no target app.
+    public static let context = home == nil ? nil : environment["FENNEC_TEST_CONTEXT"].flatMap { try? JSONDecoder().decode(ScreenContext.self, from: Data($0.utf8)) }
     static let keys = Mutex<[String: String]>([:])
 }
 

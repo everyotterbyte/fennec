@@ -186,6 +186,13 @@ enum Gallery {
         func reset(_ phase: Dictation.Phase) {
             dictation.phase = phase; dictation.problem = nil; dictation.heardHere = nil; dictation.fallback = false; dictation.uncombined = false; dictation.heardOpen = false
             dictation.review("", marks: []); dictation.highlighted = nil; dictation.message = ""; dictation.combiner = "GPT-6 Luna"
+            dictation.context = nil; dictation.asked = nil; dictation.contextRetry = .unused
+        }
+        /// A dictation into Mail, so Try again with context shows.
+        func withContext(_ retry: Dictation.ContextRetry) {
+            reviewing(review, heard: heard)
+            dictation.context = ScreenContext(app: "Mail", window: "Re: Thursday’s appointment", beforeCursor: "Hello Dr. Okafor,\n\n")
+            dictation.asked = ("openai", false, Prompts.defaultCombiningVersion, dictation.results); dictation.contextRetry = retry
         }
         func listening(quiet: Bool) {
             reset(.listening); dictation.elapsed = 12
@@ -234,7 +241,9 @@ enum Gallery {
             screen("16-no-microphone") { problem(.microphone, here: false) }, screen("17-offline") { problem(.offline) },
             screen("18-offline-no-model-here") { problem(.offline, here: false) }, screen("19-key-rejected") { problem(.keyRejected) },
             screen("20-no-credit") { problem(.noCredit) },
-            screen("21-copied") { reset(.copied); dictation.text = review; dictation.message = "Copied. Press ⌘V where you want it." }
+            screen("21-copied") { reset(.copied); dictation.text = review; dictation.message = "Copied. Press ⌘V where you want it." },
+            screen("22-try-again-with-context") { withContext(.unused) }, screen("23-combining-with-context") { withContext(.running) },
+            screen("24-context-didnt-help") { withContext(.failed("This Mac is offline.")) }
         ]
     }
     /// The Fennec window's screens on the Design 2.0 prototype's example dictations, in an empty

@@ -72,6 +72,8 @@ struct PasteTarget {
     let screenFrame: CGRect?
     var window: AXUIElement?
     var selectedRange: AXValue?
+    /// What is around the cursor (spec › Combining › Context), in memory only.
+    var context: ScreenContext?
     var name: String { app?.localizedName ?? "Clipboard" }
     var bundleID: String { app?.bundleIdentifier ?? "" }
 
@@ -86,7 +88,7 @@ struct PasteTarget {
     static func capture() async -> PasteTarget {
         #if DEBUG
         // A test run never pastes into another app: the text is only copied.
-        if TestMode.home != nil { return PasteTarget(app: nil, element: nil, screenFrame: nil) }
+        if TestMode.home != nil { return PasteTarget(app: nil, element: nil, screenFrame: nil, context: TestMode.context) }
         #endif
         guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
             return PasteTarget(app: nil, element: nil, screenFrame: nil)
@@ -121,7 +123,55 @@ struct PasteTarget {
                 screenFrame = NSScreen.screens.first { $0.frame.contains(appKitPoint) }?.visibleFrame
             }
         }
-        return PasteTarget(app: app, element: element, screenFrame: screenFrame, window: window, selectedRange: selectedRange)
+        let context = readContext(app: app, element: element, window: window, selectedRange: selectedRange)
+        return PasteTarget(app: app, element: element, screenFrame: screenFrame, window: window, selectedRange: selectedRange, context: context)
+    }
+
+    /// The context in at most 150 ms (spec › Combining › Context): the window's title, and the field's text around the
+    /// selection only from a text field that isn't secure, outside terminals and password managers. Whatever isn't read
+    /// in time, or whose field or selection changed meanwhile, is left out.
+    private static func readContext(app: NSRunningApplication, element: AXUIElement?, window: AXUIElement?, selectedRange: AXValue?) -> ScreenContext {
+        let deadline = Date().addingTimeInterval(0.15)
+        // Each call waits at most 15 ms, and none starts after the deadline but the one that ends it; the default timeout
+        // comes back for pasting.
+        for item in [window, element].compactMap({ $0 }) { AXUIElementSetMessagingTimeout(item, 0.015) }
+        defer { for item in [window, element].compactMap({ $0 }) { AXUIElementSetMessagingTimeout(item, 0) } }
+        let title = window.flatMap { attribute($0, kAXTitleAttribute) as? String }
+        guard let element, let selectedRange, !ScreenContext.appsWithoutFieldText.contains(app.bundleIdentifier ?? ""), isTextInput(element), !isSecure(element) else {
+            return ScreenContext(app: app.localizedName ?? "", window: title)
+        }
+        var selected = CFRange(); AXValueGetValue(selectedRange, .cfRange, &selected)
+        guard Date() < deadline else { return ScreenContext(app: app.localizedName ?? "", window: title) }
+        let total = (attribute(element, kAXNumberOfCharactersAttribute) as? Int) ?? 0
+        let value = total > 0 ? nil : attribute(element, kAXValueAttribute) as? String
+        func string(_ location: Int, _ length: Int) -> String? {
+            guard Date() < deadline, length > 0 else { return nil }
+            // By range, so a long document is never read whole; the value when the field has no character count.
+            if let value { return (value as NSString).substring(with: NSIntersectionRange(NSRange(location: location, length: length), NSRange(location: 0, length: (value as NSString).length))) }
+            var range = CFRange(location: location, length: length), result: CFTypeRef?
+            guard let parameter = AXValueCreate(.cfRange, &range),
+                  AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, parameter, &result) == .success else { return nil }
+            return result as? String
+        }
+        let end = selected.location + selected.length, length = value.map { ($0 as NSString).length } ?? total
+        let before = string(max(0, selected.location - ScreenContext.reach.before), min(selected.location, ScreenContext.reach.before))
+        let selection = string(selected.location, min(selected.length, ScreenContext.reach.selection))
+        let after = string(end, min(max(0, length - end), ScreenContext.reach.after))
+        // Read from the field and selection captured, or not at all.
+        guard Date() < deadline, attribute(element, kAXSelectedTextRangeAttribute).map({ CFEqual($0, selectedRange) }) == true,
+              attribute(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedUIElementAttribute).map({ CFEqual($0, element) }) == true else {
+            return ScreenContext(app: app.localizedName ?? "", window: title)
+        }
+        return ScreenContext(app: app.localizedName ?? "", window: title, beforeCursor: before, selection: selection, afterCursor: after)
+    }
+    /// A secure field (a password), or one whose subrole can't be read; a field with no subrole is fine.
+    private static func isSecure(_ element: AXUIElement) -> Bool {
+        var value: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &value) {
+        case .success: return value as? String == kAXSecureTextFieldSubrole
+        case .noValue, .attributeUnsupported: return false
+        default: return true
+        }
     }
 
     func restoreFocus() { app?.activate() }

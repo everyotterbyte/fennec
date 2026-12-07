@@ -63,6 +63,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     a take by its text, with Whisper's English normalizer and spelling list
     ported, so Fennec can tell a model's held-out dictations without a
     server; change it only together with the trainer.
+  - `ScreenContext.swift`: the context around the cursor that Try again
+    with context sends: its fields, limits and the fixed instructions.
   - `Scoring.swift`, `Combiner.swift`: strict and normalized WER, word
     alignment and word-level consensus (`Words`), `TestResults` (each
     model's results on a take), `VoiceRanking` (Setup's and Tune's live
@@ -170,7 +172,7 @@ The app keeps its database, recordings and models in its own data folder
 build honours `FENNEC_TEST_HOME` (an absolute path) as an isolated data
 root, with keys in memory and no global shortcut, so parallel checks never
 touch real dictations, keys or the installed app; with it,
-`FENNEC_SERVER_URL` and `FENNEC_SERVER_KEY` connect it to a Fennec server; `sh build.sh debug` gives
+`FENNEC_SERVER_URL` and `FENNEC_SERVER_KEY` connect it to a Fennec server, and `FENNEC_TEST_CONTEXT` (`screen_context`'s JSON) stands in for the context around the cursor; `sh build.sh debug` gives
 the debug app its own bundle identifier and so its own preferences. Tests
 use temporary roots. Scenario runs add a file-fed microphone and the
 provider cassette ([spec](docs/spec.md#scenarios)).

@@ -198,27 +198,28 @@ final class ReviewTextView: NSTextView {
         clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: y), size: clip.bounds.size)).origin)
         enclosingScrollView?.reflectScrolledClipView(clip)
     }
-    /// A picked reading, as an undoable edit; `registerPick` adds the marks' state to the same undo step.
+    /// A picked reading or a new guess, as an undoable edit; `registerReview` adds the review's state to the same undo step.
     func replace(_ range: NSRange, with text: String) {
         endPreview()
         breakUndoCoalescing(); isEditable = true
         insertText(text, replacementRange: range)
     }
-    func registerMarks(before: [Mark], after: [Mark]) {
+    /// Adds the review's state (guess, marks, where it was stored) to the same undo step as the text change before it.
+    func registerReview(before: Dictation.ReviewState, after: Dictation.ReviewState) {
         guard let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { $0.swap(to: before, from: after) }
         guard observers.isEmpty else { return }
         // The marks are put back once the whole undo or redo is done, after its text change moved them.
         observers = [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange].map {
             NotificationCenter.default.addObserver(forName: $0, object: undoManager, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated { if let self, let state = self.pending { self.pending = nil; self.controller?.marks = state } }
+                MainActor.assumeIsolated { if let self, let state = self.pending { self.pending = nil; self.controller?.reviewState = state } }
             }
         }
     }
-    private var pending: [Mark]?
+    private var pending: Dictation.ReviewState?
     private var observers: [NSObjectProtocol] = []
     isolated deinit { observers.forEach(NotificationCenter.default.removeObserver) }
-    private func swap(to state: [Mark], from other: [Mark]) {
+    private func swap(to state: Dictation.ReviewState, from other: Dictation.ReviewState) {
         undoManager?.registerUndo(withTarget: self) { $0.swap(to: other, from: state) }
         pending = state
     }
