@@ -392,7 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.backgroundColor = .clear; panel.isOpaque = false; panel.hasShadow = true
             panel.isMovableByWindowBackground = true; panel.becomesKeyOnlyIfNeeded = false
             panel.contentView = NSHostingView(rootView: PanelView(dictation: dictation))
-            panel.onCancel = { [weak self] in self?.dictation.cancel() }
+            panel.onCancel = { [weak self] in self?.dictation.escape() }
             self.panel = panel
         }
         panelFrame = frame ?? NSScreen.main?.visibleFrame

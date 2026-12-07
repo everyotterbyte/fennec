@@ -497,10 +497,32 @@ import Testing
     #expect(f.app.contextRetry == .running)
     f.app.approve()
     #expect(f.app.phase == .review && !f.app.approving)
-    f.app.cancel()
+    f.app.escape()
     #expect(f.app.phase == .review && f.app.contextRetry == .used)
     try await Task.sleep(for: .milliseconds(500))
     #expect(f.app.text == "Mine.")
+
+    // Quit and the menu's Cancel Dictation cancel the dictation outright, the retry with it.
+    f.app.cancel(); f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    f.app.context = ScreenContext(app: "Mail")
+    f.app.tryWithContext()
+    f.app.cancel()
+    #expect(f.app.phase == .idle && f.app.context == nil)
+}
+
+@Test @MainActor func aLateReplyFromACancelledDictationLeavesTheNextOnesRequestAlone() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    f.app.combiningOverride = { _, _, _ in try await Task.sleep(for: .milliseconds(400)); return Inference(text: "Late.", latency: 0.4) }
+    let (first, _) = try f.take(); f.app.reviewFromHistory(first)
+    try await wait { f.app.phase == .combining }
+    f.app.cancel()
+    f.app.combiningOverride = { _, _, _ in Inference(text: "Send the red report tomorrow.", latency: 0.01) }
+    let (second, _) = try f.take(); f.app.reviewFromHistory(second)
+    try await wait { f.app.phase == .review }
+    let inputs = f.app.asked?.inputs.map(\.id)
+    try await Task.sleep(for: .milliseconds(600))
+    #expect(f.app.asked?.inputs.map(\.id) == inputs && f.app.text == "Send the red report tomorrow.")
 }
 
 @Test @MainActor func undoAfterTryAgainWithContextBringsBackTheEarlierReview() async throws {

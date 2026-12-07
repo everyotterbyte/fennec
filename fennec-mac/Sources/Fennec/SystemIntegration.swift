@@ -123,52 +123,64 @@ struct PasteTarget {
                 screenFrame = NSScreen.screens.first { $0.frame.contains(appKitPoint) }?.visibleFrame
             }
         }
-        let context = readContext(app: app, element: element, window: window, selectedRange: selectedRange)
+        let context = readContext(app: app, application: application, element: element, window: window, selectedRange: selectedRange)
         return PasteTarget(app: app, element: element, screenFrame: screenFrame, window: window, selectedRange: selectedRange, context: context)
     }
 
     /// The context in at most 150 ms (spec › Combining › Context): the window's title, and the field's text around the
     /// selection only from a text field that isn't secure, outside terminals and password managers. Whatever isn't read
-    /// in time, or whose field or selection changed meanwhile, is left out.
-    private static func readContext(app: NSRunningApplication, element: AXUIElement?, window: AXUIElement?, selectedRange: AXValue?) -> ScreenContext {
-        let deadline = Date().addingTimeInterval(0.15)
-        // Each call waits at most 15 ms, and none starts after the deadline but the one that ends it; the default timeout
-        // comes back for pasting.
-        for item in [window, element].compactMap({ $0 }) { AXUIElementSetMessagingTimeout(item, 0.015) }
-        defer { for item in [window, element].compactMap({ $0 }) { AXUIElementSetMessagingTimeout(item, 0) } }
+    /// in time, or whose app, window, field or selection changed meanwhile, is left out.
+    private static func readContext(app: NSRunningApplication, application: AXUIElement, element: AXUIElement?, window: AXUIElement?, selectedRange: AXValue?) -> ScreenContext {
+        let deadline = Date().addingTimeInterval(0.15), name = app.localizedName ?? ""
+        // Each call waits at most 15 ms, and none starts after the deadline; the default timeout comes back for pasting.
+        let elements = [application, window, element].compactMap { $0 }
+        for item in elements { AXUIElementSetMessagingTimeout(item, 0.015) }
+        defer { for item in elements { AXUIElementSetMessagingTimeout(item, 0) } }
         let title = window.flatMap { attribute($0, kAXTitleAttribute) as? String }
-        guard let element, let selectedRange, !ScreenContext.appsWithoutFieldText.contains(app.bundleIdentifier ?? ""), isTextInput(element), !isSecure(element) else {
-            return ScreenContext(app: app.localizedName ?? "", window: title)
-        }
+        guard let element, let selectedRange, !ScreenContext.appsWithoutFieldText.contains(app.bundleIdentifier ?? ""), isTextInput(element), !isSecure(element),
+              Date() < deadline else { return ScreenContext(app: name, window: title) }
         var selected = CFRange(); AXValueGetValue(selectedRange, .cfRange, &selected)
-        guard Date() < deadline else { return ScreenContext(app: app.localizedName ?? "", window: title) }
         let total = (attribute(element, kAXNumberOfCharactersAttribute) as? Int) ?? 0
-        let value = total > 0 ? nil : attribute(element, kAXValueAttribute) as? String
+        var value: NSString?
         func string(_ location: Int, _ length: Int) -> String? {
-            guard Date() < deadline, length > 0 else { return nil }
-            // By range, so a long document is never read whole; the value when the field has no character count.
-            if let value { return (value as NSString).substring(with: NSIntersectionRange(NSRange(location: location, length: length), NSRange(location: 0, length: (value as NSString).length))) }
+            guard Date() < deadline, location >= 0, length > 0 else { return nil }
+            // By range, so a long document is never read whole; the value when the field can't give a range.
             var range = CFRange(location: location, length: length), result: CFTypeRef?
-            guard let parameter = AXValueCreate(.cfRange, &range),
-                  AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, parameter, &result) == .success else { return nil }
-            return result as? String
+            if total > 0, let parameter = AXValueCreate(.cfRange, &range),
+               AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, parameter, &result) == .success, let text = result as? String {
+                return text
+            }
+            guard Date() < deadline else { return nil }
+            if value == nil { value = attribute(element, kAXValueAttribute) as? NSString }
+            guard let value, location < value.length else { return nil }
+            // Whole characters only: a range never splits one.
+            return value.substring(with: value.rangeOfComposedCharacterSequences(for: NSIntersectionRange(NSRange(location: location, length: length), NSRange(location: 0, length: value.length))))
         }
-        let end = selected.location + selected.length, length = value.map { ($0 as NSString).length } ?? total
-        let before = string(max(0, selected.location - ScreenContext.reach.before), min(selected.location, ScreenContext.reach.before))
-        let selection = string(selected.location, min(selected.length, ScreenContext.reach.selection))
-        let after = string(end, min(max(0, length - end), ScreenContext.reach.after))
-        // Read from the field and selection captured, or not at all.
-        guard Date() < deadline, attribute(element, kAXSelectedTextRangeAttribute).map({ CFEqual($0, selectedRange) }) == true,
-              attribute(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedUIElementAttribute).map({ CFEqual($0, element) }) == true else {
-            return ScreenContext(app: app.localizedName ?? "", window: title)
+        /// A read that starts or ends inside the text drops the word it cut, and with it any character cut in half.
+        func whole(_ text: String?, cutStart: Bool, cutEnd: Bool) -> String? {
+            guard var text else { return nil }
+            if cutStart { text = text.firstIndex(where: \.isWhitespace).map { String(text[$0...]) } ?? "" }
+            if cutEnd { text = text.lastIndex(where: \.isWhitespace).map { String(text[..<$0]) } ?? "" }
+            return text
         }
-        return ScreenContext(app: app.localizedName ?? "", window: title, beforeCursor: before, selection: selection, afterCursor: after)
+        let end = selected.location + selected.length, reach = ScreenContext.reach
+        let start = max(0, selected.location - reach.before)
+        let before = whole(string(start, selected.location - start), cutStart: start > 0, cutEnd: false)
+        let selection = whole(string(selected.location, min(selected.length, reach.selection)), cutStart: false, cutEnd: selected.length > reach.selection)
+        let length = total > 0 ? total : value?.length ?? 0
+        let after = whole(string(end, min(max(0, length - end), reach.after)), cutStart: false, cutEnd: length - end > reach.after)
+        // Read from the app, window, field and selection captured, or not at all.
+        func same(_ item: AXUIElement, _ name: String, _ expected: CFTypeRef?) -> Bool { Date() < deadline && expected.map { e in attribute(item, name).map { CFEqual($0, e) } == true } ?? true }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+              same(element, kAXSelectedTextRangeAttribute, selectedRange), same(application, kAXFocusedUIElementAttribute, element),
+              same(application, kAXFocusedWindowAttribute, window) else { return ScreenContext(app: name, window: title) }
+        return ScreenContext(app: name, window: title, beforeCursor: before, selection: selection, afterCursor: after)
     }
     /// A secure field (a password), or one whose subrole can't be read; a field with no subrole is fine.
     private static func isSecure(_ element: AXUIElement) -> Bool {
         var value: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &value) {
-        case .success: return value as? String == kAXSecureTextFieldSubrole
+        case .success: return (value as? String).map { $0 == kAXSecureTextFieldSubrole } ?? true
         case .noValue, .attributeUnsupported: return false
         default: return true
         }

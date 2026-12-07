@@ -264,7 +264,7 @@ struct PanelView: View {
     }
     private func cancel(_ title: String) -> some View {
         // Esc reaches the panel's cancelOperation in every state.
-        button(title, "Esc", action: dictation.cancel).disabled(dictation.approving).help("\(title) · Esc")
+        button(title, "Esc", action: dictation.escape).disabled(dictation.approving).help("\(title) · Esc")
     }
     private func button(_ title: String, _ key: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) { KeyLabel(title: title, key: key) }.buttonStyle(FennecButtonStyle(primary ? .primary : .secondary)).fixedSize()

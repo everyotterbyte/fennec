@@ -230,7 +230,7 @@ final class ReviewTextView: NSTextView {
         if previewing, ![36, 48, 53, 125, 126].contains(event.keyCode) { endPreview() }
         switch event.keyCode {
         case 36 where !flags.contains(.shift): controller.approve()
-        case 53: controller.cancel()
+        case 53: controller.escape()
         case 48 where flags.contains(.control): window?.selectKeyView(following: self)
         case 48 where flags == .shift: controller.previousMark()
         case 48 where flags.isEmpty: controller.nextMark()
