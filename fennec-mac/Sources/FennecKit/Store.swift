@@ -48,8 +48,6 @@ public struct Recording: Identifiable, Sendable {
     public var trains: Bool { isApproved && use == .training && toCheck == nil && language == Language.english }
     /// Sent to a Fennec server: trained on, or To check because the text was rewritten or the recording recovered.
     public var sends: Bool { trains || (language == Language.english && (toCheck == .rewrote || toCheck == .recovered)) }
-    /// Its use as Dictations names it: For training reads For training later until training hears its language.
-    public var useName: String { use == .training && language != Language.english ? "For training later" : use.name }
     /// Scores the models: trained on and not training speech.
     public var scores: Bool { trains && !isTrainingSpeech }
     public var displayStatus: String { finalText != nil ? (isTrainingSpeech ? "Kept" : outcome == "pasted" ? "Pasted" : "Copied") : status == .recovered ? "Recovered" : status == .cancelled ? "Cancelled" : error != nil ? "Failed" : "Unreviewed" }
@@ -74,6 +72,9 @@ public struct Recording: Identifiable, Sendable {
 public enum Use: String, Sendable, CaseIterable {
     case training, leftOut = "left_out"
     public var name: String { self == .training ? "For training" : "Left out" }
+    /// As Dictations names it for a dictation heard as `language`: For training reads For training later until training
+    /// hears that language (spec › Languages).
+    public func name(heardAs language: String) -> String { self == .training && language != Language.english ? "For training later" : name }
 }
 
 /// Why a dictation is to check (spec › To check): the models agree on something other than the pasted text, or a
@@ -253,6 +254,10 @@ public final class Store {
         if !columns.contains("use") { try migrateUse(earlier: columns.contains("for_training")) }
         // What each recording was heard as; every earlier one was English.
         if !columns.contains("language") { try run("ALTER TABLE recordings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'") }
+        // What each answer was asked as, so a recording reads only the answers asked in its language; every earlier one was English.
+        if try !query("PRAGMA table_info(transcriptions)", row: { Self.string($0, 1) }).contains("language") {
+            try run("ALTER TABLE transcriptions ADD COLUMN language TEXT NOT NULL DEFAULT 'en'")
+        }
         // A final made from a fix on the server is versioned by that change's ID; every other final by its own ID.
         if try !query("PRAGMA table_info(finals)", row: { Self.string($0, 1) }).contains("text_version") {
             try run("ALTER TABLE finals ADD COLUMN text_version TEXT")

@@ -45,13 +45,10 @@ import Testing
         let id = try await t.dictate()
         #expect(t.asked == ["english": "en", "both": "en", "asked": "en"])
         #expect(t.f.app.chips.map(\.id) == ["english", "both", "asked"])
-        #expect(t.language(id) == "en" && t.f.app.heardAs == "en")
+        #expect(t.language(id) == "en" && t.f.app.recording?.language == "en")
         #expect(Array(t.payload.keys) == ["transcripts"])
         t.f.app.cancel()
     }
-    // Every recording from before languages, and every other kind of take, is English.
-    let (take, _) = try t.f.take()
-    #expect(try t.f.recording(take.id).language == "en")
 }
 
 @Test @MainActor func aDictationInOneLanguageOrMixedGoesOnlyToTheModelsThatHearIt() async throws {
@@ -82,6 +79,8 @@ import Testing
     t.f.app.start(); try await wait { t.f.app.phase == .listening }
     let id = try #require(t.f.app.recordingID)
     t.f.app.language = "bg"
+    // Written at once, so a crash before Done recovers it as Bulgarian.
+    #expect(t.language(id) == "bg")
     t.f.app.stop(); try await wait { t.f.app.phase == .review }
     #expect(t.language(id) == "bg" && t.f.defaults.string(forKey: DefaultsKey.dictationLanguage) == "bg")
     t.f.app.cancel()
@@ -90,6 +89,13 @@ import Testing
     t.f.app.removeLanguage("bg")
     #expect(t.f.app.language == "en" && t.f.app.languageChoices == ["en"])
     #expect(t.f.app.addableLanguages == ["bg", "de"].sorted { Language.name($0) < Language.name($1) })
+
+    // A recording in a language no model in use hears says so.
+    t.f.app.models.enabled = ["english"]
+    let (take, _) = try t.f.take()
+    try t.f.store.setLanguage(take.id, "bg")
+    t.f.app.reviewFromHistory(try t.f.recording(take.id))
+    #expect(t.f.app.phase == .error && t.f.app.message == "No model in use hears \(Language.name("bg")). Turn one on in Models.")
 }
 
 @Test @MainActor func hearingItAgainReplacesTheReviewOrLeavesItAsItWas() async throws {
@@ -108,7 +114,10 @@ import Testing
     try await wait { t.f.app.phase == .review && t.f.app.text == "Здравей, как си" }
     #expect(t.asked == ["both": "bg", "asked": "bg"])
     #expect(sql(t.f.root, "SELECT COUNT(*) FROM processed_audio WHERE recording_id = '\(id)'") == processed)
-    #expect(t.language(id) == "bg" && t.f.app.heardAs == "bg")
+    #expect(t.language(id) == "bg" && t.f.app.recording?.language == "bg")
+    // Its detail and a session read only the answers asked in Bulgarian; the English ones stay stored.
+    #expect(try t.f.store.latestTranscripts(id).map(\.model).sorted() == ["asked", "both"])
+    #expect(sql(t.f.root, "SELECT COUNT(*) FROM transcriptions WHERE recording_id = '\(id)'") == ["5"])
 
     // No model answering leaves the review and the recording's language; the dictation language has changed.
     t.f.app.inferenceOverride = { _, _, _ in throw FennecError("Unavailable") }
@@ -132,14 +141,42 @@ import Testing
     t.f.app.cancel()
 }
 
+@Test @MainActor func answersOfAStoppedHearingAgainStayOutOfScoresAndSessions() async throws {
+    let t = try LanguageFixture(); defer { t.f.cleanup() }
+    t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
+    var held: CheckedContinuation<Void, Never>?
+    t.f.app.inferenceOverride = { model, _, language in
+        // Heard again in Bulgarian, "both" answers only once it is let go, after Esc.
+        if language == "bg", model.id == "both" { await withCheckedContinuation { held = $0 } }
+        return Inference(text: language == "bg" ? "Zdravei kak si" : "Hello how are you", latency: 0.01)
+    }
+    t.f.app.combiningOverride = { _, _, _ in Inference(text: "Hello, how are you?", latency: 0.01) }
+    let id = try await t.dictate()
+    t.f.app.hearAgain(as: "bg")
+    try await wait { held != nil && sql(t.f.root, "SELECT COUNT(*) FROM transcriptions WHERE recording_id = '\(id)' AND language = 'bg'") == ["1"] }
+    t.f.app.cancel()
+    #expect(t.f.app.phase == .review && t.f.app.text == "Hello, how are you?")
+    held?.resume()
+    try await wait { sql(t.f.root, "SELECT COUNT(*) FROM transcriptions WHERE recording_id = '\(id)' AND language = 'bg'") == ["2"] }
+    // Paste: the review's guess becomes the final.
+    let guess = try #require(sql(t.f.root, "SELECT id FROM consolidations WHERE recording_id = '\(id)' AND status = 'ok' ORDER BY id LIMIT 1").first ?? nil)
+    _ = try t.f.store.approve(recordingID: id, consolidationID: try #require(Int64(guess)), text: "Hello, how are you?")
+    #expect(t.language(id) == "en")
+    let scores = try t.f.store.scores(models: ["english", "both", "asked"], fair: false)
+    #expect(["english", "both", "asked"].allSatisfy { scores[$0]?.wer == 0 })
+    let take = try #require(try t.f.store.sessionTakes().first { $0.id == id })
+    #expect(take.transcriptions.count == 3 && take.transcriptions.allSatisfy { $0.text == "Hello how are you" })
+    t.f.app.cancel()
+}
+
 @Test func aDictationNotHeardAsEnglishWaitsForTrainingAndIsLeftOutEverywhere() throws {
     let f = try DataFixture(); defer { f.cleanup() }
     let english = try f.dictation([("A", "send the report"), ("B", "send the report")], final: "send the report")
     let bulgarian = try f.dictation([("A", "zdravei"), ("B", "zdravei")], final: "Здравей")
     try f.store.setLanguage(bulgarian.id, "bg")
     let take = try f.recording(bulgarian.id)
-    #expect(take.useName == "For training later")
-    #expect(try f.recording(english.id).useName == "For training")
+    #expect(take.use.name(heardAs: take.language) == "For training later")
+    #expect(Use.training.name(heardAs: "en") == "For training")
     #expect(!take.trains && !take.scores && !take.sends)
     #expect(try f.store.testRecordings(sets: [TestSet.dictationsID]).map(\.id) == [english.id])
     #expect(try f.store.testSets().first?.count == 1)
@@ -151,7 +188,7 @@ import Testing
     #expect((manifest["dictations"] as! [[String: Any]]).map { $0["id"] as? String } == [english.id])
     // Left out, it reads Left out.
     try f.store.setUse([bulgarian.id], .leftOut)
-    #expect(try f.recording(bulgarian.id).useName == "Left out")
+    #expect(Use.leftOut.name(heardAs: "bg") == "Left out")
 }
 
 @Test @MainActor func theCatalogListsLanguagesOnlyBeyondEnglishAndTheSpeakersModelsHearEnglish() throws {

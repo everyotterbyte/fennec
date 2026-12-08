@@ -158,7 +158,7 @@ func addedSherpaFamiliesTranscribeSyntheticSpeech() async throws {
         let directory = root.appendingPathComponent(model.id)
         if !FileManager.default.fileExists(atPath: directory.path) { _ = try await ModelInstaller.install(model, root: root) { _ in } }
         try await runtime.prepare(model, directory: directory)
-        let result = try await runtime.transcribe(model, audio: audio)
+        let result = try await runtime.transcribe(model, audio: audio, language: "en")
         print("CATALOG RUNTIME \(model.id): \(result.text)")
         #expect(result.text.lowercased().contains("send"))
         #expect(result.text.lowercased().contains("tomorrow"))

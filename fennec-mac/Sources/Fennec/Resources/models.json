@@ -294,7 +294,9 @@
     "family": "voxtral-mini",
     "source": "https://openrouter.ai/mistralai/voxtral-mini-transcribe",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.003
+    "pricePerMinute": 0.003,
+    "languages": ["en", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "nl", "pt", "ru", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:google/chirp-3",

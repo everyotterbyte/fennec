@@ -462,6 +462,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if dictation.approving { return .terminateCancel }
         if dictation.phase != .idle {
             dictation.cancel()
+            // Cancelling a dictation heard again returns to its review, which a second cancel ends like any review.
+            if dictation.phase == .review { dictation.cancel() }
             if dictation.phase != .idle { return .terminateCancel }
         }
         return .terminateNow

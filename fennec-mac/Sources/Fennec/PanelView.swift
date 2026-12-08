@@ -7,12 +7,22 @@ struct PanelView: View {
     @AppStorage(DefaultsKey.textSize) private var textSize = "M"
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
-            switch dictation.phase {
-            case .idle, .starting, .listening: listening
-            case .transcribing, .combining: working
-            case .review: review
-            case .error: problem
-            case .copied: copied
+            // While a review is heard again it stays, out of sight under Transcribing…, so Esc brings back the same field
+            // with its undo.
+            if dictation.phase == .review || dictation.hearingAgain {
+                ZStack(alignment: .topLeading) {
+                    let shown = dictation.phase == .review
+                    review.frame(height: shown ? nil : 0, alignment: .top).clipped().opacity(shown ? 1 : 0).accessibilityHidden(!shown)
+                    if !shown { working }
+                }
+            } else {
+                switch dictation.phase {
+                case .idle, .starting, .listening: listening
+                case .transcribing, .combining: working
+                case .review: review
+                case .error: problem
+                case .copied: copied
+                }
             }
             footer
         }.padding(Spacing.l).frame(width: 680).background(Color.clear.glassEffect(.regular, in: .rect(cornerRadius: Radius.panel))).modifier(FennecTheme())
@@ -80,7 +90,8 @@ struct PanelView: View {
                     .font(.status).accessibilityAddTraits(.isHeader)
                 if let selected { InfoButton(reason(selected), label: "Why this word is marked") }
                 else if open > 0 { InfoButton(legend, label: "What the marks mean") }
-                if dictation.languages.count > 1 { Spacer(); HeardAs(dictation: dictation, language: dictation.heardAs).fixedSize() }
+                if dictation.languages.count > 1 { Spacer(); HeardAs(language: dictation.recording?.language ?? Language.english, choices: dictation.languageChoices, enabled: dictation.phase == .review,
+                                                                    choose: dictation.hearAgain).fixedSize() }
             }
             if let reason = dictation.notHeardAgain { StatusLine(kind: .warning, text: "Couldn’t hear it again: \(reason)") }
             if dictation.fallback {
@@ -276,32 +287,39 @@ private struct LanguageControl: View {
 /// Review's "Heard as English" (spec › Review › Hearing it again): ⌘L or a click opens its menu of the choices, the
 /// current one ticked, and choosing another hears the dictation again. When ⌘L is the dictation shortcut it has no key.
 private struct HeardAs: NSViewRepresentable {
-    @ObservedObject var dictation: Dictation
     let language: String
-    func makeCoordinator() -> Coordinator { Coordinator(dictation: dictation) }
+    let choices: [String]
+    /// Out of sight while the dictation is heard again: no key and no menu.
+    let enabled: Bool
+    let choose: (String) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = NSPopUpButton(frame: .zero, pullsDown: true)
         button.setAccessibilityLabel("Dictation language")
         return button
     }
     func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.choose = choose; button.isEnabled = enabled
+        let taken = GlobalShortcut.key == "l" && GlobalShortcut.flags == .command, shown = choices + [language, "\(taken)"]
+        // Rebuilt only when what it offers changes, so an open menu stays open while the review changes.
+        guard shown != context.coordinator.shown else { return }
+        context.coordinator.shown = shown
         let menu = NSMenu()
         // A pull-down button shows its first item as its title.
         menu.addItem(withTitle: "Heard as \(Language.name(language))", action: nil, keyEquivalent: "")
-        for code in dictation.languageChoices {
-            let item = menu.addItem(withTitle: Language.name(code), action: #selector(Coordinator.choose(_:)), keyEquivalent: "")
+        for code in choices {
+            let item = menu.addItem(withTitle: Language.name(code), action: #selector(Coordinator.chosen(_:)), keyEquivalent: "")
             item.target = context.coordinator; item.representedObject = code; item.state = code == language ? .on : .off
         }
         button.menu = menu
-        let taken = GlobalShortcut.key == "l" && GlobalShortcut.flags == .command
         button.keyEquivalent = taken ? "" : "l"; button.keyEquivalentModifierMask = .command
         button.toolTip = taken ? "Hear it again as another language" : "Hear it again as another language · ⌘L"
         button.setAccessibilityValue(Language.name(language))
     }
-    final class Coordinator: NSObject {
-        let dictation: Dictation
-        init(dictation: Dictation) { self.dictation = dictation }
-        @MainActor @objc func choose(_ item: NSMenuItem) { if let code = item.representedObject as? String { dictation.hearAgain(as: code) } }
+    @MainActor final class Coordinator: NSObject {
+        var shown: [String] = []
+        var choose: (String) -> Void = { _ in }
+        @objc func chosen(_ item: NSMenuItem) { if let code = item.representedObject as? String { choose(code) } }
     }
 }
 /// A model's chip: its status glyph, name and latency or a short reason (style guide › Model chips).

@@ -80,7 +80,7 @@ public actor LocalModels {
     }
     /// `language`: the ISO 639-1 code it is asked in, or nil for none, which Whisper and Voxtral work out themselves;
     /// Parakeet, Moonshine, Canary and SenseVoice are never asked another (spec › Languages).
-    public func transcribe(_ model: Model, audio: URL, language: String? = Language.english) throws -> Inference {
+    public func transcribe(_ model: Model, audio: URL, language: String?) throws -> Inference {
         guard whispers[model.id] != nil || sherpas[model.id] != nil || voxtrals[model.id] != nil else { throw FennecError("The model is not loaded. Check its status in Models.") }
         let file = try AVAudioFile(forReading: audio)
         guard file.processingFormat.sampleRate == 16_000, file.processingFormat.channelCount == 1 else { throw FennecError("Local models require processed 16 kHz mono audio.") }

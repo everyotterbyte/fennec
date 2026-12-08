@@ -219,7 +219,7 @@ actor LocalQueue {
     private func release() {
         if !live.isEmpty { live.removeFirst().resume() } else if !waiters.isEmpty { waiters.removeFirst().resume() } else { occupied = false }
     }
-    func transcribe(_ model: Model, audio: URL, language: String? = Language.english, apple: AppleTranscriber, local: LocalModels, live first: Bool = false) async throws -> Inference {
+    func transcribe(_ model: Model, audio: URL, language: String?, apple: AppleTranscriber, local: LocalModels, live first: Bool = false) async throws -> Inference {
         await acquire(live: first); defer { release() }
         if model.engine == .apple { let result = try await apple.transcribe(audio); return Inference(text: result.text, latency: result.latency) }
         return try await local.transcribe(model, audio: audio, language: language)

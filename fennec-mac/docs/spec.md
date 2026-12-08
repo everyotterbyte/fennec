@@ -1014,7 +1014,10 @@ it was before languages.
   be sent no language. A dictation in one language goes to the models in
   use that hear it, asked in that language. A Mixed dictation goes to the
   models in use that can be sent no language, with none. The others don't
-  run and have no chip.
+  run and have no chip. Each answer is stored with the language it was
+  asked as, and a dictation's guess, detail, scores, export and Fennec
+  server session use only the answers asked in its language: those of a
+  hearing again that was stopped or failed stay stored, unused.
 - **English only for now.** A dictation not heard as English is kept, played
   and edited like any other, and waits for training in other languages
   ([Use](#dictations)).
@@ -1296,7 +1299,8 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
 - `transcriptions`: recording, processed audio, model id, params, status
   (`ok`, `error`, `unreachable` for the network or OpenRouter, `timeout` when
   the voice test stopped waiting), text, error, started_at, latency, cost,
-  raw response.
+  raw response, and the [language](#languages) it was asked as (a code or
+  `mixed`; `en` for every earlier answer).
 - `consolidations`: recording, method, prompt version, input transcription
   ids, whether it was sent with [context](#context) (never the context
   itself, nor in the raw response), status, text, error, latency, cost, raw
@@ -1855,6 +1859,7 @@ keys or displays they name.
 - [ ] A dictation not heard as English reads For training later in Dictations and is in no score, Tune, export, Fennec server session or speech for training.
 - [ ] The gallery draws Listening with the segmented control and Review with the pop-up button; VoiceOver reads the control as Dictation language with its selection.
 - [ ] Live, with the owner's voice: with Bulgarian added and the dictation language English, English dictations are heard exactly as before; a Bulgarian and a mixed dictation heard as English come out right after hearing them again as Bulgarian and as Mixed.
+- [ ] An English dictation heard again as Bulgarian, then Esc or a new guess, then Paste: its scores, detail, export and a Fennec server session use only the answers asked in the language it was pasted as.
 
 ### Review
 
