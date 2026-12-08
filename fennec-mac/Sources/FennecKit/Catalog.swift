@@ -31,6 +31,14 @@ public struct Model: Codable, Identifiable, Sendable, Hashable {
     public var family: String?
     public var license: String?
     public var hardware: String?
+    /// The languages it hears, as ISO 639-1 codes, English first; nil when English is the only one (spec › Languages).
+    public var languages: [String]?
+    /// It can be sent no language: it works out which of its languages it hears.
+    public var withoutLanguage: Bool?
+    /// Whether it runs on a dictation in `language`, a code or Mixed: one in a language it hears, Mixed when it can be sent none.
+    public func hears(_ language: String) -> Bool {
+        language == Language.mixed ? withoutLanguage == true : (languages ?? [Language.english]).contains(language)
+    }
     public var labName: String { lab ?? provider ?? "Other" }
     /// A model of the speaker's voice, imported from a `.fennecmodel` package; its ID names the package's folder.
     public static func isOwn(_ id: String) -> Bool { id.hasPrefix("imported:") }
@@ -69,6 +77,23 @@ public struct Model: Codable, Identifiable, Sendable, Hashable {
         public var sha256: String
         public var file: String
     }
+}
+
+/// A dictation's language (spec › Languages): an ISO 639-1 code, or Mixed.
+public enum Language {
+    public static let english = "en", mixed = "mixed"
+    /// Its name in the Mac's language, or in `locale`'s.
+    public static func name(_ code: String, in locale: Locale = .current) -> String {
+        code == mixed ? "Mixed" : locale.localizedString(forLanguageCode: code).map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? code
+    }
+    /// The speaker's languages a model in use hears, then Mixed when a model in use can be sent no language; with
+    /// English alone, English.
+    public static func choices(_ speaker: [String], models: [Model]) -> [String] {
+        guard speaker.count > 1 else { return [english] }
+        return (speaker + [mixed]).filter { language in models.contains { $0.hears(language) } }
+    }
+    /// What a model is asked for a dictation in `language`: that language, or none for Mixed.
+    public static func asked(_ language: String) -> String? { language == mixed ? nil : language }
 }
 
 public struct ModelPackage: Codable, Sendable, Identifiable {

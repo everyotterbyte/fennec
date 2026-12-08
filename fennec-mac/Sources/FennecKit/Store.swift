@@ -39,10 +39,17 @@ public struct Recording: Identifiable, Sendable {
     public var guess: String?
     /// A take from Record training speech: For-training speech whose final text is the sentence read, never scored.
     public var isTrainingSpeech = false
+    /// What it was last heard as: an ISO 639-1 code, or Mixed (spec › Languages).
+    public var language = Language.english
     /// An approved dictation (pasted or copied) or training speech: the speaker's final text is its reference.
     public var isApproved: Bool { status == .approved && finalText != nil && parentID == nil }
-    /// Trained on: approved, For training and not to check.
-    public var trains: Bool { isApproved && use == .training && toCheck == nil }
+    /// Trained on: approved, For training, not to check and heard as English; one not heard as English waits for training
+    /// in other languages, treated as Left out everywhere.
+    public var trains: Bool { isApproved && use == .training && toCheck == nil && language == Language.english }
+    /// Sent to a Fennec server: trained on, or To check because the text was rewritten or the recording recovered.
+    public var sends: Bool { trains || (language == Language.english && (toCheck == .rewrote || toCheck == .recovered)) }
+    /// Its use as Dictations names it: For training reads For training later until training hears its language.
+    public var useName: String { use == .training && language != Language.english ? "For training later" : use.name }
     /// Scores the models: trained on and not training speech.
     public var scores: Bool { trains && !isTrainingSpeech }
     public var displayStatus: String { finalText != nil ? (isTrainingSpeech ? "Kept" : outcome == "pasted" ? "Pasted" : "Copied") : status == .recovered ? "Recovered" : status == .cancelled ? "Cancelled" : error != nil ? "Failed" : "Unreviewed" }
@@ -244,6 +251,8 @@ public final class Store {
             try run("ALTER TABLE recordings ADD COLUMN parent_recording_id TEXT REFERENCES recordings(id)")
         }
         if !columns.contains("use") { try migrateUse(earlier: columns.contains("for_training")) }
+        // What each recording was heard as; every earlier one was English.
+        if !columns.contains("language") { try run("ALTER TABLE recordings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'") }
         // A final made from a fix on the server is versioned by that change's ID; every other final by its own ID.
         if try !query("PRAGMA table_info(finals)", row: { Self.string($0, 1) }).contains("text_version") {
             try run("ALTER TABLE finals ADD COLUMN text_version TEXT")

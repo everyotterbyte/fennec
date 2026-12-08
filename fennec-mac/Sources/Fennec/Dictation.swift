@@ -67,6 +67,11 @@ final class Dictation: ObservableObject {
     @Published var results: [Transcript] = []
     /// What each model heard (⌘E) is open.
     @Published var heardOpen = false
+    /// Why hearing the dictation again failed, in Review's status line; nil when it didn't.
+    @Published var notHeardAgain: String?
+    /// The language the dictation in review is being heard again as, and how to put the review back as it was.
+    private var hearing: String?
+    private var heardBefore: (() -> Void)?
     /// Marks the speaker selected, so a mark left as it was counts as kept, not as never looked at.
     private var looked = Set<Int>()
     let store: Store
@@ -75,7 +80,8 @@ final class Dictation: ObservableObject {
     var hidePanel: (() -> Void)?
     /// The review field, which makes a pick one undoable edit.
     weak var editor: ReviewTextView?
-    var inferenceOverride: ((Model, URL) async throws -> Inference)?
+    /// The tests' models: the model, the audio and the language it is asked in.
+    var inferenceOverride: ((Model, URL, String?) async throws -> Inference)?
     /// While set, the global shortcut records in this voice test or training-speech window instead of dictating.
     weak var shortcutOwner: VoiceTest?
     var combiningOverride: ((String, String, String) async throws -> Inference)?
@@ -98,6 +104,8 @@ final class Dictation: ObservableObject {
     var modelStatus: String { models.ready.isEmpty ? "No enabled model is ready. Choose a model in Models." : "Ready" }
     var canCombine: Bool { phase == .transcribing && results.contains { $0.text?.isEmpty == false && $0.error == nil } }
     var recordingID: String? { recording?.id }
+    /// What the dictation in review was heard as.
+    var heardAs: String { recording?.language ?? Language.english }
     init(store: Store, models: Models? = nil, defaults: UserDefaults = .standard, recorder: any AudioCapture = Recorder.capture()) throws {
         self.recorder = recorder
         self.store = store; self.defaults = defaults; self.models = try models ?? Models(root: store.root)
@@ -113,6 +121,29 @@ final class Dictation: ObservableObject {
         }
     }
     func name(_ id: String) -> String { models.catalog.first { $0.id == id }?.name ?? historicalNames[id] ?? id }
+
+    // MARK: Languages (spec › Languages)
+
+    /// The speaker's languages: English, then the ones added in Settings, in the order added.
+    var languages: [String] { [Language.english] + (defaults.stringArray(forKey: DefaultsKey.languages) ?? []) }
+    /// What the dictation language can be; with English alone, English.
+    var languageChoices: [String] { Language.choices(languages, models: models.active) }
+    /// What the next dictation is heard as, kept between dictations and launches; a stored language that isn't a choice
+    /// counts as English.
+    var language: String {
+        get { defaults.string(forKey: DefaultsKey.dictationLanguage).flatMap { languageChoices.contains($0) ? $0 : nil } ?? Language.english }
+        set {
+            objectWillChange.send(); defaults.set(newValue, forKey: DefaultsKey.dictationLanguage)
+            announce("Dictation language, \(Language.name(newValue))")
+        }
+    }
+    /// The languages Settings can add: those a model in use hears that the speaker doesn't have yet, by name.
+    var addableLanguages: [String] {
+        Set(models.active.flatMap { $0.languages ?? [] }).subtracting(languages).sorted { Language.name($0) < Language.name($1) }
+    }
+    func addLanguage(_ code: String) { setLanguages(languages.dropFirst() + [code]) }
+    func removeLanguage(_ code: String) { setLanguages(languages.dropFirst().filter { $0 != code }) }
+    private func setLanguages(_ added: some Collection<String>) { objectWillChange.send(); defaults.set(Array(added), forKey: DefaultsKey.languages) }
     /// Checks the saved OpenRouter key with OpenRouter, at launch and after it changes; without one, `key` is nil. A newer
     /// check replaces an older one, whose answer is dropped, and the status is unknown until the newer one answers.
     func checkKey() {
@@ -321,15 +352,16 @@ final class Dictation: ObservableObject {
     /// One model on one take: its answer or failure saved, and the failure. `deadline`: the seconds a cloud model has,
     /// retries included; past it the answer is saved as a timeout. `live`, a dictation: the request's own timeout, words
     /// even if only spaces, and every failure saved as an error, never as unreachable or a timeout, which Tune waits on.
-    func transcribe(_ model: Model, input: BatchInput, deadline: Double? = nil, live: Bool = false) async throws -> (transcript: Transcript, error: Error?) {
+    /// `language`: the ISO 639-1 code the model is asked in, or nil for none (spec › Languages).
+    func transcribe(_ model: Model, input: BatchInput, deadline: Double? = nil, live: Bool = false, language: String? = Language.english) async throws -> (transcript: Transcript, error: Error?) {
         let start = Date(), started = ISO8601DateFormatter().string(from: start)
         var result: Inference?, failure: Error?, unreachable = false, timedOut = false
         do {
             let ask = { @MainActor @Sendable [self] () async throws -> Inference in
-                if let inferenceOverride { return try await inferenceOverride(model, input.audio) }
-                if model.isLocal { return try await models.queue.transcribe(model, audio: input.audio, apple: models.apple, local: models.local, live: live) }
+                if let inferenceOverride { return try await inferenceOverride(model, input.audio, language) }
+                if model.isLocal { return try await models.queue.transcribe(model, audio: input.audio, language: language, apple: models.apple, local: models.local, live: live) }
                 guard let provider = model.provider, let key = try Keys.get(provider) else { throw FennecError("Needs key") }
-                return try await CloudSpeech.transcribe(model, audio: input.audio, key: key, duration: input.duration, http: live ? HTTP() : HTTP(timeout: max(90, min(300, input.duration * 2))))
+                return try await CloudSpeech.transcribe(model, audio: input.audio, language: language, key: key, duration: input.duration, http: live ? HTTP() : HTTP(timeout: max(90, min(300, input.duration * 2))))
             }
             if let deadline, model.isCloud { result = try await Self.within(deadline, ask) } else { result = try await ask() }
             if (live ? result?.text : result?.text.trimmingCharacters(in: .whitespacesAndNewlines))?.isEmpty != false { throw FennecError("No words returned") }
@@ -398,7 +430,7 @@ final class Dictation: ObservableObject {
             guard allowed else { captureFailed("Nothing was recorded. Allow the microphone once in System Settings, then press \(GlobalShortcut.label) again."); problem = .microphone; return }
             do {
                 let mic = try recorder.microphone()
-                let take = try store.beginRecording(microphone: mic, targetName: target.name, targetBundleID: target.bundleID)
+                let take = try store.beginRecording(microphone: mic, targetName: target.name, targetBundleID: target.bundleID, language: language)
                 recording = take
                 if defaults.object(forKey: DefaultsKey.soundCues) as? Bool ?? true { await playCue(rising: true) }
                 guard captureToken == token, phase == .starting else { return }
@@ -416,8 +448,10 @@ final class Dictation: ObservableObject {
         guard phase == .starting || phase == .listening else { return }
         captureToken = UUID()
         do {
-            guard let take = recording, let info = try recorder.stop() else { cancel(); return }
+            guard var take = recording, let info = try recorder.stop() else { cancel(); return }
             try store.finishRecording(take.id, info: info)
+            // A language chosen while listening is the recording's.
+            if take.language != language { try store.setLanguage(take.id, language); take.language = language; recording = take }
             if defaults.object(forKey: DefaultsKey.soundCues) as? Bool ?? true { Task { await playCue(rising: false) } }
             run(take)
         } catch { fail("\(error.localizedDescription) Your recording is kept for recovery.") }
@@ -427,6 +461,8 @@ final class Dictation: ObservableObject {
         guard !approving else { return }
         // The text is already saved and on the clipboard.
         if phase == .copied { dismiss(); return }
+        // Esc while it is heard again: the review comes back as it was.
+        if heardBefore != nil { keepReview(nil); return }
         captureToken = UUID(); pipelineID = UUID()
         do {
             if let take = recording {
@@ -458,22 +494,27 @@ final class Dictation: ObservableObject {
         recording = take; text = ""; message = ""; results = []
         showPanel?(nil); run(take)
     }
+    /// The models in use that hear the dictation's language, asked in it (spec › Languages); heard again, its other language.
     private func run(_ take: Recording) {
-        let active = models.active
+        let again = hearing != nil, language = hearing ?? take.language
+        let active = models.active.filter { $0.hears(language) }
         guard !active.isEmpty else { fail(modelStatus); return }
         let pipeline = UUID(); pipelineID = pipeline; inFlight.insert(pipeline); remaining[pipeline] = active.count
-        phase = .transcribing; message = "Cutting pauses…"; results = []; consolidationID = nil; problem = nil; heardHere = nil; causes = [:]
+        phase = .transcribing; message = "Cutting pauses…"; results = []; consolidationID = nil; problem = nil; heardHere = nil; causes = [:]; notHeardAgain = nil
         marks = []; looked = []; fallback = false; uncombined = false; heardOpen = false; combiner = Combiner.models.first { $0.id == defaults.string(forKey: DefaultsKey.combining) ?? "openai" }?.name
         chips = active.map { Chip(model: $0, status: "Waiting") }
         Task {
             do {
-                let input = try await prepare(take, live: true)
+                // Heard again, it is the same processed audio.
+                let input = try await prepare(take, live: !again), asked = Language.asked(language)
                 // Cloud requests overlap; the one local loop keeps local inference serial.
-                for model in active where model.isCloud { Task { await execute(model, input: input, pipeline: pipeline) } }
-                for model in active where model.isLocal { await execute(model, input: input, pipeline: pipeline) }
+                for model in active where model.isCloud { Task { await execute(model, input: input, pipeline: pipeline, language: asked) } }
+                for model in active where model.isLocal { await execute(model, input: input, pipeline: pipeline, language: asked) }
             } catch {
-                try? store.markFailed(take.id, error: error.localizedDescription, noModelAnswered: true)
-                if pipelineID == pipeline { fail("\(error.localizedDescription) Your recording is saved.") }
+                if again { if pipelineID == pipeline { keepReview(error.localizedDescription) } } else {
+                    try? store.markFailed(take.id, error: error.localizedDescription, noModelAnswered: true)
+                    if pipelineID == pipeline { fail("\(error.localizedDescription) Your recording is saved.") }
+                }
                 inFlight.remove(pipeline); remaining[pipeline] = nil; pipelineResults[pipeline] = nil
                 refreshHistory()
             }
@@ -481,10 +522,10 @@ final class Dictation: ObservableObject {
     }
     private var remaining: [UUID: Int] = [:]
     private var pipelineResults: [UUID: [Transcript]] = [:]
-    private func execute(_ model: Model, input: BatchInput, pipeline: UUID) async {
+    private func execute(_ model: Model, input: BatchInput, pipeline: UUID, language: String?) async {
         if pipelineID == pipeline, let i = chips.firstIndex(where: { $0.id == model.id }) { chips[i].status = "Running" }
         do {
-            let (transcript, error) = try await transcribe(model, input: input, live: true)
+            let (transcript, error) = try await transcribe(model, input: input, live: true, language: language)
             let failure = transcript.error, cause = error.flatMap(Self.cause), timedOut = (error as? URLError)?.code == .timedOut
             pipelineResults[pipeline, default: []].append(transcript)
             if pipelineID == pipeline, recording?.id == input.take.id {
@@ -520,19 +561,31 @@ final class Dictation: ObservableObject {
         let failures = results.compactMap { t in t.error.map { "\(name(t.model)): \($0)" } }.joined(separator: " · ")
         // Every cloud model failed because the Mac is offline or OpenRouter refused: say so, and offer a model on this Mac's text.
         let cloud = chips.filter { $0.model.isCloud }.map(\.id)
-        if pending == 0, !cloud.isEmpty, cloud.allSatisfy({ causes[$0] != nil }) {
+        // Heard again, a model on this Mac that answered is combined as usual.
+        if pending == 0, !cloud.isEmpty, cloud.allSatisfy({ causes[$0] != nil }), hearing == nil || inputs.isEmpty {
             let found = cloud.compactMap { causes[$0] }
-            problem = found.contains(.keyRejected) ? .keyRejected : found.contains(.noCredit) ? .noCredit : .offline
+            let problem: Problem = found.contains(.keyRejected) ? .keyRejected : found.contains(.noCredit) ? .noCredit : .offline
             if problem == .keyRejected { key = .rejected } else if problem == .noCredit { key = .noCredit }
+            if hearing != nil {
+                keepReview(problem == .keyRejected ? "OpenRouter didn’t accept your key" : problem == .noCredit ? "your OpenRouter credit has run out" : "this Mac is offline")
+                return
+            }
+            self.problem = problem
             let local = inputs.filter { t in chips.contains { $0.id == t.model && $0.model.isLocal } }
             heardHere = ranked(local).first.map { local[$0] }
             message = heardHere.map { "\(name($0.model)), on this Mac, heard you. Nothing was combined, so check its text with extra care." } ?? "Try again when you’re connected. To dictate offline, download a model in Models."
             if heardHere == nil { try? store.markFailed(take.id, error: failures, noModelAnswered: true) }
             phase = .error; return
         }
-        guard !inputs.isEmpty else { if pending == 0 { try? store.markFailed(take.id, error: failures, noModelAnswered: true); fail("Every model failed. Your recording is saved. Retry or check Models in Settings.") }; return }
+        guard !inputs.isEmpty else {
+            guard pending == 0 else { return }
+            if hearing != nil { keepReview("no model answered") } else {
+                try? store.markFailed(take.id, error: failures, noModelAnswered: true); fail("Every model failed. Your recording is saved. Retry or check Models in Settings.")
+            }
+            return
+        }
         let pipeline = pipelineID; combined.insert(pipeline); phase = .combining
-        let version = Prompts.combiningVersion(defaults: defaults)
+        let version = Prompts.combiningVersion(defaults: defaults), language = hearing ?? take.language
         Task {
             var result: Inference
             var failure: String?
@@ -540,7 +593,7 @@ final class Dictation: ObservableObject {
             let method = defaults.string(forKey: DefaultsKey.combining) ?? "openai", llm = Combiner.models.first { $0.id == method }?.name
             do {
                 if method == "consensus" { result = Inference(text: consensus(inputs), latency: 0) }
-                else { result = try await combine(method: method, version: version, input: labelled(inputs)) }
+                else { result = try await combine(method: method, version: version, input: labelled(inputs, language: language)) }
             } catch {
                 failure = error.localizedDescription
                 do { _ = try store.addConsolidation(recordingID: take.id, inputs: inputs.map(\.id), method: method, version: version, result: nil, error: failure) }
@@ -550,6 +603,8 @@ final class Dictation: ObservableObject {
             do {
                 let id = try store.addConsolidation(recordingID: take.id, inputs: inputs.map(\.id), method: failure == nil ? method : "consensus", version: version, result: result, error: nil)
                 guard pipelineID == pipeline, phase == .combining else { return }
+                // Heard again: the recording takes the new language, and the new guess replaces the review as a whole.
+                if let hearing { try store.setLanguage(take.id, hearing); recording?.language = hearing; self.hearing = nil; heardBefore = nil }
                 consolidationID = id; combiner = llm; fallback = failure != nil && llm != nil
                 review(result.text, marks: Mark.marks(guess: result.text, transcripts: inputs.map { ($0.model, $0.text ?? "") }, llm: failure == nil ? llm : nil))
                 phase = .review
@@ -564,6 +619,30 @@ final class Dictation: ObservableObject {
         do { consolidationID = try store.addConsensus(recordingID: take.id, transcriptID: heard.id, text: text) }
         catch { fail("\(error.localizedDescription) Your recording is kept."); return }
         review(text, marks: []); problem = nil; uncombined = true; message = ""; phase = .review
+    }
+    /// Review's pop-up button: the same processed audio goes to the models again as `language`, another of the choices,
+    /// asks, and the new guess replaces the review as a whole, with no undo back to it. The dictation language changes at
+    /// once; the recording's only once the new guess is there (spec › Review › Hearing it again).
+    func hearAgain(as language: String) {
+        guard phase == .review, !approving, let take = recording, language != take.language, languageChoices.contains(language) else { return }
+        self.language = language
+        let before = (guess: guess, marks: marks, text: text, selection: selection, looked: looked, results: results, chips: chips, consolidationID: consolidationID,
+                      combiner: combiner, fallback: fallback, uncombined: uncombined, heardHere: heardHere, heardOpen: heardOpen)
+        heardBefore = { [unowned self] in
+            guess = before.guess; marks = before.marks; text = before.text; selection = before.selection; looked = before.looked
+            results = before.results; chips = before.chips; consolidationID = before.consolidationID; combiner = before.combiner
+            fallback = before.fallback; uncombined = before.uncombined; heardHere = before.heardHere; heardOpen = before.heardOpen
+        }
+        // The field's edits belong to this review: none can be undone into the new one.
+        editor?.undoManager?.removeAllActions()
+        hearing = language
+        run(take)
+    }
+    /// Hearing it again stopped (Esc) or failed (`reason`): the review and the recording's language stay as they were.
+    private func keepReview(_ reason: String?) {
+        pipelineID = UUID(); hearing = nil
+        heardBefore?(); heardBefore = nil
+        problem = nil; notHeardAgain = reason; phase = .review
     }
     /// Most trusted first: the speaker's own fine-tuned models, then the fewest words wrong on dictations.
     private func ranked(_ inputs: [Transcript]) -> [Int] {
@@ -581,12 +660,19 @@ final class Dictation: ObservableObject {
         combineRoute = Combiner.route(method: method, directKey: direct)
         return try await Combiner.run(method: method, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: direct)
     }
-    private func labelled(_ inputs: [Transcript]) throws -> String {
+    /// The transcripts for the LLM; a dictation not heard as English also names its language, or the speaker's languages
+    /// for Mixed, and asks to keep every word as it was said (spec › Combining › Other languages).
+    private func labelled(_ inputs: [Transcript], language: String) throws -> String {
         let scores = try store.scores(models: inputs.map(\.model), fair: false, since: models.own.mapValues(\.created_at))
         // In model order, not the order they answered in, so the same take always asks the same thing.
-        let payload: [String: Any] = ["transcripts": inputs.sorted { $0.model < $1.model }.map { t -> [String: Any] in
+        var payload: [String: Any] = ["transcripts": inputs.sorted { $0.model < $1.model }.map { t -> [String: Any] in
             ["model": name(t.model), "dictation_wer": scores[t.model]?.wer.map { percent($0) } ?? "unavailable", "text": t.text ?? ""]
         }]
+        if language != Language.english {
+            let english = Locale(identifier: "en")
+            if language == Language.mixed { payload["languages"] = languages.map { Language.name($0, in: english) } } else { payload["language"] = Language.name(language, in: english) }
+            payload["note"] = "Keep every word in the language and script it was said in. Never translate."
+        }
         return String(data: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]), encoding: .utf8)!
     }
 
@@ -696,6 +782,7 @@ final class Dictation: ObservableObject {
     }
     func dismiss() {
         hidePanel?(); target.restoreFocus(); phase = .idle; recording = nil; consolidationID = nil; highlighted = nil; problem = nil; pipelineID = UUID()
+        hearing = nil; heardBefore = nil; notHeardAgain = nil
     }
     private func fail(_ reason: String) {
         // A late storage failure must not leave a newly opened microphone

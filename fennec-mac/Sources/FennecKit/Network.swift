@@ -71,10 +71,13 @@ public struct HTTP: Sendable {
 }
 
 public enum CloudSpeech {
-    public static func transcribe(_ model: Model, audio: URL, key: String, duration: Double, http: HTTP = HTTP()) async throws -> Inference {
+    /// `language`: the ISO 639-1 code it is asked in, or nil to send none (spec › Languages).
+    public static func transcribe(_ model: Model, audio: URL, language: String? = Language.english, key: String, duration: Double, http: HTTP = HTTP()) async throws -> Inference {
         guard model.provider == "openrouter", let slug = model.model, !slug.isEmpty else { throw FennecError("Cloud transcription requires an OpenRouter model.") }
         let started = Date(), bytes = try Data(contentsOf: audio, options: .mappedIfSafe)
-        let (raw, json) = try await http.json("https://openrouter.ai/api/v1/audio/transcriptions", headers: ["Authorization": "Bearer \(key)"], body: ["model": slug, "input_audio": ["data": bytes.base64EncodedString(), "format": "wav"], "language": "en"])
+        var body: [String: Any] = ["model": slug, "input_audio": ["data": bytes.base64EncodedString(), "format": "wav"]]
+        if let language { body["language"] = language }
+        let (raw, json) = try await http.json("https://openrouter.ai/api/v1/audio/transcriptions", headers: ["Authorization": "Bearer \(key)"], body: body)
         guard let text = json["text"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FennecError("OpenRouter returned no transcript.") }
         let usage = json["usage"] as? [String: Any] ?? [:]
         let cost = usage["cost"] as? Double ?? model.pricePerMinute.map { $0 * duration / 60 }

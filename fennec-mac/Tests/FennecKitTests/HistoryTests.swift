@@ -207,7 +207,7 @@ import Testing
         count = try f.store.recordings(includeClips: true, includeTestSets: true).count
         // The schema before Design 2.0: a for-training flag, no use and no To check.
         sql(f.root, """
-            ALTER TABLE recordings DROP COLUMN use; ALTER TABLE recordings DROP COLUMN to_check;
+            ALTER TABLE recordings DROP COLUMN use; ALTER TABLE recordings DROP COLUMN to_check; ALTER TABLE recordings DROP COLUMN language;
             ALTER TABLE recordings ADD COLUMN for_training INTEGER NOT NULL DEFAULT 1;
             UPDATE recordings SET for_training = 0 WHERE id IN ('\(scoring.id)', '\(test.id)');
             UPDATE recordings SET status = 'recovered' WHERE id = '\(recovered.id)';
@@ -226,6 +226,8 @@ import Testing
     #expect(sql(root, "SELECT use FROM recordings WHERE id = '\(ids[1])'") == ["scoring"])
     #expect(flag(ids[3]) == .recovered && flag(ids[4]) == .failed && flag(ids[5]) == nil && flag(ids[0]) == nil)
     #expect(all.first { $0.id == ids[0] }?.finalText == "send the report")
+    // Every earlier recording was English.
+    #expect(all.allSatisfy { $0.language == "en" })
 }
 
 @Test func suggestionsDictateThenTurnOnTrainAndTuneAndNotNowPostponesThem() {

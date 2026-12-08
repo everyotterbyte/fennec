@@ -78,7 +78,9 @@ public actor LocalModels {
             sherpas[model.id] = recognizer
         } else { throw FennecError("Unknown local model runtime.") }
     }
-    public func transcribe(_ model: Model, audio: URL) throws -> Inference {
+    /// `language`: the ISO 639-1 code it is asked in, or nil for none, which Whisper and Voxtral work out themselves;
+    /// Parakeet, Moonshine, Canary and SenseVoice are never asked another (spec › Languages).
+    public func transcribe(_ model: Model, audio: URL, language: String? = Language.english) throws -> Inference {
         guard whispers[model.id] != nil || sherpas[model.id] != nil || voxtrals[model.id] != nil else { throw FennecError("The model is not loaded. Check its status in Models.") }
         let file = try AVAudioFile(forReading: audio)
         guard file.processingFormat.sampleRate == 16_000, file.processingFormat.channelCount == 1 else { throw FennecError("Local models require processed 16 kHz mono audio.") }
@@ -98,15 +100,15 @@ public actor LocalModels {
             var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
             params.print_realtime = false; params.print_progress = false; params.print_timestamps = false; params.print_special = false
             params.no_context = true; params.n_threads = Int32(min(4, ProcessInfo.processInfo.activeProcessorCount))
-            let status = "en".withCString { language in params.language = language; return whisper_full(context, params, samples, Int32(samples.count)) }
+            let status = (language ?? "auto").withCString { language in params.language = language; return whisper_full(context, params, samples, Int32(samples.count)) }
             guard status == 0 else { throw FennecError("Whisper transcription failed (\(status)).") }
             text = (0..<whisper_full_n_segments(context)).compactMap { whisper_full_get_segment_text(context, $0).map(String.init(cString:)) }.joined()
         } else if let session = voxtrals[model.id] {
             var params = transcribe_run_params(); transcribe_run_params_init(&params)
-            let status = "en".withCString { language in
-                params.language = language
-                return transcribe_run(session, samples, Int32(samples.count), &params)
-            }
+            // No language: Voxtral works it out. The copy stays alive for the whole run.
+            let code = language.flatMap { strdup($0) }; defer { free(code) }
+            params.language = UnsafePointer(code)
+            let status = transcribe_run(session, samples, Int32(samples.count), &params)
             guard status == TRANSCRIBE_OK else {
                 throw FennecError("Voxtral transcription failed: \(String(cString: transcribe_status_string(Int32(bitPattern: status.rawValue)))). Audio is kept.")
             }
@@ -114,7 +116,7 @@ public actor LocalModels {
         } else if let recognizer = sherpas[model.id] {
             guard let stream = SherpaOnnxCreateOfflineStream(recognizer) else { throw FennecError("Could not create the model’s audio stream.") }
             defer { SherpaOnnxDestroyOfflineStream(stream) }
-            if model.model == "cohere" { SherpaOnnxOfflineStreamSetOption(stream, "language", "en") }
+            if model.model == "cohere", let language { SherpaOnnxOfflineStreamSetOption(stream, "language", language) }
             SherpaOnnxAcceptWaveformOffline(stream, 16_000, samples, Int32(samples.count)); SherpaOnnxDecodeOfflineStream(recognizer, stream)
             guard let result = SherpaOnnxGetOfflineStreamResult(stream) else { throw FennecError("The local model returned no result.") }
             defer { SherpaOnnxDestroyOfflineRecognizerResult(result) }

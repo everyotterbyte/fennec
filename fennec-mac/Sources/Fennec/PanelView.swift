@@ -31,7 +31,10 @@ struct PanelView: View {
 
     private var listening: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
-            Text(dictation.phase == .listening ? "Listening \(clock(dictation.elapsed))" : "Opening the microphone…").font(.status).accessibilityAddTraits(.isHeader)
+            HStack(spacing: Spacing.m) {
+                Text(dictation.phase == .listening ? "Listening \(clock(dictation.elapsed))" : "Opening the microphone…").font(.status).accessibilityAddTraits(.isHeader)
+                if dictation.languages.count > 1 { Spacer(); LanguageControl(dictation: dictation) }
+            }
             HStack(spacing: Spacing.l) {
                 RubyPortrait(seated: true, state: dictation.phase == .listening ? .listening : .waiting, level: dictation.levels.last ?? -60).frame(width: 104, height: 104).accessibilityHidden(true)
                 Waveform(levels: dictation.levels).frame(height: 56)
@@ -77,7 +80,9 @@ struct PanelView: View {
                     .font(.status).accessibilityAddTraits(.isHeader)
                 if let selected { InfoButton(reason(selected), label: "Why this word is marked") }
                 else if open > 0 { InfoButton(legend, label: "What the marks mean") }
+                if dictation.languages.count > 1 { Spacer(); HeardAs(dictation: dictation, language: dictation.heardAs).fixedSize() }
             }
+            if let reason = dictation.notHeardAgain { StatusLine(kind: .warning, text: "Couldn’t hear it again: \(reason)") }
             if dictation.fallback {
                 HStack(spacing: Spacing.s) {
                     StatusLine(kind: .warning, text: "\(dictation.combiner ?? "The LLM") didn’t answer. This is what most models agreed on.")
@@ -246,6 +251,57 @@ struct PanelView: View {
     private func replaceKey() {
         dictation.cancel()
         Navigate.to(.keys)
+    }
+}
+/// While listening, the dictation language (spec › Dictation panel › The language control): a segmented control with the
+/// focus, where Tab selects the next choice, around to the first again, ⇧Tab the one before, and ⌃Tab moves to the buttons.
+private struct LanguageControl: View {
+    @ObservedObject var dictation: Dictation
+    @FocusState private var focused: Bool
+    var body: some View {
+        let choices = dictation.languageChoices
+        Picker("Dictation language", selection: Binding(get: { dictation.language }, set: { dictation.language = $0 })) {
+            ForEach(choices, id: \.self) { Text(Language.name($0)).tag($0) }
+        }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("Dictation language")
+            .focusable().focused($focused).onAppear { focused = true }
+            // ⇧Tab arrives as the back-tab character.
+            .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")]) { press in
+                guard !press.modifiers.contains(.control), let i = choices.firstIndex(of: dictation.language) else { return .ignored }
+                let back = press.modifiers.contains(.shift) || press.key != .tab
+                dictation.language = choices[(i + (back ? choices.count - 1 : 1)) % choices.count]
+                return .handled
+            }
+    }
+}
+/// Review's "Heard as English" (spec › Review › Hearing it again): ⌘L or a click opens its menu of the choices, the
+/// current one ticked, and choosing another hears the dictation again. When ⌘L is the dictation shortcut it has no key.
+private struct HeardAs: NSViewRepresentable {
+    @ObservedObject var dictation: Dictation
+    let language: String
+    func makeCoordinator() -> Coordinator { Coordinator(dictation: dictation) }
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: true)
+        button.setAccessibilityLabel("Dictation language")
+        return button
+    }
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        let menu = NSMenu()
+        // A pull-down button shows its first item as its title.
+        menu.addItem(withTitle: "Heard as \(Language.name(language))", action: nil, keyEquivalent: "")
+        for code in dictation.languageChoices {
+            let item = menu.addItem(withTitle: Language.name(code), action: #selector(Coordinator.choose(_:)), keyEquivalent: "")
+            item.target = context.coordinator; item.representedObject = code; item.state = code == language ? .on : .off
+        }
+        button.menu = menu
+        let taken = GlobalShortcut.key == "l" && GlobalShortcut.flags == .command
+        button.keyEquivalent = taken ? "" : "l"; button.keyEquivalentModifierMask = .command
+        button.toolTip = taken ? "Hear it again as another language" : "Hear it again as another language · ⌘L"
+        button.setAccessibilityValue(Language.name(language))
+    }
+    final class Coordinator: NSObject {
+        let dictation: Dictation
+        init(dictation: Dictation) { self.dictation = dictation }
+        @MainActor @objc func choose(_ item: NSMenuItem) { if let code = item.representedObject as? String { dictation.hearAgain(as: code) } }
     }
 }
 /// A model's chip: its status glyph, name and latency or a short reason (style guide › Model chips).

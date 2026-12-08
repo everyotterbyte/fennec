@@ -11,7 +11,7 @@ import Testing
     let f = try AppFixture(cloud: ["fast", "slow"], local: ["here"])
     f.app.models.enabled = ["fast", "slow"]
     f.defaults.set("anthropic", forKey: DefaultsKey.combining)
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         try await Task.sleep(for: model.id == "fast" ? .milliseconds(10) : slow)
         return Inference(text: model.id == "fast" ? "Send the red report tomorrow." : "Send the blue report tomorrow.", latency: model.id == "fast" ? 0.01 : 0.3)
     }
@@ -122,7 +122,7 @@ import Testing
 
 @Test @MainActor func tabWalksTheMarksArrowsPreviewAndTheShortcutDoesNothingDuringReview() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _ in Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01) }
     f.app.combiningOverride = { _, _, _ in Inference(text: "Move the physio to Friday at ten.", latency: 0.01) }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
@@ -161,7 +161,7 @@ import Testing
 
 @Test @MainActor func aFailedModelDoesNotBlockSuccessfulReview() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _ in if model.id == "fast" { throw FennecError("Provider unavailable") }; return Inference(text: "Send report.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in if model.id == "fast" { throw FennecError("Provider unavailable") }; return Inference(text: "Send report.", latency: 0.01) }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
     #expect(try f.store.transcripts(take.id).count == 2)
@@ -172,7 +172,7 @@ import Testing
 @Test @MainActor func unreadyEnabledModelIsNotSilentlyOmitted() async throws {
     let f = try fixture(); defer { f.cleanup() }
     f.app.models.states["fast"] = "Needs key"
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         if model.id == "fast" { throw FennecError("Needs key") }
         return Inference(text: "Send report.", latency: 0.01)
     }
@@ -207,7 +207,7 @@ import Testing
 @Test @MainActor func offlineOrARejectedKeyOffersTheTextOfAModelOnThisMacUncombined() async throws {
     let f = try fixture(); defer { f.cleanup() }
     f.app.models.states["here"] = "Ready"; f.app.models.enabled.insert("here")
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         if model.id == "here" { return Inference(text: "Send the red report tomorrow.", latency: 0.01) }
         throw URLError(.notConnectedToInternet)
     }
@@ -223,7 +223,7 @@ import Testing
     f.app.cancel()
 
     f.app.models.enabled.remove("here")
-    f.app.inferenceOverride = { _, _ in throw ProviderStatus(code: 401) }
+    f.app.inferenceOverride = { _, _, _ in throw ProviderStatus(code: 401) }
     f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .error }
     #expect(f.app.problem == .keyRejected && f.app.heardHere == nil)
@@ -295,7 +295,7 @@ import Testing
 
 @Test @MainActor func aDictationKeepsTheLLMItAskedWhenSettingsChangeMeanwhile() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _ in Inference(text: model.id == "fast" ? "Move it to fry up." : "Move it to fry day.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in Inference(text: model.id == "fast" ? "Move it to fry up." : "Move it to fry day.", latency: 0.01) }
     f.app.combiningOverride = { [defaults = f.defaults] _, _, _ in
         defaults.set("consensus", forKey: DefaultsKey.combining)
         return Inference(text: "Move it to Friday.", latency: 0.01)

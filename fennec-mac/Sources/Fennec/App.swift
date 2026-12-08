@@ -191,7 +191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatus() {
         guard status != nil else { return }
         let phase = dictation.phase, needs = Need.all(dictation), next = dictation.suggestions.next?.item
-        let key = "\(phase)|\(needs)|\(String(describing: next))|\(updateWaiting)|\(GlobalShortcut.label)"
+        let choices = dictation.languages.count > 1 ? dictation.languageChoices : []
+        let key = "\(phase)|\(needs)|\(String(describing: next))|\(updateWaiting)|\(GlobalShortcut.label)|\(choices)|\(dictation.language)"
         guard key != lastStatus else { return }
         lastStatus = key
         let working = phase == .transcribing || phase == .combining
@@ -212,6 +213,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = add(title, action, key: GlobalShortcut.key, modifiers: GlobalShortcut.flags)
         if phase != .idle { _ = add("Cancel Dictation", #selector(cancelDictation), key: "\u{1b}", modifiers: []) }
         else { _ = add("Copy Last Dictation", #selector(copyLast), key: "c", modifiers: [.control, .command]).isEnabled = lastText != nil }
+        // Only when the speaker has a second language: the choices, the dictation language ticked.
+        if !choices.isEmpty {
+            let languages = NSMenu()
+            for code in choices {
+                let item = languages.addItem(withTitle: Language.name(code), action: #selector(dictateIn(_:)), keyEquivalent: "")
+                item.target = self; item.representedObject = code; item.state = code == dictation.language ? .on : .off
+            }
+            add("Dictate In", nil).submenu = languages
+        }
         // Unfinished Setup is already the first item while idle, so Needs you leaves it out then.
         let listed = finishSetup ? needs.filter { $0 != .setup } : needs
         if !listed.isEmpty {
@@ -243,6 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggle() { shortcutPressed() }
     @objc private func finishSetupChosen() { openSetup() }
     @objc private func cancelDictation() { dictation.cancel() }
+    @objc private func dictateIn(_ item: NSMenuItem) { if let code = item.representedObject as? String { dictation.language = code } }
     @objc private func copyLast() {
         guard let text = lastText else { return }
         PasteTarget.clipboard.clearContents(); PasteTarget.clipboard.setString(text, forType: .string)
@@ -501,6 +512,8 @@ enum DefaultsKey {
     static let serverURL = "serverURL", serverSession = "serverSession", serverClient = "serverClient"
     /// Settings › Fennec › Updates: the feed's nightly items are offered too.
     static let nightlyUpdates = "nightlyUpdates"
+    /// The speaker's languages besides English, in the order added, and the dictation language (spec › Languages).
+    static let languages = "languages", dictationLanguage = "dictationLanguage"
 }
 
 /// Sparkle's gentle reminders: Fennec has no Dock icon, so a scheduled update shows at once only in focus, otherwise as Update Fennec… in the menu.

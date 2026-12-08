@@ -178,7 +178,7 @@ private struct DictationRow: View {
                 else {
                     Text(take.displayStatus + (take.wordsFixed.map { $0 == 0 ? "" : " · \($0) word\($0 == 1 ? "" : "s") fixed" } ?? ""))
                     Spacer()
-                    if take.isApproved { Text(take.use.name) }
+                    if take.isApproved { Text(take.useName) }
                 }
             }.font(.meta).foregroundStyle(Palette.secondaryLabel)
         }.padding(.vertical, Spacing.xs).accessibilityElement(children: .combine)
@@ -209,10 +209,12 @@ struct UseHelp: View {
 struct UsePicker: View {
     let use: Use?
     let label: String
+    /// A dictation not heard as English reads For training later instead.
+    var later = false
     let set: (Use) -> Void
     var body: some View {
         Picker(label, selection: Binding(get: { use }, set: { if let value = $0 { set(value) } })) {
-            ForEach(Use.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
+            ForEach(Use.allCases, id: \.self) { Text($0 == .training && later ? "For training later" : $0.name).tag(Optional($0)) }
         }.pickerStyle(.segmented).labelsHidden().fixedSize().help("⌘L Left out on or off")
     }
 }
@@ -274,7 +276,7 @@ private struct DictationDetail: View {
                     HStack(spacing: Spacing.m) {
                         Text("Use this dictation").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel).fixedSize()
                         InfoButton(label: "About uses") { UseHelp() }
-                        UsePicker(use: take.use, label: "Use this dictation") { use in
+                        UsePicker(use: take.use, label: "Use this dictation", later: take.language != Language.english) { use in
                             do { try dictation.store.setUse([take.id], use); dictation.refreshHistory() } catch { failed(error.localizedDescription) }
                         }
                     }

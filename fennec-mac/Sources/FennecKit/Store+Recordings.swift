@@ -2,7 +2,8 @@ import Foundation
 import SQLite3
 
 extension Store {
-    public func beginRecording(microphone: Microphone, targetName: String, targetBundleID: String) throws -> Recording {
+    /// `language`: the dictation language; voice test takes and training speech are English.
+    public func beginRecording(microphone: Microphone, targetName: String, targetBundleID: String, language: String = Language.english) throws -> Recording {
         let id = UUID().uuidString
         let date = String(now().prefix(10))
         let path = "recordings/\(date)/\(id).wav"
@@ -11,9 +12,9 @@ extension Store {
         try run("INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?)",
                 [.text(microphone.uid), .text(microphone.name), .text(microphone.manufacturer), .text(microphone.transport)])
         try run("""
-            INSERT INTO recordings (id, path, created_at, device_uid, target_name, target_bundle_id, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'unreviewed')
-            """, [.text(id), .text(path), .text(now()), .text(microphone.uid), .text(targetName), .text(targetBundleID)])
+            INSERT INTO recordings (id, path, created_at, device_uid, target_name, target_bundle_id, status, language)
+            VALUES (?, ?, ?, ?, ?, ?, 'unreviewed', ?)
+            """, [.text(id), .text(path), .text(now()), .text(microphone.uid), .text(targetName), .text(targetBundleID), .text(language)])
         return try recordings(where: "r.id = ?", [.text(id)])[0]
     }
 
@@ -24,6 +25,11 @@ extension Store {
             """, [.number(Double(info.sampleRate)), .number(info.duration), .number(info.peakDB), .number(info.rmsDB),
                   .integer(info.clipped ? 1 : 0), .text(info.rmsDB < -40 ? "[\"very_quiet\"]" : "[]"),
                   .text(status.rawValue), .text(now()), error.map(Value.text) ?? .null, .text(id)])
+    }
+
+    /// The recording takes the language it was heard as.
+    public func setLanguage(_ id: String, _ language: String) throws {
+        try run("UPDATE recordings SET language = ? WHERE id = ?", [.text(language), .text(id)])
     }
 
     public func markCancelled(_ id: String) throws {
@@ -53,7 +59,7 @@ extension Store {
                 COALESCE((\(Self.newestFinal("text", of: "r.id"))),
                          (SELECT reference FROM accuracy_items a WHERE a.recording_id = r.id)), r.error,
                 (\(Self.newestFinal("outcome", of: "r.id"))), r.parent_recording_id, r.use, r.target_bundle_id = ?,
-                r.to_check, (SELECT c.text FROM finals f JOIN consolidations c ON c.id = f.consolidation_id WHERE f.recording_id = r.id ORDER BY f.id DESC LIMIT 1)
+                r.to_check, (SELECT c.text FROM finals f JOIN consolidations c ON c.id = f.consolidation_id WHERE f.recording_id = r.id ORDER BY f.id DESC LIMIT 1), r.language
             FROM recordings r JOIN devices d ON d.uid = r.device_uid
             WHERE \(filter)
             ORDER BY r.created_at DESC, r.rowid DESC
@@ -62,7 +68,7 @@ extension Store {
                       microphone: Self.string(row, 3), targetName: Self.string(row, 4), status: Recording.Status(rawValue: Self.string(row, 5)) ?? .unreviewed,
                       duration: sqlite3_column_double(row, 6), finalText: Self.optionalString(row, 7), error: Self.optionalString(row, 8), outcome: Self.optionalString(row, 9), parentID: Self.optionalString(row, 10),
                       use: Use(rawValue: Self.string(row, 11)) ?? .leftOut, toCheck: Self.optionalString(row, 13).flatMap(CheckReason.init),
-                      guess: Self.optionalString(row, 14), isTrainingSpeech: sqlite3_column_int(row, 12) != 0)
+                      guess: Self.optionalString(row, 14), isTrainingSpeech: sqlite3_column_int(row, 12) != 0, language: Self.string(row, 15))
         }
     }
 

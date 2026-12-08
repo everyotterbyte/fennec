@@ -90,6 +90,21 @@ struct SettingsView: View {
                         }
                     }
                     LabeledContent("Sounds") { Toggle("Play a sound when listening starts and stops", isOn: $soundCues).toggleStyle(.checkbox) }
+                    // English can't be removed; a language can be added when a model in use hears it (spec › Languages).
+                    LabeledContent("Languages") {
+                        VStack(alignment: .trailing, spacing: Spacing.s) {
+                            Text(Language.name(Language.english))
+                            ForEach(dictation.languages.dropFirst(), id: \.self) { code in
+                                HStack(spacing: Spacing.m) {
+                                    Text(Language.name(code))
+                                    Button("Remove") { dictation.removeLanguage(code) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Remove \(Language.name(code))")
+                                }
+                            }
+                            Menu("Add a language…") {
+                                ForEach(dictation.addableLanguages, id: \.self) { code in Button(Language.name(code)) { dictation.addLanguage(code) } }
+                            }.fixedSize().disabled(dictation.addableLanguages.isEmpty)
+                        }
+                    }
                 }
                 Section("Microphone") {
                     LabeledContent("Microphone") {

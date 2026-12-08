@@ -31,7 +31,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
 - `Sources/FennecKit/`: the library the tests exercise.
   - `Store.swift`: opening SQLite, the schema and its migrations, the query
     helpers and crash recovery. Its extensions: `Store+Recordings.swift`,
-    recordings (with their use and To check flag), transcripts, finals and
+    recordings (with their use, To check flag and language), transcripts, finals and
     older corrections; `Store+Scoring.swift`, results, scores, words you had
     to fix, the test sets and the speaker's models' held-out dictations; `Store+Export.swift`, the export, deletion and
     its journal; `Store+Server.swift`, a Fennec server session's takes and
@@ -46,8 +46,10 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `Suggestions.swift`: what is worth doing next (Dictate, Download, Turn
     on, Train, Tune) and its thresholds.
   - `Audio.swift`: WAV writing, resampling and processed audio.
-  - `Catalog.swift`, `TestSets.swift`: the bundled model catalog,
-    `.fennecmodel` packages, and the voice test's recorded sets.
+  - `Catalog.swift`, `TestSets.swift`: the bundled model catalog (with the
+    languages each model hears), `Language` (a dictation's language, the
+    choices and what a model is asked), `.fennecmodel` packages, and the
+    voice test's recorded sets.
   - `Keys.swift`: provider keys in the Keychain.
   - `LocalModels.swift`, `AppleTranscriber.swift`: the whisper.cpp,
     sherpa-onnx, transcribe.cpp and Apple Speech runtimes.
@@ -75,7 +77,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     `DefaultsKey` (every preference key), and `--check-installation`. `FoxIcon.swift`: the menu
     bar's fox. `Feedback.swift`: Report a Problem… and Suggest an Idea…, GitHub's
     issue forms with the diagnostics.
-  - `Dictation.swift`: the dictation flow: states, problems, combining,
+  - `Dictation.swift`: the dictation flow: states, problems, the speaker's
+    languages and the dictation language, hearing a dictation again, combining,
     walking, picking and undoing the review's marks, batches of past
     dictations, and the speaker's models run on their held-out dictations.
   - `DesignSystem.swift`: the style guide's colour (`Palette`), spacing,
@@ -104,7 +107,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     session, Finished and the speech card.
   - `Tune.swift`, `TuneViews.swift`: Tune: Start, Models to compare,
     Comparing and Results.
-  - `PanelView.swift`: the dictation panel: `PanelView` in every state,
+  - `PanelView.swift`: the dictation panel: `PanelView` in every state, the
+    language control (Listening's segmented control, Review's Heard as),
     `ModelChip` and the waveform. `SuggestionEditor.swift`: the review's
     text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
     for the marks' underlines and `LineClipView` for whole-line scrolling.
