@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Утре сутринта ще ходя на лекар, а после ще мина през аптеката.\",\"usage\":{\"cost\":0.000224888888888848,\"seconds\":3.6800000000000002}}",
+  "latency" : 2.2505910396575928,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

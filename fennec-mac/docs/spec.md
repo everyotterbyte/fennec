@@ -1668,7 +1668,7 @@ demand, never in CI, and nothing compares pixels. They live in
 the scenarios, `run.sh` and the cassettes.
 
 ```sh
-sh Scenarios/run.sh voice-test|dictation|training-speech --audio <folder> [--phrases N] [--speed 1] [--fault 402=audio/transcriptions] [--record]
+sh Scenarios/run.sh voice-test|dictation|training-speech|languages --audio <folder> [--phrases N] [--speed 1] [--fault 402=audio/transcriptions] [--record]
 sh Scenarios/run.sh train [--real-trainer]
 ```
 
@@ -1716,6 +1716,18 @@ cancelled while listening. Then the
 window: Home, Dictations with a dictation's detail and editing, Models as a
 table and a chart, and Settings to its end. `--phrases` is the number of
 dictations, 3 by default.
+
+**languages** is dictating in two languages after the same quick path:
+Settings with English alone, then Bulgarian added. Four takes, each
+started from the menu bar menu and copied: an English one as English; a
+Bulgarian one heard as English, then heard again as Bulgarian with ⌘L,
+which makes Bulgarian the dictation language; a mixed one, Tab while
+listening moving the control to Mixed; and, after the menu's Dictate In
+set English again, an English one heard again as Bulgarian and stopped
+with Esc. Then Dictations, with For training later on the two not heard
+as English, and Models. `--audio` holds the four takes in that order;
+the cassette's were made with ElevenLabs Multilingual v2 through
+OpenRouter's `/api/v1/audio/speech`.
 
 **training-speech** is Record training speech from Setup's Your model: the
 introduction, a kept take, one recorded again, one discarded, a skipped
@@ -1820,7 +1832,7 @@ show. The dictation's is cropped to the panel and Home's how it's made, and
 uses the second dictation, so it wants a run where a reading was picked there.
 
 The voice-test cassette holds OpenRouter's answers to the 50 test phrases;
-the dictation cassette its transcriptions and combining.
+the dictation and languages cassettes their transcriptions and combining.
 
 ## Acceptance criteria
 

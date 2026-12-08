@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Tomorrow morning she will go to the doctor, and then she will go to the pharmacy.\",\"usage\":{\"cost\":0.00040000000000000002,\"seconds\":4}}",
+  "latency" : 1.285378098487854,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

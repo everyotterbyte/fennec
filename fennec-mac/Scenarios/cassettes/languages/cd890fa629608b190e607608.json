@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"I'm going to the grocery store to pick up some bread and milk.\",\"usage\":{\"cost\":0.00008333333333333333,\"seconds\":3}}",
+  "latency" : 0.58873796463012695,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

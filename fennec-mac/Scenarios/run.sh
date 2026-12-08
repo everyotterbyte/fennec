@@ -16,7 +16,8 @@ case $scenario in
     dictation) test=DictationScenario/testDictation ;;
     training-speech) test=TrainingSpeechScenario/testTrainingSpeech ;;
     train) test=TrainScenario/testTrain ;;
-    *) echo "Usage: sh Scenarios/run.sh voice-test|dictation|training-speech --audio <folder> [--phrases N] [--speed S] [--fault STATUS=MATCH] [--record]
+    languages) test=LanguagesScenario/testLanguages ;;
+    *) echo "Usage: sh Scenarios/run.sh voice-test|dictation|training-speech|languages --audio <folder> [--phrases N] [--speed S] [--fault STATUS=MATCH] [--record]
        sh Scenarios/run.sh train [--real-trainer]   (FENNEC_SERVER_KEY set; fennec-server's Docker setup running)" >&2; exit 2 ;;
 esac
 server=${FENNEC_SERVER_URL:-http://127.0.0.1:3211} serverkey=${FENNEC_SERVER_KEY:-}
