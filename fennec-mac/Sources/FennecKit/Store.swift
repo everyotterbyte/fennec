@@ -39,10 +39,15 @@ public struct Recording: Identifiable, Sendable {
     public var guess: String?
     /// A take from Record training speech: For-training speech whose final text is the sentence read, never scored.
     public var isTrainingSpeech = false
+    /// What it was last heard as: an ISO 639-1 code, or Mixed (spec › Languages).
+    public var language = Language.english
     /// An approved dictation (pasted or copied) or training speech: the speaker's final text is its reference.
     public var isApproved: Bool { status == .approved && finalText != nil && parentID == nil }
-    /// Trained on: approved, For training and not to check.
-    public var trains: Bool { isApproved && use == .training && toCheck == nil }
+    /// Trained on: approved, For training, not to check and heard as English; one not heard as English waits for training
+    /// in other languages, treated as Left out everywhere.
+    public var trains: Bool { isApproved && use == .training && toCheck == nil && language == Language.english }
+    /// Sent to a Fennec server: trained on, or To check because the text was rewritten or the recording recovered.
+    public var sends: Bool { trains || (language == Language.english && (toCheck == .rewrote || toCheck == .recovered)) }
     /// Scores the models: trained on and not training speech.
     public var scores: Bool { trains && !isTrainingSpeech }
     public var displayStatus: String { finalText != nil ? (isTrainingSpeech ? "Kept" : outcome == "pasted" ? "Pasted" : "Copied") : status == .recovered ? "Recovered" : status == .cancelled ? "Cancelled" : error != nil ? "Failed" : "Unreviewed" }
@@ -67,6 +72,9 @@ public struct Recording: Identifiable, Sendable {
 public enum Use: String, Sendable, CaseIterable {
     case training, leftOut = "left_out"
     public var name: String { self == .training ? "For training" : "Left out" }
+    /// As Dictations names it for a dictation heard as `language`: For training reads For training later until training
+    /// hears that language (spec › Languages).
+    public func name(heardAs language: String) -> String { self == .training && language != Language.english ? "For training later" : name }
 }
 
 /// Why a dictation is to check (spec › To check): the models agree on something other than the pasted text, or a
@@ -244,6 +252,12 @@ public final class Store {
             try run("ALTER TABLE recordings ADD COLUMN parent_recording_id TEXT REFERENCES recordings(id)")
         }
         if !columns.contains("use") { try migrateUse(earlier: columns.contains("for_training")) }
+        // What each recording was heard as; every earlier one was English.
+        if !columns.contains("language") { try run("ALTER TABLE recordings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'") }
+        // What each answer was asked as, so a recording reads only the answers asked in its language; every earlier one was English.
+        if try !query("PRAGMA table_info(transcriptions)", row: { Self.string($0, 1) }).contains("language") {
+            try run("ALTER TABLE transcriptions ADD COLUMN language TEXT NOT NULL DEFAULT 'en'")
+        }
         // A final made from a fix on the server is versioned by that change's ID; every other final by its own ID.
         if try !query("PRAGMA table_info(finals)", row: { Self.string($0, 1) }).contains("text_version") {
             try run("ALTER TABLE finals ADD COLUMN text_version TEXT")

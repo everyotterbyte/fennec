@@ -7,7 +7,7 @@ import Testing
 @MainActor private func fixture() throws -> AppFixture {
     let f = try AppFixture(cloud: ["fast", "slow"], local: ["local"])
     f.app.models.enabled = ["fast", "slow"]
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         try await Task.sleep(for: .milliseconds(model.id == "fast" ? 10 : 100))
         return Inference(text: "hello world", latency: model.id == "fast" ? 0.1 : 0.2, cost: 0.001)
     }
@@ -57,7 +57,7 @@ private extension DataFixture {
     let f = try fixture(); defer { f.cleanup() }
     for _ in 0..<3 { _ = try f.approved() }
     let gate = BackfillGate()
-    f.app.inferenceOverride = { model, audio in
+    f.app.inferenceOverride = { model, audio, _ in
         if model.id == "slow" { await gate.wait() }
         else { gate.completedFast.insert(audio) }
         return Inference(text: "hello world", latency: 0.01)
@@ -79,7 +79,7 @@ private extension DataFixture {
     f.app.models.catalog = entries
     for model in entries { f.app.models.states[model.id] = "Ready" }
     let gate = BackfillGate()
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         gate.active[model.id, default: 0] += 1
         gate.peak = max(gate.peak, gate.active.values.reduce(0, +))
         #expect(gate.active[model.id] == 1)
@@ -127,7 +127,7 @@ private extension DataFixture {
     let plan = try f.app.backfillPlan(set: id, selected: ["slow"])
     #expect(plan.count == 2)
     let gate = BackfillGate()
-    f.app.inferenceOverride = { _, _ in await gate.wait(); return Inference(text: "hello world", latency: 0.1) }
+    f.app.inferenceOverride = { _, _, _ in await gate.wait(); return Inference(text: "hello world", latency: 0.1) }
     let task = Task { await f.app.backfill(plan) }
     try await wait { gate.waiting.count == 1 }
     f.app.cancelBackfill(); gate.open()
@@ -145,12 +145,12 @@ private extension DataFixture {
     _ = try f.store.addProcessed(recordingID: take.id, path: take.path, result: ProcessedAudio(duration: 0.2, pausesShortened: 0, noSpeech: false))
     #expect(try f.store.scores(models: ["fast"])["fast"]?.count == 0)
     let plan = try f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast"])
-    f.app.inferenceOverride = { _, _ in throw FennecError("Offline") }
+    f.app.inferenceOverride = { _, _, _ in throw FennecError("Offline") }
     await f.app.backfill(plan)
     #expect(try f.store.transcripts(take.id).first?.error?.contains("Offline") == true)
     #expect(try f.store.transcripts(take.id).count == 3)
     #expect(try f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast"]).count == 1)
-    f.app.inferenceOverride = { _, _ in Inference(text: "hello world", latency: 0.1) }
+    f.app.inferenceOverride = { _, _, _ in Inference(text: "hello world", latency: 0.1) }
     await f.app.backfill(plan)
     #expect(try f.store.transcripts(take.id).count == 4)
     #expect(try f.store.scores(models: ["fast"])["fast"]?.wer == 0)

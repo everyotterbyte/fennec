@@ -61,9 +61,24 @@ private func entry(_ provider: String, _ id: String) throws -> Model {
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-only-key")
             let json = try JSONSerialization.jsonObject(with: body(request)) as! [String: Any]
             #expect(json["model"] as? String == model.model)
-            #expect(json["language"] as? String == "en")
+            // With English alone, exactly the request before languages (spec › Languages).
+            #expect(Set(json.keys) == ["model", "input_audio", "language"] && json["language"] as? String == "en")
             #expect((json["input_audio"] as? [String: String]) == ["format": "wav", "data": "AQID"])
         }
+    }
+    @Test func aDictationInAnotherLanguageAsksItOrNoneForMixed() async throws {
+        let model = try entry("openrouter", "lab/model")
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data([1, 2, 3]).write(to: audio); defer { try? FileManager.default.removeItem(at: audio) }
+        var sent: [[String: Any]] = []
+        for language in ["bg", nil] as [String?] {
+            ProviderProtocol.state.reset([.init(status: 200, body: "{\"text\":\"zdravei\"}")])
+            _ = try await CloudSpeech.transcribe(model, audio: audio, language: language, key: "test-only-key", duration: 1, http: mockHTTP())
+            let request = try #require(ProviderProtocol.state.all().first)
+            sent.append(try #require(JSONSerialization.jsonObject(with: body(request)) as? [String: Any]))
+        }
+        #expect(sent[0]["language"] as? String == "bg")
+        #expect(Set(sent[1].keys) == ["model", "input_audio"])
     }
     @Test func transcriptionPricesUseTheirActualUnitsAndEmptyRepliesFail() async throws {
         let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

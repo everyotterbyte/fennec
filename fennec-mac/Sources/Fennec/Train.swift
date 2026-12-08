@@ -191,7 +191,7 @@ final class Train: ObservableObject {
 
     /// What Start would send, read from Dictations: how many and how long.
     var sendable: (count: Int, seconds: Double) {
-        let takes = dictation.history.filter { $0.trains || $0.toCheck == .rewrote || $0.toCheck == .recovered }
+        let takes = dictation.history.filter(\.sends)
         return (takes.count, takes.reduce(0) { $0 + $1.duration })
     }
     /// A session is active: started (Preparing included) and not over.

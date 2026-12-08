@@ -20,7 +20,9 @@
     "family": "voxtral-small",
     "source": "https://openrouter.ai/mistralai/voxtral-small-transcribe-3-0",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.004000002
+    "pricePerMinute": 0.004000002,
+    "languages": ["en", "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "es", "et", "fa", "fi", "fr", "gu", "hi", "hu", "id", "is", "it", "ja", "km", "kn", "ko", "lb", "lt", "lv", "mk", "ml", "mr", "ms", "mt", "my", "nl", "no", "or", "pa", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "ta", "te", "th", "tl", "tr", "uk", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:mistralai/voxtral-mini-transcribe-3-0",
@@ -32,7 +34,9 @@
     "family": "voxtral-mini",
     "source": "https://openrouter.ai/mistralai/voxtral-mini-transcribe-3-0",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.003499998
+    "pricePerMinute": 0.003499998,
+    "languages": ["en", "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "es", "et", "fa", "fi", "fr", "gu", "hi", "hu", "id", "is", "it", "ja", "km", "kn", "ko", "lb", "lt", "lv", "mk", "ml", "mr", "ms", "mt", "my", "nl", "no", "or", "pa", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "ta", "te", "th", "tl", "tr", "uk", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:assemblyai/universal-3-6-pro",
@@ -44,7 +48,9 @@
     "family": "universal-pro",
     "source": "https://openrouter.ai/assemblyai/universal-3-6-pro",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.004999998
+    "pricePerMinute": 0.004999998,
+    "languages": ["en", "af", "ar", "ca", "da", "de", "es", "et", "fa", "fi", "fr", "gl", "he", "hi", "it", "ja", "ko", "mr", "nl", "nn", "no", "pt", "ro", "ru", "sv", "tr", "ur", "vi", "xh", "zh", "zu"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:elevenlabs/scribe-v2",
@@ -56,7 +62,9 @@
     "family": "scribe",
     "source": "https://openrouter.ai/elevenlabs/scribe-v2",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0036666666666659996
+    "pricePerMinute": 0.0036666666666659996,
+    "languages": ["en", "af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "fa", "ff", "fi", "fr", "ga", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "ig", "is", "it", "ja", "jv", "ka", "kk", "km", "kn", "ko", "ku", "ky", "lb", "lg", "ln", "lo", "lt", "lv", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "no", "ny", "oc", "or", "pa", "pl", "ps", "pt", "ro", "ru", "sd", "si", "sk", "sl", "sn", "so", "sr", "sv", "sw", "ta", "te", "tg", "th", "tr", "uk", "ur", "uz", "vi", "wo", "xh", "zh", "zu"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:elevenlabs/scribe-v2-medical",
@@ -68,7 +76,9 @@
     "family": "scribe",
     "source": "https://openrouter.ai/elevenlabs/scribe-v2-medical",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0036666666666659996
+    "pricePerMinute": 0.0036666666666659996,
+    "languages": ["en", "af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "fa", "ff", "fi", "fr", "ga", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "ig", "is", "it", "ja", "jv", "ka", "kk", "km", "kn", "ko", "ku", "ky", "lb", "lg", "ln", "lo", "lt", "lv", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "no", "ny", "oc", "or", "pa", "pl", "ps", "pt", "ro", "ru", "sd", "si", "sk", "sl", "sn", "so", "sr", "sv", "sw", "ta", "te", "tg", "th", "tr", "uk", "ur", "uz", "vi", "wo", "xh", "zh", "zu"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:google/gemini-3.5-transcribe",
@@ -80,7 +90,9 @@
     "source": "https://openrouter.ai/google/gemini-3.5-transcribe",
     "checkedAt": "2026-10-22",
     "inputTokenPrice": 2e-06,
-    "outputTokenPrice": 1.2e-05
+    "outputTokenPrice": 1.2e-05,
+    "languages": ["en", "af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "da", "de", "el", "es", "et", "fa", "fi", "fr", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "is", "it", "ja", "jv", "ka", "kk", "km", "kn", "ko", "ky", "ln", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "mt", "my", "nb", "ne", "nl", "or", "pa", "pl", "pt", "ro", "ru", "sd", "sk", "sl", "sr", "sv", "sw", "te", "tg", "th", "tr", "uk", "uz", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:fish-audio/transcribe-1-pro",
@@ -104,7 +116,9 @@
     "family": "universal-pro",
     "source": "https://openrouter.ai/assemblyai/universal-3-5-pro",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.004999998
+    "pricePerMinute": 0.004999998,
+    "languages": ["en", "ar", "da", "de", "es", "fi", "fr", "he", "hi", "it", "ja", "nl", "no", "pt", "sv", "tr", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:meta/muse-voice-transcribe-1.0",
@@ -127,7 +141,9 @@
     "family": "mai-transcribe",
     "source": "https://openrouter.ai/microsoft/mai-transcribe-2",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0016666666666666668
+    "pricePerMinute": 0.0016666666666666668,
+    "languages": ["en", "af", "ar", "as", "az", "bg", "bn", "bs", "ca", "cs", "da", "de", "el", "es", "et", "fa", "fi", "fr", "gl", "gu", "he", "hi", "hu", "hy", "id", "is", "it", "ja", "kk", "kn", "ko", "lt", "lv", "mk", "ml", "mr", "ms", "nb", "ne", "nl", "or", "pa", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
@@ -138,7 +154,9 @@
     "lab": "NVIDIA",
     "source": "https://openrouter.ai/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0001998
+    "pricePerMinute": 0.0001998,
+    "languages": ["en", "ar", "bg", "cs", "da", "de", "es", "et", "fi", "fr", "hi", "hr", "hu", "it", "ja", "ko", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sv", "tr", "uk", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:mistralai/voxtral-small-24b-2507-stt",
@@ -150,7 +168,9 @@
     "family": "voxtral-small",
     "source": "https://openrouter.ai/mistralai/voxtral-small-24b-2507-stt",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.003
+    "pricePerMinute": 0.003,
+    "languages": ["en", "de", "es", "fr", "hi", "it", "nl", "pt"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:mistralai/voxtral-mini-3b-2507",
@@ -162,7 +182,9 @@
     "family": "voxtral-mini",
     "source": "https://openrouter.ai/mistralai/voxtral-mini-3b-2507",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.001000002
+    "pricePerMinute": 0.001000002,
+    "languages": ["en", "de", "es", "fr", "hi", "it", "nl", "pt"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:qwen/qwen3-asr-1.7b",
@@ -173,7 +195,9 @@
     "lab": "Qwen",
     "source": "https://openrouter.ai/qwen/qwen3-asr-1.7b",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.00045
+    "pricePerMinute": 0.00045,
+    "languages": ["en", "ar", "cs", "da", "de", "el", "es", "fa", "fi", "fr", "hi", "hu", "id", "it", "ja", "ko", "mk", "ms", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:qwen/qwen3-asr-0.6b",
@@ -184,7 +208,9 @@
     "lab": "Qwen",
     "source": "https://openrouter.ai/qwen/qwen3-asr-0.6b",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0001998
+    "pricePerMinute": 0.0001998,
+    "languages": ["en", "ar", "cs", "da", "de", "el", "es", "fa", "fi", "fr", "hi", "hu", "id", "it", "ja", "ko", "mk", "ms", "nl", "pl", "pt", "ro", "ru", "sv", "th", "tr", "vi", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:openai/gpt-transcribe",
@@ -230,7 +256,8 @@
     "lab": "Deepgram",
     "source": "https://openrouter.ai/deepgram/nova-3",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.004300000000002
+    "pricePerMinute": 0.004300000000002,
+    "languages": ["en", "af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "dv", "el", "es", "et", "eu", "fa", "fi", "fr", "fy", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "kn", "ko", "ks", "ky", "lg", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "ne", "nl", "no", "nr", "or", "pa", "pl", "ps", "pt", "ro", "ru", "rw", "sd", "si", "sk", "sl", "sq", "sr", "sv", "sw", "ta", "te", "th", "tl", "tn", "tr", "ug", "uk", "ur", "uz", "ve", "vi", "yo", "zh", "zu"]
   },
   {
     "id": "openrouter:microsoft/mai-transcribe-1.5",
@@ -253,7 +280,9 @@
     "lab": "NVIDIA",
     "source": "https://openrouter.ai/nvidia/parakeet-tdt-0.6b-v3",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0015
+    "pricePerMinute": 0.0015,
+    "languages": ["en", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:mistralai/voxtral-mini-transcribe",
@@ -265,7 +294,9 @@
     "family": "voxtral-mini",
     "source": "https://openrouter.ai/mistralai/voxtral-mini-transcribe",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.003
+    "pricePerMinute": 0.003,
+    "languages": ["en", "ar", "de", "es", "fr", "hi", "it", "ja", "ko", "nl", "pt", "ru", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:google/chirp-3",
@@ -276,7 +307,9 @@
     "lab": "Google",
     "source": "https://openrouter.ai/google/chirp-3",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.01600000000002
+    "pricePerMinute": 0.01600000000002,
+    "languages": ["en", "af", "am", "ar", "as", "az", "bg", "bn", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fr", "gl", "gu", "ha", "he", "hi", "hr", "hu", "hy", "id", "is", "it", "ja", "jv", "ka", "kk", "km", "kn", "ko", "ky", "lb", "lo", "lt", "lv", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "no", "or", "pa", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sr", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "wo", "xh", "yo", "zu"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:openai/gpt-4o-mini-transcribe",
@@ -300,7 +333,9 @@
     "family": "whisper",
     "source": "https://openrouter.ai/openai/whisper-large-v3",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.00045
+    "pricePerMinute": 0.00045,
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:openai/whisper-large-v3-turbo",
@@ -312,7 +347,9 @@
     "family": "whisper",
     "source": "https://openrouter.ai/openai/whisper-large-v3-turbo",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0001998
+    "pricePerMinute": 0.0001998,
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:openai/whisper-1",
@@ -324,7 +361,9 @@
     "family": "whisper",
     "source": "https://openrouter.ai/openai/whisper-1",
     "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.006
+    "pricePerMinute": 0.006,
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "openrouter:openai/gpt-4o-transcribe",
@@ -354,7 +393,9 @@
       "bytes": 1081140203,
       "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
       "file": "ggml-model.bin"
-    }
+    },
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "whisper-large-v3-turbo-q5_0",
@@ -371,7 +412,9 @@
       "bytes": 574041195,
       "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
       "file": "ggml-model.bin"
-    }
+    },
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "whisper-large-v3-turbo",
@@ -388,7 +431,9 @@
       "bytes": 1624555275,
       "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
       "file": "ggml-model.bin"
-    }
+    },
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "whisper-large-v3",
@@ -405,7 +450,9 @@
       "bytes": 3095033483,
       "sha256": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
       "file": "ggml-model.bin"
-    }
+    },
+    "languages": ["en", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "zh"],
+    "withoutLanguage": true
   },
   {
     "id": "whisper-small.en",
@@ -457,7 +504,8 @@
       "bytes": 1699791751,
       "sha256": "bd582588d50685a795dcd2807ab77e11361b8312d96c53884682def45ab4206d",
       "file": "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01"
-    }
+    },
+    "languages": ["en", "ar", "de", "el", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"]
   },
   {
     "id": "parakeet-tdt-0.6b-v3",
@@ -475,7 +523,9 @@
       "bytes": 487170055,
       "sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf",
       "file": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
-    }
+    },
+    "languages": ["en", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"],
+    "withoutLanguage": true
   },
   {
     "id": "parakeet-tdt-0.6b-v2",
@@ -601,6 +651,8 @@
       "bytes": 2984721056,
       "sha256": "3a6717aa8f8989108d260cbd237584289eec43cc987e10133c33643515936205",
       "file": "model.gguf"
-    }
+    },
+    "languages": ["en", "de", "es", "fr", "hi", "it", "nl", "pt"],
+    "withoutLanguage": true
   }
 ]

@@ -107,12 +107,13 @@ struct DictationsView: View {
     private var several: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
             Text("\(selected.count) dictations selected").font(.windowTitle).accessibilityAddTraits(.isHeader)
-            let uses = Set(selected.map(\.use))
+            let uses = Set(selected.map(\.use)), names = selected.map { $0.use.name(heardAs: $0.language) }
             HStack(spacing: 6) {
                 Text("Use these dictations").font(.system(size: 15))
                 InfoButton(label: "About uses") {
-                    if uses.count > 1 {
-                        Text(Use.allCases.compactMap { use in let n = selected.count { $0.use == use }; return n == 0 ? nil : "\(n) \(n == 1 ? "is" : "are") \(use.name)" }.joined(separator: ", ") + ". Choosing one sets all \(selected.count).")
+                    if Set(names).count > 1 {
+                        let order = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+                        Text(order.map { name in let n = names.count { $0 == name }; return "\(n) \(n == 1 ? "is" : "are") \(name)" }.joined(separator: ", ") + ". Choosing one sets all \(selected.count).")
                     }
                     UseHelp()
                 }
@@ -178,7 +179,7 @@ private struct DictationRow: View {
                 else {
                     Text(take.displayStatus + (take.wordsFixed.map { $0 == 0 ? "" : " · \($0) word\($0 == 1 ? "" : "s") fixed" } ?? ""))
                     Spacer()
-                    if take.isApproved { Text(take.use.name) }
+                    if take.isApproved { Text(take.use.name(heardAs: take.language)) }
                 }
             }.font(.meta).foregroundStyle(Palette.secondaryLabel)
         }.padding(.vertical, Spacing.xs).accessibilityElement(children: .combine)
@@ -209,10 +210,12 @@ struct UseHelp: View {
 struct UsePicker: View {
     let use: Use?
     let label: String
+    /// What the dictation was heard as: one not heard as English reads For training later.
+    var heardAs = Language.english
     let set: (Use) -> Void
     var body: some View {
         Picker(label, selection: Binding(get: { use }, set: { if let value = $0 { set(value) } })) {
-            ForEach(Use.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
+            ForEach(Use.allCases, id: \.self) { Text($0.name(heardAs: heardAs)).tag(Optional($0)) }
         }.pickerStyle(.segmented).labelsHidden().fixedSize().help("⌘L Left out on or off")
     }
 }
@@ -274,7 +277,7 @@ private struct DictationDetail: View {
                     HStack(spacing: Spacing.m) {
                         Text("Use this dictation").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel).fixedSize()
                         InfoButton(label: "About uses") { UseHelp() }
-                        UsePicker(use: take.use, label: "Use this dictation") { use in
+                        UsePicker(use: take.use, label: "Use this dictation", heardAs: take.language) { use in
                             do { try dictation.store.setUse([take.id], use); dictation.refreshHistory() } catch { failed(error.localizedDescription) }
                         }
                     }

@@ -132,7 +132,7 @@ enum Gallery {
             for model in cloud { dictation.models.states[model.id] = "Ready" }
             dictation.keyChecked(.works(left: nil))
             // The models never answer, so Comparing stays on the dictation after the last one they heard.
-            dictation.inferenceOverride = { _, _ in try await Task.sleep(for: .seconds(3_600)); throw CancellationError() }
+            dictation.inferenceOverride = { _, _, _ in try await Task.sleep(for: .seconds(3_600)); throw CancellationError() }
             for i in 0..<24 {
                 let take = try store.beginRecording(microphone: microphone, targetName: "Notes", targetBundleID: "gallery"), text = phrases[i % phrases.count].text
                 let processed = try finish(store, take, seconds: 50)
@@ -174,8 +174,14 @@ enum Gallery {
             ("imported:fennec-v1", "Fennec v1", "local", 0.9), ("scribe", "Scribe v2", "cloud", 1.1), ("universal", "Universal-3.5 Pro", "cloud", 1.4),
             ("mai", "MAI-Transcribe 2", "cloud", 1.9), ("voxtral", "Voxtral Small", "cloud", 2.3), ("gpt", "GPT-6 Transcribe", "cloud", 1.6),
             ("parakeet", "Parakeet TDT 1.1", "local", 0.4), ("nova", "Nova-4", "cloud", 0.8), ("whisper", "Whisper large-v3 turbo", "local", 1.2)]
-        let entries = try JSONDecoder().decode([Model].self, from: JSONSerialization.data(withJSONObject: examples.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "provider": "fennec-gallery"] }))
+        // Two of them hear Bulgarian too, and can be sent no language.
+        let entries = try JSONDecoder().decode([Model].self, from: JSONSerialization.data(withJSONObject: examples.map { example -> [String: Any] in
+            var entry: [String: Any] = ["id": example.id, "name": example.name, "kind": example.kind, "provider": "fennec-gallery"]
+            if ["scribe", "whisper"].contains(example.id) { entry["languages"] = ["en", "bg"]; entry["withoutLanguage"] = true }
+            return entry
+        }))
         let dictation = try Dictation(store: Store(root: root), models: Models(root: root, entries: entries, defaults: defaults, prepareAtLaunch: false), defaults: defaults)
+        dictation.models.enabled = Set(entries.map(\.id))
         let review = "Can we move the physio appointment to Friday at half past ten?"
         let heard = ["Can we move the physio appointment to fry up at half past ten", "Can we move the physio appointment to fry up at half past ten?",
                      "Can we move the fizzy oh appointment to fry day at half past ten?", "Can we move the fizzy oh appointment to fry up at half passed ten?"]
@@ -186,7 +192,10 @@ enum Gallery {
         func reset(_ phase: Dictation.Phase) {
             dictation.phase = phase; dictation.problem = nil; dictation.heardHere = nil; dictation.fallback = false; dictation.uncombined = false; dictation.heardOpen = false
             dictation.review("", marks: []); dictation.highlighted = nil; dictation.message = ""; dictation.combiner = "GPT-6 Luna"
+            defaults.removeObject(forKey: DefaultsKey.languages)
         }
+        /// The speaker has added Bulgarian, so the language control shows.
+        func bulgarian() { defaults.set(["bg"], forKey: DefaultsKey.languages) }
         func listening(quiet: Bool) {
             reset(.listening); dictation.elapsed = 12
             dictation.levels = (0..<129).map { (i: Int) -> Double in
@@ -234,7 +243,8 @@ enum Gallery {
             screen("16-no-microphone") { problem(.microphone, here: false) }, screen("17-offline") { problem(.offline) },
             screen("18-offline-no-model-here") { problem(.offline, here: false) }, screen("19-key-rejected") { problem(.keyRejected) },
             screen("20-no-credit") { problem(.noCredit) },
-            screen("21-copied") { reset(.copied); dictation.text = review; dictation.message = "Copied. Press ⌘V where you want it." }
+            screen("21-copied") { reset(.copied); dictation.text = review; dictation.message = "Copied. Press ⌘V where you want it." },
+            screen("22-listening-language") { listening(quiet: false); bulgarian() }, screen("23-review-language") { reviewing(review, heard: heard); bulgarian() }
         ]
     }
     /// The Fennec window's screens on the Design 2.0 prototype's example dictations, in an empty
