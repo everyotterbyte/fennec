@@ -26,6 +26,10 @@ What is open, by project. Not in priority order.
     instead of the error.
   - Home's "Dictations pasted" bar counts copied dictations too. The spec says
     that is intended; decide whether it is.
+  - Hearing a dictation again in another language, stopped with Esc, keeps
+    the answers that came back; hearing it again later in that language
+    successfully can mix them with the new answers in its scores, detail and
+    export. Answers need to know which run they belong to.
   - The review's marks have no scenario yet: the dictation scenario's three
     takes leave no marks.
   - `ServerTests.aSentDictationDeletedInFennecIsWithdrawn` sometimes fails on
