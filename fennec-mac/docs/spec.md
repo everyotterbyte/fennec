@@ -88,9 +88,8 @@ idle ──⌃R──▶ listening ──⌃R──▶ transcribing, then combin
 3. **Hotkey again.** The WAV is finished, pauses are cut and the processed
    audio goes to every enabled model that hears the dictation's
    [languages](#languages).
-4. **Transcribing, then combining**, in one view. One chip per enabled
-   model, grouped Yours, On this Mac and Cloud: waiting, running, skipped
-   (it doesn't hear the dictation's [language](#languages)), done (with
+4. **Transcribing, then combining**, in one view. One chip per model
+   asked, grouped Yours, On this Mac and Cloud: waiting, running, done (with
    latency) or failed (with a short reason). **Don't wait**, available once
    one model has finished, combines what has finished so far; models still
    running finish in the background and are stored, but don't change this
@@ -129,7 +128,7 @@ Suggestions never badge it. Its menu:
   went to the wrong place.
 - **Dictate In**, only when the speaker has a second
   [language](#languages): a submenu with each of them and **Mixed**, the
-  dictation language ticked, and one no model in use hears dimmed.
+  dictation language ticked.
 - When something is due, a short section: under **Needs you**, one item per
   problem that opens its fix (Finish Setup…, left out while the first item
   offers it; Allow the Microphone…,
@@ -351,8 +350,7 @@ Problems, each with **Close** Esc:
 
 **The language control.** When the speaker has a second
 [language](#languages), the status line of Listening and of Review ends with
-it; with English alone it never shows. A language no model in use hears is
-there but can't be chosen.
+it; with English alone it never shows.
 
 - **Listening:** a segmented control with each language and **Mixed**, the
   dictation language selected. It has the focus: Tab selects the next
@@ -421,24 +419,17 @@ The final is stored with whichever guess was shown at Paste.
 
 <a id="hearing-it-again"></a>**Hearing it again.** ⌘L or a click opens the
 pop-up button's menu of the speaker's languages and **Mixed**, the current
-one ticked; while it is open the arrow keys and Return are the menu's.
-Nothing runs until another one is chosen. Then the same processed audio goes
-to the speech models again, each asked as [that language](#languages) has it.
-A model is not asked again when it already has a successful answer to the
-same request for this audio, or is still working on one: that answer is
-used. A model that failed is asked again. The panel shows "Transcribing…"
-and the chips as for a first run, with **Don't wait** once an answer is in,
-a reused one included; Esc stops it and returns to the review as it was, and
-answers still arriving are stored. The new guess then replaces the review as
-a whole, and ⌘Z brings back the earlier review as a whole (text, marks,
-edits, picks and language), sending nothing. If no model answers, the review
-stays as it was and the status line says "Couldn't hear it again: <reason>"
-with the warning glyph. It can be used as often as needed, though not while
-"Combining with context…" shows. Try again with context stays once for the
-dictation, and sends the transcripts, LLM and route of the guess shown. When
-the dictation shortcut is ⌘L the button has no key and is reached with
+one ticked; nothing runs until another one is chosen. Then the same
+processed audio goes to the speech models again, as
+[that language](#languages) has it, and the panel shows "Transcribing…" as
+for a first run. The new guess replaces the review as a whole, and the
+earlier one doesn't come back with ⌘Z: to go back, choose the earlier
+language again. Esc while it runs, or no model answering ("Couldn't hear it
+again: <reason>" in the status line, with the warning glyph), leaves the
+review and its language as they were. It can be used as often as needed.
+When the dictation shortcut is ⌘L the button has no key and is reached with
 ⌃Tab. A text reviewed uncombined from a problem has no button; **Run the
-models and review** has it, starting from the recording's languages.
+models and review** has it.
 
 Every marked word, its kind and the readings offered are stored with the
 final text, with its outcome: *kept* (Keep or Tab while it was selected),
@@ -587,9 +578,7 @@ speaker's own model, in one table.
   - The speaker's own model is a row like any other, marked Yours.
 - **Details:** clicking a row opens its details under it: On your
   dictations, Learned from (for the speaker's model: minutes, date, base),
-  Needs (disk and memory), From (lab, licence, source) and Price; when the
-  speaker has a second [language](#languages), Hears (which of the speaker's
-  languages); for models
+  Needs (disk and memory), From (lab, licence, source) and Price; for models
   on this Mac, **Remove the download…** (or **Remove this model…**).
   Readiness and errors are in the details too. For a model from a Fennec
   server with held-out dictations, once its score counts one of them, On
@@ -791,9 +780,7 @@ One page, grouped:
   keys, or Esc to keep the old ones), Text size (S, M, L, XL, with a sample),
   Sounds, and Languages: English, which can't be removed, then the ones the
   speaker added, each with **Remove**, and **Add a language…**, a pop-up of
-  the [languages](#languages) a catalog model hears, by name. A language no
-  model in use hears has the warning glyph, an ⓘ saying so and **Choose
-  models…**, which opens Models.
+  the [languages](#languages) a model in use hears, by name.
 - **Microphone:** the picker and its permission (**Allow the microphone…**).
 - **Pasting:** Paste at the cursor, allowed or **Open System Settings…**,
   refreshed when Fennec becomes active again.
@@ -1008,43 +995,26 @@ language. With English alone nothing here shows, and every request is what
 it was before languages.
 
 - **The dictation language** is what the next dictation is heard as: one of
-  the speaker's languages, or **Mixed**, all of them, for a dictation that
-  mixes them or could be any. It starts as English, is kept between
-  dictations and launches, and changes the moment the speaker chooses: in
+  the speaker's languages, or **Mixed**, for a dictation that mixes them or
+  could be any. It starts as English, is kept between dictations and
+  launches, and changes the moment the speaker chooses, pasted or not: in
   the menu's **Dictate In**, in the panel while listening, or by
-  [hearing a dictation again](#hearing-it-again) in Review, whether or not
-  that dictation is then pasted; undoing a rerun puts it back. A choice made
-  under **Run the models and review** is about an old recording and leaves
-  it alone. Nothing works the language out by itself yet.
-- **A language no model in use hears** can be added but not chosen, in the
-  menu or the panel, until one does; Mixed leaves it out. So a dictation
-  always has a model to hear it. Removing a language, or turning off the
-  last model that hears it, puts the dictation language back to English
-  when it was that language; a dictation in progress keeps its own.
-- **A dictation's languages** are stored with its recording: the dictation
-  language at the hotkey, then whatever it was last heard as, however the
-  dictation ends (Paste, Copy, Cancel, or a crash). Recordings from before
-  languages are English. A voice test take and training speech are always
-  English, whatever the dictation language.
+  [hearing a dictation again](#hearing-it-again). Nothing works the
+  language out by itself yet.
+- **A choice no model in use can hear** is dimmed, in the menu and the
+  panel: a language after its last model is turned off, or Mixed with no
+  model that can be sent no language. If it was the dictation language,
+  that goes back to English.
+- **A dictation's languages** are stored with its recording: what it was
+  last heard as, however the dictation ends. Recordings from before
+  languages are English, as are voice test takes and training speech,
+  whatever the dictation language.
 - **What a model is asked.** Each model in the [catalog](#catalog) lists the
-  languages it hears, and whether it can be sent no language. For one
-  dictation:
-
-  | The dictation is | A model that hears | Is asked |
-  |---|---|---|
-  | one language | it | in that language |
-  | one language | not it | nothing |
-  | Mixed | only one of its languages | in that language |
-  | Mixed | several of them, and can be sent no language | with no language |
-  | Mixed | several of them, and must be told one | nothing |
-
-  A model that is asked nothing doesn't run: its chip says skipped, with
-  why. Parakeet takes no language and is never told one. A model sent no
-  language may still settle on one for the whole recording, which is one
-  reason several models hear it. The language asked is stored with each
-  transcription, and a dictation's guess, marks, detail and scores use each
-  model's newest successful answer that was asked as the dictation's
-  languages have it.
+  languages it hears, and whether it can be sent no language. A dictation
+  in one language goes to the models in use that hear it, asked in that
+  language. A Mixed dictation goes to the models in use that can be sent no
+  language, with none. The others don't run and have no chip. The language
+  asked is stored with each transcription.
 - **English only for now.** A dictation *counts as English* when its
   languages are English alone. One that doesn't is kept, played and edited
   like any other, and waits for training in other languages: it is never
@@ -1052,9 +1022,8 @@ it was before languages.
   [exported](#dictations-out), sent to a Fennec server, or counted in the
   speech for training, Home's "Dictations pasted" bar or the dictations
   since the last Tune. Its use in Dictations reads **For training later**
-  where another's reads For training; Left out works as ever. So nothing
-  that ranks or trains a model changes when a language is added. The
-  speaker's own models hear English only.
+  where another's reads For training. The speaker's own models, Apple
+  SpeechTranscriber, Canary and SenseVoice hear English only.
 
 ## Models
 
@@ -1094,9 +1063,7 @@ The catalog has 44 entries:
   (sherpa-onnx, CPU, no NVIDIA GPU needed); and Voxtral Mini 3B 2507
   (transcribe.cpp). Quantized Whisper variants are separate entries because
   their disk and RAM needs differ.
-- **Apple SpeechTranscriber**, built into macOS. It hears the speaker's
-  languages macOS has a locale for, told at launch rather than listed in
-  the catalog, each once its assets are installed as English's are.
+- **Apple SpeechTranscriber**, built into macOS.
 
 Models lists the cloud models and the local models from NVIDIA, Cohere,
 OpenAI and Hugging Face (Whisper and Distil-Whisper); imported models always
@@ -1120,9 +1087,7 @@ a download, and completing, cancelling or removing one.
 - **Local** models run one at a time, a dictation's requests ahead of
   background ones waiting, and stay loaded between dictations while
   enabled. Loading happens at launch and when a model is enabled, not at the
-  hotkey; load time isn't counted in latency. A model whose language is
-  fixed when it loads (Canary, SenseVoice) is loaded again when a dictation
-  asks it in another.
+  hotkey; load time isn't counted in latency.
 - A model failing never stops the others or the guess.
 
 ### Downloads
@@ -1202,14 +1167,10 @@ failed save leaves the active version unchanged.
 | Claude Haiku 4.5 | Anthropic Messages API (`claude-haiku-4-5`, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-4.5`) |
 | Consensus | No LLM: the transcripts aligned word by word; each position takes the word most models have, and an even split takes the speaker's own model's word, or else the word of the model with the fewest words wrong on dictations (the speaker's own model only on those it never learned from, as [Scoring](#scoring) counts). Always the fallback |
 
-**Other languages.** For a dictation whose [languages](#languages) aren't
-English alone, the input also names them and the language each transcript
-was asked in, and carries no word error rates, since those are English's.
-The request adds a fixed paragraph after the system instructions, so edited
-instructions can't remove it: the speaker may mix these languages; keep
-every word in the language and script it was said in; never translate. An
-English dictation's request is unchanged. Consensus still breaks an even
-split by the models' English scores.
+**Other languages.** For a dictation that doesn't
+[count as English](#languages), the request input also names its languages
+and says to keep every word in the language and script it was said in, and
+never to translate. An English dictation's request is unchanged.
 
 A saved direct key always takes precedence; a failing direct request falls
 back to Consensus like any other failure, not to OpenRouter. The review
@@ -1467,8 +1428,7 @@ moves to its OpenRouter route.
   none. Every other model is scored on the dictations it has heard. Under 30
   dictations a score is marked early.
   Each model's latest successful transcription of the latest processed audio
-  counts, among those asked as the dictation's [languages](#languages) have
-  it;
+  counts;
   a later failed attempt does not hide a success. With none, scores
   show as unavailable, not zero. fennec-trainer normalizes with Whisper's
   English normalizer, so its WER may differ from the app's.
@@ -1898,14 +1858,12 @@ keys or displays they name.
 
 ### Languages
 
-- [ ] With English alone, no language control, menu item or Hears row shows, and every speech and combining request is byte for byte what it was before languages.
-- [ ] Settings adds and removes a language; English can't be removed; a language no model in use hears shows the warning glyph with Choose models… and can't be chosen in the menu or the panel until one does.
-- [ ] Dictate In, the segmented control while listening (Tab, ⇧Tab, click; ⌃Tab reaches the buttons) and Review's pop-up button all show and change the same dictation language, at once and whether or not the dictation is pasted; it is kept across dictations and launches.
-- [ ] Each model is asked as the table in Languages has it; a model that is asked nothing shows a skipped chip with why and has no transcription; the language asked is stored with each transcription, and the language last heard as with the recording, also after Cancel.
-- [ ] In Review, ⌘L and a choice hear the dictation again: only requests without a successful answer are sent, the new guess replaces the review, ⌘Z brings the earlier one back with its language and sends nothing, Esc or a failure leaves the review as it was, and nothing runs while the menu is only open.
-- [ ] After English, heard again as another language, ⌘Z and Paste, the dictation counts as English and its scores, detail and export use the answers asked in English.
-- [ ] A dictation that doesn't count as English appears in Dictations with what it was heard as and For training later, and in no score, Tune, held-out run, export, Fennec server session, speech for training or count towards Tune; the voice test and training speech stay English with another dictation language set.
-- [ ] The gallery draws Listening with the segmented control, Review with the pop-up button, a skipped chip, and Settings with a second language and one that can't be chosen; VoiceOver reads the control as Dictation language with its selection.
+- [ ] With English alone, no language control or menu item shows, and every speech and combining request is byte for byte what it was before languages.
+- [ ] Settings adds a language a model in use hears and removes it; English can't be removed. Dictate In, the segmented control while listening (Tab, ⇧Tab, click) and Review's pop-up button show and change the same dictation language, at once, and it is kept across launches; a choice no model in use can hear is dimmed.
+- [ ] A dictation in one language is heard by the models in use that hear it, asked in it; a Mixed one by those that can be sent no language; the language asked is stored with each transcription and what the dictation was last heard as with its recording.
+- [ ] In Review, ⌘L and a choice hear the dictation again and replace the review; Esc or a failure leaves it as it was; nothing runs while the menu is only open.
+- [ ] A dictation that doesn't count as English shows what it was heard as and For training later in Dictations, and is in no score, Tune, held-out run, export, Fennec server session, speech for training or count towards Tune.
+- [ ] The gallery draws Listening with the segmented control and Review with the pop-up button; VoiceOver reads the control as Dictation language with its selection.
 - [ ] Live, with the owner's voice: with Bulgarian added and the dictation language English, English dictations are heard exactly as before; a Bulgarian and a mixed dictation heard as English come out right after hearing them again as Bulgarian and as Mixed.
 
 ### Review
