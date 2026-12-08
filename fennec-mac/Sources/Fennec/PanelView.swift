@@ -264,24 +264,14 @@ struct PanelView: View {
         Navigate.to(.keys)
     }
 }
-/// While listening, the dictation language (spec › Dictation panel › The language control): a segmented control with the
-/// focus, where Tab selects the next choice, around to the first again, ⇧Tab the one before, and ⌃Tab moves to the buttons.
+/// While listening, the dictation language (spec › Dictation panel › The language control): a segmented control, changed
+/// with a click; it doesn't take the focus.
 private struct LanguageControl: View {
     @ObservedObject var dictation: Dictation
-    @FocusState private var focused: Bool
     var body: some View {
-        let choices = dictation.languageChoices
         Picker("Dictation language", selection: Binding(get: { dictation.language }, set: { dictation.language = $0 })) {
-            ForEach(choices, id: \.self) { Text(Language.code($0)).accessibilityLabel(Language.name($0)).tag($0) }
+            ForEach(dictation.languageChoices, id: \.self) { Text(Language.code($0)).accessibilityLabel(Language.name($0)).tag($0) }
         }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("Dictation language")
-            .focusable().focused($focused).onAppear { focused = true }
-            // ⇧Tab arrives as the back-tab character.
-            .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")]) { press in
-                guard !press.modifiers.contains(.control), let i = choices.firstIndex(of: dictation.language) else { return .ignored }
-                let back = press.modifiers.contains(.shift) || press.key != .tab
-                dictation.language = choices[(i + (back ? choices.count - 1 : 1)) % choices.count]
-                return .handled
-            }
     }
 }
 /// Review's pop-up button, "EN" (spec › Review › Hearing it again): ⌘L or a click opens its menu of the choices, the

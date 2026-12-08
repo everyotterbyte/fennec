@@ -1,7 +1,7 @@
 import XCTest
 
 /// Dictating in two languages after Setup's quick path: Bulgarian added in Settings, then four takes from the audio folder
-/// (English, Bulgarian, mixed, English) set through each way in: the default, hearing it again in Review, Tab while
+/// (English, Bulgarian, mixed, English) set through each way in: the default, hearing it again in Review, a click while
 /// listening, the menu's Dictate In, and a hearing again stopped with Esc; then Dictations and Models.
 @MainActor
 final class LanguagesScenario: Scenario {
@@ -31,8 +31,8 @@ final class LanguagesScenario: Scenario {
         try dictate("english")
         // Bulgarian heard as English, then heard again as Bulgarian, which becomes the dictation language.
         try dictate("bulgarian", again: "Bulgarian")
-        // Mixed: Tab while listening moves from Bulgarian to Mixed.
-        try dictate("mixed", tabs: 1)
+        // Mixed: a click while listening moves from Bulgarian to Mixed.
+        try dictate("mixed", click: "Mixed")
         // Back to English from the menu, then a hearing again as Bulgarian stopped with Esc.
         let status = app.statusItems.firstMatch
         status.click()
@@ -52,12 +52,12 @@ final class LanguagesScenario: Scenario {
         step("models", of: window)
     }
 
-    /// One dictation from the menu: Tab `tabs` times while listening, the take heard, Done, review; when `again`, ⌘L and
+    /// One dictation from the menu: a click on `click` while listening, the take heard, Done, review; when `again`, ⌘L and
     /// that language, waited for or, with `stop`, stopped with Esc; then Paste and Close.
-    private func dictate(_ name: String, tabs: Int = 0, again: String? = nil, stop: Bool = false) throws {
+    private func dictate(_ name: String, click: String? = nil, again: String? = nil, stop: Bool = false) throws {
         menu("Start Dictation")
         XCTAssert(text("Listening").waitForExistence(timeout: 15), "\(name) never started listening.")
-        for _ in 0..<tabs { panel.typeKey(.tab, modifierFlags: []) }
+        if let click { panel.radioButtons[click].click() }
         try listen("\(name)-listening", of: panel)
         panel.buttons["Done"].click()
         let paste = panel.buttons["Paste"]
