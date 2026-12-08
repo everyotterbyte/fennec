@@ -33,7 +33,8 @@ final class VoiceTest: ObservableObject {
     @Published private(set) var setID: String?
     @Published private(set) var kept: [String: String] = [:]
     @Published private(set) var index = 0
-    @Published private(set) var take = Take.idle { didSet { updateShortcut() } }
+    /// A take that ends gives up the microphone (`Dictation.captureOwner`).
+    @Published private(set) var take = Take.idle { didSet { updateShortcut(); if !recording, dictation.captureOwner === self { dictation.captureOwner = nil } } }
     @Published private(set) var levels = [Double](repeating: -60, count: 129)
     @Published private(set) var elapsed = 0.0
     @Published private(set) var info: WAVInfo?
@@ -132,7 +133,7 @@ final class VoiceTest: ObservableObject {
                                                                         "example": JSONSerialization.jsonObject(with: JSONEncoder().encode(example))], options: [.sortedKeys])
                 let (answer, llm) = try await dictation.ask(instructions: Prompts.load(Self.phrasesPrompt, root: dictation.store.root), input: String(decoding: input, as: UTF8.self))
                 guard let written = TestPhrase.written(answer.text, example: example) else { notWritten = true; return }
-                setID = try dictation.store.createRecordedSet(name: "Voice test in \(Language.name(language)) · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: written,
+                setID = try dictation.store.createRecordedSet(name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: written,
                                                              language: language, writtenBy: ["llm": llm, "prompt": Self.phrasesPrompt])
                 phrases = written; dictation.refreshHistory(); reload()
             } catch { notWritten = true }
@@ -149,7 +150,7 @@ final class VoiceTest: ObservableObject {
     func startVoiceTest() {
         guard !phrases.isEmpty else { return }
         do {
-            if setID == nil && !training {
+            if setID == nil && !training && language == Language.english {
                 let id = try dictation.store.createRecordedSet(name: "Voice test · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: phrases)
                 setID = id; defaults.set(id, forKey: DefaultsKey.onboardingTestSet); dictation.refreshHistory()
             }
@@ -170,12 +171,16 @@ final class VoiceTest: ObservableObject {
     }
     func record() {
         guard training || setID != nil, dictation.phase == .idle else { message = "Finish your dictation before recording \(training ? "training speech" : "the voice test")."; return }
+        // One take holds the microphone at a time, whichever window it is in.
+        guard dictation.captureOwner == nil || dictation.captureOwner === self else { message = "Finish the recording in the other window first."; return }
         if case .review = take {
             // Recording again keeps the take under review until the new one is done, so Cancel brings it back.
             prior = current.map { ($0, info) }
         } else { guard take == .idle else { return }; prior = nil }
         undoable = nil; note = nil; stopPlaying()
         let phrase = phrase
+        // Claimed before the permission is asked, so no other window starts a take meanwhile.
+        dictation.captureOwner = self
         current = nil; take = .starting; info = nil; message = ""; elapsed = 0; levels = [Double](repeating: -60, count: 129)
         let token = UUID(); self.token = token
         Task {
@@ -204,7 +209,7 @@ final class VoiceTest: ObservableObject {
         guard let id = current?.id else { token = UUID(); restorePrior(); return }
         token = UUID()
         do {
-            guard let info = try recorder.stop() else { try dictation.store.markCancelled(id); restorePrior(); return }
+            guard let info = try stopCapture() else { try dictation.store.markCancelled(id); restorePrior(); return }
             try dictation.store.finishRecording(id, info: info)
             // The new take replaces the one recorded again, which is rejected; its audio is kept.
             if let prior { try dictation.store.markCancelled(prior.take.id); self.prior = nil }
@@ -218,7 +223,7 @@ final class VoiceTest: ObservableObject {
         token = UUID()
         if let id = current?.id {
             do {
-                if let info = try recorder.stop() { try dictation.store.finishRecording(id, info: info, status: .cancelled) }
+                if let info = try stopCapture() { try dictation.store.finishRecording(id, info: info, status: .cancelled) }
                 try dictation.store.markCancelled(id)
             } catch { message = "\(error.localizedDescription) The audio is kept." }
         }
@@ -230,9 +235,11 @@ final class VoiceTest: ObservableObject {
     }
     private func captureFailed(_ reason: String) {
         token = UUID()
-        if let id = current?.id, let info = try? recorder.stop() { try? dictation.store.finishRecording(id, info: info, status: .cancelled, error: reason) }
+        if let id = current?.id, let info = try? stopCapture() { try? dictation.store.finishRecording(id, info: info, status: .cancelled, error: reason) }
         restorePrior(); message = reason
     }
+    /// Only the take that holds the microphone stops it.
+    private func stopCapture() throws -> WAVInfo? { dictation.captureOwner === self ? try recorder.stop() : nil }
     func keep() {
         guard case .review(let id) = take, !revisiting else { return }
         do {
@@ -436,8 +443,11 @@ final class VoiceTest: ObservableObject {
         }
         workers -= 1
     }
-    private func wanted(_ take: Recording, _ model: Model) -> Bool { kept.values.contains(take.id) && !dropped.contains(model.id) }
-    /// The oldest request still worth sending: its take still kept and its model not dropped.
+    /// Still worth sending: its take kept, its model not dropped and one the current key can use.
+    private func wanted(_ take: Recording, _ model: Model) -> Bool {
+        kept.values.contains(take.id) && !dropped.contains(model.id) && rankingModels.contains { $0.id == model.id }
+    }
+    /// The oldest request still worth sending.
     private func next() -> (Recording, Model)? {
         queued.removeAll { !wanted($0.take, $0.model) }
         return queued.isEmpty ? nil : queued.removeFirst()

@@ -356,12 +356,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The voice test in another language, from Settings: it ranks the speech models the key can use that hear it, and
     /// opens where it was. The shortcut records in it only while its window is focused or a take is recording.
     private func openVoiceTest(_ language: String) {
+        guard !Language.unspaced.contains(language) else { return }
         if voiceTests[language] == nil {
             do {
-                let test = try VoiceTest(dictation: dictation, language: language)
-                test.speechModels = { [weak self] in self.map { Setup.speechModels($0.dictation.models.catalog) } ?? [] }
+                let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language)
+                test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
                 let close: () -> Void = { [weak self] in self?.voiceTests[language]?.window.close() }
-                let window = focusedWindow(title: "Voice test in \(Language.name(language))", content: VoiceTestStep(voiceTest: test, dictation: dictation, close: close),
+                let window = focusedWindow(title: "Voice test" + test.inLanguage, content: VoiceTestStep(voiceTest: test, dictation: dictation, close: close),
                                            focused: { [weak test] in test?.active = $0 }, closed: { [weak test] in test?.close() })
                 voiceTests[language] = (window, test)
             } catch {

@@ -118,18 +118,20 @@ enum Gallery {
         ]
     }
     /// The voice test in Bulgarian, on the catalog's cloud models that hear it: its first Introduction with the phrases
-    /// written, the same with no model the key can use that hears it, and Results after 19 kept phrases whose made-up transcripts each model
+    /// written, the same with no model the key can use that hears it, with no key saved, and Results after 19 kept phrases whose made-up transcripts each model
     /// mishears in its own share. The phrases are English's, saved as Bulgarian's: no screen here shows their text.
     @MainActor private static func languageScreens(models: [Model]) throws -> [(String, () -> AnyView)] {
         let (root, defaults) = scratch(), entries = offline(models), cloud = entries.filter { $0.isCloud && $0.hears("bg") }
         let dictation = try Dictation(store: Store(root: root), models: Models(root: root, entries: entries, defaults: defaults, prepareAtLaunch: false), defaults: defaults), store = dictation.store
         for model in entries where model.isCloud { dictation.models.states[model.id] = "Ready" }
-        let phrases = try testPhrases(), set = try store.createRecordedSet(name: "Voice test in Bulgarian", phrases: phrases, language: "bg", writtenBy: ["llm": "openai/gpt-6-luna", "prompt": VoiceTest.phrasesPrompt])
+        let phrases = try testPhrases(), set = try store.createRecordedSet(name: "Voice test in Bulgarian", phrases: phrases, language: "bg")
         let other = try Dictation(store: Store(root: scratch().root), models: dictation.models, defaults: defaults)
+        let unkeyed = try Dictation(store: Store(root: scratch().root), models: dictation.models, defaults: defaults)
+        // Nothing is ever asked of an LLM; no key is saved for the last.
+        for d in [dictation, other, unkeyed] { d.combiningOverride = { _, _, _ in throw FennecError("The gallery asks no LLM.") }; d.keyChecked(.works(left: nil)) }
+        unkeyed.readKey = { _ in nil }; unkeyed.checkKey()
         _ = try other.store.createRecordedSet(name: "Voice test in Bulgarian", phrases: phrases, language: "bg")
-        // Nothing is ever asked of an LLM.
-        for d in [dictation, other] { d.combiningOverride = { _, _, _ in throw FennecError("The gallery asks no LLM.") }; d.keyChecked(.works(left: nil)) }
-        let fresh = try VoiceTest(dictation: other, defaults: defaults, language: "bg")
+        let fresh = try VoiceTest(dictation: other, defaults: defaults, language: "bg"), noKey = try VoiceTest(dictation: unkeyed, defaults: defaults, language: "bg")
         for (i, phrase) in phrases.prefix(19).enumerated() {
             let take = try store.beginTestTake(set: set, phrase: phrase, microphone: microphone), processed = try finish(store, take, seconds: 4)
             for (k, model) in cloud.enumerated() {
@@ -145,7 +147,7 @@ enum Gallery {
         func screen(_ test: VoiceTest, _ prepare: @escaping () -> Void = {}) -> () -> AnyView {
             { prepare(); return AnyView(VoiceTestStep(voiceTest: test, dictation: test.dictation).frame(width: 880, height: 720)) }
         }
-        return [("voice-test-bg-1-introduction", screen(fresh)), ("voice-test-bg-1-no-model", screen(none)),
+        return [("voice-test-bg-1-introduction", screen(fresh)), ("voice-test-bg-1-no-model", screen(none)), ("voice-test-bg-1-no-key", screen(noKey)),
                 ("voice-test-bg-2-results", screen(results) { results.session = true; results.showResults() })]
     }
     /// Tune on 24 dictations of the test phrases, by four cloud models in use that heard each one as it was dictated.

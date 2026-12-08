@@ -87,7 +87,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     screen is built from and the number formats; colours come from
     `Palette` or the system, never literals.
   - `Gallery.swift` (debug builds only): `--gallery <dir>` renders every
-    component and Setup's, the voice test in Bulgarian's, Tune's, the panel's and the window's (the session
+    component and Setup's, the voice test in another language's, Tune's, the panel's and the window's (the session
     card in each state among them)
     screens to PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
     `.build/debug/Fennec --gallery <dir>`.

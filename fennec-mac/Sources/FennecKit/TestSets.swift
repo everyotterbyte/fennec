@@ -28,21 +28,29 @@ public struct TestPhrase: Codable, Sendable, Equatable {
         return phrases
     }
     /// Another language's phrases as the combining LLM wrote them (spec › Languages › Phrases): a JSON array of phrases like
-    /// English's set (`example`), perhaps fenced. The first 50 distinct, non-empty ones, numbered as English's are by
-    /// category; nil when fewer than 20 are left.
+    /// English's set (`example`), perhaps fenced. Each row is checked on its own, and one that fails is skipped: a text with
+    /// words to score, distinct from the others' as scored, in one of English's categories but Harvard, with no control
+    /// characters and none of it too long. The first 50 such, numbered as English's are by category; nil when fewer than 20.
     public static func written(_ answer: String, example: [TestPhrase]) -> [TestPhrase]? {
-        struct Written: Decodable { let category: String?, text: String?, spoken_hint: String? }
         guard let start = answer.firstIndex(of: "["), let end = answer.lastIndex(of: "]"), start < end,
-              let all = try? JSONDecoder().decode([Written].self, from: Data(answer[start...end].utf8)) else { return nil }
-        func clean(_ text: String?) -> String { (text ?? "").replacingOccurrences(of: "\0", with: "").trimmingCharacters(in: .whitespacesAndNewlines) }
-        let prefixes = Dictionary(example.map { ($0.category, String($0.id.prefix(1))) }) { first, _ in first }
+              let rows = try? JSONSerialization.jsonObject(with: Data(answer[start...end].utf8)) as? [Any] else { return nil }
+        let prefixes = Dictionary(example.filter { $0.category != "harvard" }.map { ($0.category, String($0.id.prefix(1))) }) { first, _ in first }
+        func clean(_ value: Any?, limit: Int) -> String? {
+            guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= limit,
+                  text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return nil }
+            return text
+        }
         var phrases: [TestPhrase] = [], seen = Set<String>(), counts: [String: Int] = [:]
-        for item in all where phrases.count < 50 {
-            let text = clean(item.text), category = clean(item.category).isEmpty ? "prose" : clean(item.category), hint = clean(item.spoken_hint)
-            guard !text.isEmpty, seen.insert(text).inserted else { continue }
-            let prefix = prefixes[category] ?? "x"
+        for case let row as [String: Any] in rows where phrases.count < 50 {
+            guard let text = clean(row["text"], limit: 200), let category = row["category"] as? String, let prefix = prefixes[category] else { continue }
+            // A hint, when there is one, is text like the phrase's.
+            let hint = row["spoken_hint"] ?? NSNull()
+            guard let given = hint is NSNull ? "" : hint as? String else { continue }
+            let spoken = clean(given, limit: 300)
+            let words = Words.tokens(text, normalized: true).map(\.text).joined(separator: " ")
+            guard given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || spoken != nil, !words.isEmpty, seen.insert(words).inserted else { continue }
             counts[prefix, default: 0] += 1
-            phrases.append(TestPhrase(id: prefix + String(format: "%02d", counts[prefix]!), category: category, text: text, spokenHint: hint.isEmpty ? nil : hint))
+            phrases.append(TestPhrase(id: prefix + String(format: "%02d", counts[prefix]!), category: category, text: text, spokenHint: spoken))
         }
         return phrases.count >= 20 ? phrases : nil
     }

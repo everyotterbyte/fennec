@@ -289,7 +289,10 @@ import Testing
     models.enabled = ["both"]; models.useCloud([], for: "bg")
     t.f.defaults.set(["cy"], forKey: DefaultsKey.languages)
     #expect(t.f.app.languageChoices == ["en"])
-    // Add a language… offers every language a cloud model in the catalog hears, in use or not.
+    // Add a language… offers every language a cloud model in the catalog hears, in use or not, but those written without
+    // spaces between words.
+    let asked = try #require(models.catalog.firstIndex { $0.id == "asked" })
+    models.catalog[asked].languages = ["en", "bg", "de", "ja", "th"]
     #expect(t.f.app.addableLanguages == ["bg", "de"].sorted { Language.name($0) < Language.name($1) })
 }
 
@@ -350,7 +353,7 @@ import Testing
     again.writePhrases()
     #expect(again.setID == set && again.phrases == test.phrases && !again.writing && b.asks.count == 1)
     // The first 50 are kept.
-    #expect(TestPhrase.written(BulgarianFixture.answer(60), example: [])?.count == 50)
+    #expect(TestPhrase.written(BulgarianFixture.answer(60), example: example)?.count == 50)
 }
 
 @Test @MainActor func tooFewPhrasesOrAFailureOffersTryAgain() async throws {
@@ -423,4 +426,119 @@ import Testing
     #expect(try f.store.testSets().map(\.id) == [TestSet.dictationsID, bulgarian, english])
     #expect(try f.store.newestRecordedSet(language: "bg") == bulgarian)
     #expect(try f.store.newestRecordedSet(language: "de") == nil)
+}
+
+@Test @MainActor func aDictationInBulgarianNeedsOnlyBulgariansModelsReady() async throws {
+    let t = try LanguageFixture(); defer { t.f.cleanup() }
+    t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
+    t.f.app.models.useCloud(["both"], for: "bg")
+    // No English model is on, so English isn't a choice and Bulgarian is the dictation language.
+    t.f.app.models.enabled = []
+    t.f.app.language = "bg"
+    #expect(t.f.app.languageChoices == ["bg"] && t.f.app.language == "bg")
+    _ = try await t.dictate()
+    #expect(t.asked == ["both": "bg"])
+    t.f.app.cancel()
+    // None of them ready: it says so before the microphone opens.
+    t.f.app.models.states["both"] = "Needs key"
+    t.f.app.start()
+    try await wait { t.f.app.phase == .error }
+    #expect(t.f.app.message == Dictation.noneReady && t.f.app.recordingID == nil)
+}
+
+@Test @MainActor func theKeysModelListIsKeptWithItsStatusAndQueuedRequestsFollowIt() async throws {
+    let b = try BulgarianFixture(); defer { b.t.f.cleanup() }
+    let f = b.t.f
+    // Settings' check keeps the models the key can use, as Setup's does.
+    f.app.readKey = { _ in "key" }
+    f.app.checkKeyOverride = { _ in .init(status: .works(left: nil), models: ["asked", "both", "anthropic/claude-haiku-4.5"]) }
+    f.app.checkKey()
+    try await wait { f.app.key != nil }
+    #expect(f.defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) == ["anthropic/claude-haiku-4.5", "asked", "both"])
+    let test = try b.voiceTest()
+    test.speechModels = { Setup.speechModels(f.app.models.catalog, defaults: f.defaults) }
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(test.rankingModels.map(\.id) == ["asked", "both"])
+    test.startVoiceTest()
+    test.record(); try await wait { test.take == .recording }
+    test.stop(); test.keep()
+    // A new key that can't use "asked", before its queued request goes out: it isn't sent.
+    f.defaults.set(["both", "anthropic/claude-haiku-4.5"], forKey: DefaultsKey.openRouterKeyModels)
+    try await wait { !b.heard.isEmpty && !test.evaluating }
+    #expect(b.heard.map(\.model) == ["both"] && test.rankingModels.map(\.id) == ["both"])
+    // A rejected key keeps the last list.
+    f.app.checkKeyOverride = { _ in .init(status: .rejected) }
+    f.app.checkKey(); try await wait { f.app.key != nil }
+    #expect(f.defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) == ["both", "anthropic/claude-haiku-4.5"])
+    // No key saved.
+    f.app.readKey = { _ in nil }
+    f.app.checkKey()
+    #expect(f.app.noKey && f.app.key == nil)
+}
+
+@Test @MainActor func thePhrasesAreWrittenByAnLLMTheKeyCanUse() async throws {
+    let b = try BulgarianFixture(); defer { b.t.f.cleanup() }
+    let f = b.t.f, test = try b.voiceTest()
+    // Consensus chosen, and a key that allows Haiku only: Haiku writes them.
+    f.defaults.set("consensus", forKey: DefaultsKey.combining)
+    f.defaults.set(["both", "anthropic/claude-haiku-4.5"], forKey: DefaultsKey.openRouterKeyModels)
+    #expect(f.app.phraseWriter?.slug == "anthropic/claude-haiku-4.5")
+    f.defaults.set(["both", "openai/gpt-6-luna", "anthropic/claude-haiku-4.5"], forKey: DefaultsKey.openRouterKeyModels)
+    #expect(f.app.phraseWriter?.slug == "openai/gpt-6-luna")
+    f.defaults.set("anthropic", forKey: DefaultsKey.combining)
+    #expect(f.app.phraseWriter?.slug == "anthropic/claude-haiku-4.5")
+    // Neither: nothing is asked, and the phrases aren't written.
+    f.defaults.set(["both"], forKey: DefaultsKey.openRouterKeyModels)
+    #expect(f.app.phraseWriter == nil)
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(test.notWritten && b.asks.isEmpty)
+}
+
+@Test @MainActor func onlyOneTakeHoldsTheMicrophoneAcrossWindows() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    // One microphone, as the file-fed one of a test run is, under two voice test windows.
+    let capture = FakeCapture()
+    let first = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: capture, phrases: phrases)
+    let second = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: capture, phrases: phrases)
+    first.startVoiceTest(); second.startVoiceTest()
+    first.record()
+    #expect(f.app.captureOwner === first)
+    // The second can't start a take, and stops nothing, even while the first is still asking for the microphone.
+    second.record()
+    #expect(second.take == .idle && second.message == "Finish the recording in the other window first.")
+    try await wait { first.take == .recording }
+    second.record(); second.cancelTake(); second.stop()
+    #expect(first.take == .recording && second.take == .idle)
+    // Nor can a dictation.
+    f.app.models.enabled = ["best"]
+    f.app.start()
+    try await wait { f.app.phase == .error }
+    #expect(f.app.message == "Finish the voice test’s recording first.")
+    f.app.cancel()
+    // The first take ends with its audio, and gives up the microphone.
+    first.stop()
+    guard case .review = first.take else { Issue.record("The first take has nothing to review"); return }
+    #expect(first.info != nil && f.app.captureOwner == nil)
+    second.record(); try await wait { second.take == .recording }
+    #expect(f.app.captureOwner === second)
+    second.cancelTake()
+    #expect(f.app.captureOwner == nil)
+    try await wait { !first.evaluating && !second.evaluating }
+}
+
+@Test @MainActor func eachWrittenPhraseIsCheckedOnItsOwn() throws {
+    let example = try VoiceTest.bundled("test-set")
+    func answer(_ rows: [Any]) -> String { String(decoding: try! JSONSerialization.data(withJSONObject: rows), as: UTF8.self) }
+    let good = (1...20).map { ["category": "prose", "text": "Изречение номер \($0)."] as [String: Any] }
+    // Rows of punctuation have no words to score.
+    #expect(TestPhrase.written(answer((1...25).map { ["category": "prose", "text": String(repeating: "!", count: $0)] }), example: example) == nil)
+    // A row with a hint that isn't text is skipped, and the rest are kept.
+    #expect(TestPhrase.written(answer(good + [["category": "numbers", "text": "Струва 5 евро.", "spoken_hint": 5]]), example: example)?.count == 20)
+    // So are a Harvard or unknown category, control characters, a phrase too long, and one the same as another as scored.
+    let bad: [Any] = [["category": "harvard", "text": "Брезовото кану."], ["category": "poetry", "text": "Стих."], ["text": "Без категория."],
+                      ["category": "prose", "text": "Ред\nдруг ред."], ["category": "prose", "text": String(repeating: "дума ", count: 50)],
+                      ["category": "prose", "text": "изречение номер 1"], ["category": "prose", "text": "Добре.", "spoken_hint": "до\u{7}бре"], "not a row"]
+    let kept = try #require(TestPhrase.written(answer(good + bad), example: example))
+    #expect(kept.count == 20 && kept.allSatisfy { $0.category == "prose" && $0.text.hasPrefix("Изречение") })
+    #expect(TestPhrase.written(answer(Array(good.dropLast()) + bad), example: example) == nil)
 }

@@ -38,7 +38,7 @@ private struct TuneStart: View {
         let resumed = tune.resumed, ok = KeyStatus.works(dictation.key), count = tune.chosen.count
         WizardWindow(steps: Tune.steps, current: 0, title: resumed ? "Continue tuning" : "Tune your models", aside: resumed ? "\(tune.compared.count) compared" : nil,
                      back: "Cancel", onBack: tune.close,
-                     primary: ok ? (resumed ? "Continue" : "Start") : KeyStatus.fix(dictation.key),
+                     primary: ok ? (resumed ? "Continue" : "Start") : KeyStatus.fixTitle(dictation.key),
                      primaryDisabled: dictation.key == nil || ok && count == 0,
                      extra: resumed ? nil : AnyView(keyButton("Choose the models to compare…", "⌘K", shortcut: KeyboardShortcut("k", modifiers: .command)) { tune.screen = .models }),
                      ruby: true, onPrimary: next) {
@@ -73,20 +73,25 @@ private struct TuneStart: View {
 /// Setup's status lines for the key, with the fix as the default button: Tune's Start and the voice test in another language.
 struct KeyStatus: View {
     let key: OpenRouterKey.Status?
+    /// No key is saved: Add a key… is the fix.
+    var missing = false
     var body: some View {
         switch key {
+        case _ where missing: StatusLine(kind: .failed, text: "Add your OpenRouter key first.")
         case nil: HStack(spacing: Spacing.s) { Glyph(kind: .running); Text("Checking with OpenRouter…").font(.system(size: 15)) }.accessibilityElement(children: .combine)
         case .rejected: StatusLine(kind: .failed, text: "OpenRouter didn’t accept this key.")
         case .noCredit: StatusLine(kind: .warning, text: "This key has no credit. Add some on OpenRouter, then check again.")
         case .noSpeech: StatusLine(kind: .failed, text: "This key can’t use any speech models. Allow some for this key on OpenRouter, then check again.")
+        case .noCombiner: StatusLine(kind: .failed, text: "This key can’t use Luna or Haiku. Allow one of them for this key on OpenRouter, then check again.")
         default: StatusLine(kind: .warning, text: "Can’t reach OpenRouter. Check your connection, then check again.")
         }
     }
     /// The key can send speech: it works, or only Luna and Haiku are out of its reach.
     static func works(_ key: OpenRouterKey.Status?) -> Bool { if case .works = key { return true }; return key == .noCombiner }
-    /// The fix, the default button's title.
-    static func fix(_ key: OpenRouterKey.Status?) -> String { key == .rejected ? "Replace the key…" : "Check again" }
-    @MainActor static func fix(_ dictation: Dictation) { if dictation.key == .rejected { Navigate.to(.keys) } else { dictation.checkKey() } }
+    /// The fix's title, the default button's.
+    static func fixTitle(_ key: OpenRouterKey.Status?, missing: Bool = false) -> String { missing ? "Add a key…" : key == .rejected ? "Replace the key…" : "Check again" }
+    /// The fix: Settings' keys to add or replace the key, or its check again.
+    @MainActor static func fix(_ dictation: Dictation) { if dictation.noKey || dictation.key == .rejected { Navigate.to(.keys) } else { dictation.checkKey() } }
 }
 
 /// Fewer than 10 usable dictations.

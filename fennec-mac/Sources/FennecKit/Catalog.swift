@@ -84,6 +84,9 @@ public struct Model: Codable, Identifiable, Sendable, Hashable {
 /// A dictation's language (spec › Languages): an ISO 639-1 code, or Mixed.
 public enum Language {
     public static let english = "en", mixed = "mixed"
+    /// The catalog's languages written without spaces between words, which scoring can't rank: Japanese, Chinese, Thai,
+    /// Lao, Khmer, Burmese and Tibetan. Settings doesn't offer them, and they have no voice test.
+    public static let unspaced: Set<String> = ["ja", "zh", "th", "lo", "km", "my", "bo"]
     /// Its name in the Mac's language, or in `locale`'s.
     public static func name(_ code: String, in locale: Locale = .current) -> String {
         code == mixed ? "Mixed" : locale.localizedString(forLanguageCode: code).map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? code

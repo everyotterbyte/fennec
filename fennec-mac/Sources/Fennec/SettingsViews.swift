@@ -98,7 +98,9 @@ struct SettingsView: View {
                             ForEach(dictation.languages.dropFirst(), id: \.self) { code in
                                 HStack(spacing: Spacing.m) {
                                     Text(Language.name(code))
-                                    Button("Voice test…") { Navigate.to(.voiceTest(code)) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Voice test in \(Language.name(code))")
+                                    if !Language.unspaced.contains(code) {
+                                        Button("Voice test…") { Navigate.to(.voiceTest(code)) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Voice test in \(Language.name(code))")
+                                    }
                                     Button("Remove") { dictation.removeLanguage(code) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Remove \(Language.name(code))")
                                 }
                             }

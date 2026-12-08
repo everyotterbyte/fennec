@@ -123,7 +123,7 @@ struct VoiceTestStep: View {
         let steps = setup == nil ? [] : Setup.steps
         if voiceTest.showingResults { VoiceResults(setup: setup, voiceTest: voiceTest, dictation: dictation, steps: steps, close: close) }
         else if voiceTest.session { VoiceRecording(voiceTest: voiceTest, dictation: dictation, steps: steps) }
-        else { VoiceIntroduction(setup: setup, voiceTest: voiceTest, dictation: dictation, close: close) }
+        else { VoiceIntroduction(setup: setup, voiceTest: voiceTest, dictation: dictation, steps: steps, close: close) }
     }
 }
 
@@ -131,24 +131,29 @@ private struct VoiceIntroduction: View {
     let setup: Setup?
     @ObservedObject var voiceTest: VoiceTest
     @ObservedObject var dictation: Dictation
+    let steps: [String]
     let close: () -> Void
     @StateObject private var microphone = MicrophoneStatus()
     @State private var asking = false
     private var resumed: Bool { voiceTest.keptCount > 0 || voiceTest.take != .idle }
-    /// Another language: Tune's cost and key lines, its phrases written first, and no model it can rank said so.
+    /// Another language: Tune's key and cost lines, the key's trouble first, then no model it can rank, and its phrases
+    /// written before Start.
     private var other: Bool { setup == nil }
-    private var noModel: Bool { other && voiceTest.rankingModels.isEmpty }
-    private var keyWorks: Bool { !other || KeyStatus.works(dictation.key) }
+    /// The key's status for this test: while the phrases are unwritten, a key that can use neither Luna nor Haiku is trouble.
+    private var status: OpenRouterKey.Status? { KeyStatus.works(dictation.key) && voiceTest.phrases.isEmpty && dictation.phraseWriter == nil ? .noCombiner : dictation.key }
+    private var keyWorks: Bool { !other || !dictation.noKey && status != .noCombiner && KeyStatus.works(status) }
+    private var noModel: Bool { other && keyWorks && voiceTest.rankingModels.isEmpty }
+    private var canWrite: Bool { other && keyWorks && !noModel }
     private var primary: String {
+        if !keyWorks { return KeyStatus.fixTitle(status, missing: dictation.noKey) }
         if noModel { return "Done" }
-        if !keyWorks { return KeyStatus.fix(dictation.key) }
         if voiceTest.notWritten { return "Try again" }
         return !microphone.allowed ? "Allow microphone…" : resumed ? "Continue" : "Start"
     }
     var body: some View {
-        WizardWindow(steps: other ? [] : Setup.steps, current: 1, title: (resumed ? "Continue the voice test" : "Take the voice test") + voiceTest.inLanguage,
+        WizardWindow(steps: steps, current: 1, title: (resumed ? "Continue the voice test" : "Take the voice test") + voiceTest.inLanguage,
                      aside: resumed ? "\(voiceTest.keptCount) kept" : nil, back: other ? "Cancel" : "Back", onBack: setup?.back ?? close, primary: primary,
-                     primaryDisabled: !noModel && keyWorks && voiceTest.writing || other && !noModel && dictation.key == nil,
+                     primaryDisabled: canWrite && voiceTest.writing || !keyWorks && status == nil && !dictation.noKey,
                      extra: other ? nil : AnyView(Button("Pick models myself…") { asking = true }.buttonStyle(FennecButtonStyle())), ruby: true, onPrimary: next) {
             VStack(alignment: .leading, spacing: 0) {
                 if resumed, voiceTest.standing.phrases > 0 {
@@ -184,14 +189,14 @@ private struct VoiceIntroduction: View {
         }
         .onAppear { microphone.refresh() }
         // Another language's phrases are written once it can be tested; a failure waits for Try again.
-        .task(id: other && keyWorks && !noModel) { if other && keyWorks && !noModel && !voiceTest.notWritten { voiceTest.writePhrases() } }
+        .task(id: canWrite) { if canWrite && !voiceTest.notWritten { voiceTest.writePhrases() } }
         .onChange(of: voiceTest.notWritten) { _, failed in if failed { AccessibilityNotification.Announcement("Fennec couldn’t write the phrases.").post() } }
     }
-    /// Another language: no model, the key's trouble, or the cost and the phrases being written.
+    /// Another language: the key's trouble, no model, or the cost and the phrases being written.
     @ViewBuilder private var lines: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            if noModel { StatusLine(kind: .warning, text: "No model your key can use hears \(Language.name(voiceTest.language))") }
-            else if !keyWorks { KeyStatus(key: dictation.key) }
+            if !keyWorks { KeyStatus(key: status, missing: dictation.noKey) }
+            else if noModel { StatusLine(kind: .warning, text: "No model your key can use hears \(Language.name(voiceTest.language))") }
             else {
                 let cost = Setup.voiceTestCost(voiceTest.rankingModels)
                 HStack(spacing: Spacing.s) {
@@ -211,10 +216,10 @@ private struct VoiceIntroduction: View {
             }
         }.frame(minHeight: 44, alignment: .topLeading)
     }
-    /// The default button is the next thing to do: Done with no model, the key's fix, Try again, allow the microphone, then start.
+    /// The default button is the next thing to do: the key's fix, Done with no model, Try again, allow the microphone, then start.
     private func next() {
-        if noModel { close() }
-        else if !keyWorks { KeyStatus.fix(dictation) }
+        if !keyWorks { KeyStatus.fix(dictation) }
+        else if noModel { close() }
         else if voiceTest.notWritten { voiceTest.writePhrases() }
         else if microphone.ask() { voiceTest.startVoiceTest() }
     }
