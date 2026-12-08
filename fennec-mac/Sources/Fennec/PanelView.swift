@@ -43,7 +43,7 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: Spacing.l) {
             HStack(spacing: Spacing.m) {
                 Text(dictation.phase == .listening ? "Listening \(clock(dictation.elapsed))" : "Opening the microphone…").font(.status).accessibilityAddTraits(.isHeader)
-                if dictation.languages.count > 1 { Spacer(); LanguageControl(dictation: dictation) }
+                if dictation.languageChoices.count > 1 { Spacer(); LanguageControl(dictation: dictation) }
             }
             HStack(spacing: Spacing.l) {
                 RubyPortrait(seated: true, state: dictation.phase == .listening ? .listening : .waiting, level: dictation.levels.last ?? -60).frame(width: 104, height: 104).accessibilityHidden(true)
@@ -90,7 +90,7 @@ struct PanelView: View {
                     .font(.status).accessibilityAddTraits(.isHeader)
                 if let selected { InfoButton(reason(selected), label: "Why this word is marked") }
                 else if open > 0 { InfoButton(legend, label: "What the marks mean") }
-                if dictation.languages.count > 1 { Spacer(); HeardAs(language: dictation.recording?.language ?? Language.english, choices: dictation.languageChoices, enabled: dictation.phase == .review,
+                if dictation.languageChoices.count > 1 { Spacer(); HeardAs(language: dictation.recording?.language ?? Language.english, choices: dictation.languageChoices, enabled: dictation.phase == .review,
                                                                     choose: dictation.hearAgain).fixedSize() }
             }
             if let reason = dictation.notHeardAgain { StatusLine(kind: .warning, text: "Couldn’t hear it again: \(reason)") }
@@ -272,7 +272,7 @@ private struct LanguageControl: View {
     var body: some View {
         let choices = dictation.languageChoices
         Picker("Dictation language", selection: Binding(get: { dictation.language }, set: { dictation.language = $0 })) {
-            ForEach(choices, id: \.self) { Text(Language.name($0)).tag($0) }
+            ForEach(choices, id: \.self) { Text(Language.code($0)).accessibilityLabel(Language.name($0)).tag($0) }
         }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel("Dictation language")
             .focusable().focused($focused).onAppear { focused = true }
             // ⇧Tab arrives as the back-tab character.
@@ -284,7 +284,7 @@ private struct LanguageControl: View {
             }
     }
 }
-/// Review's "Heard as English" (spec › Review › Hearing it again): ⌘L or a click opens its menu of the choices, the
+/// Review's pop-up button, "EN" (spec › Review › Hearing it again): ⌘L or a click opens its menu of the choices, the
 /// current one ticked, and choosing another hears the dictation again. When ⌘L is the dictation shortcut it has no key.
 private struct HeardAs: NSViewRepresentable {
     let language: String
@@ -306,7 +306,7 @@ private struct HeardAs: NSViewRepresentable {
         context.coordinator.shown = shown
         let menu = NSMenu()
         // A pull-down button shows its first item as its title.
-        menu.addItem(withTitle: "Heard as \(Language.name(language))", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: Language.code(language), action: nil, keyEquivalent: "")
         for code in choices {
             let item = menu.addItem(withTitle: Language.name(code), action: #selector(Coordinator.chosen(_:)), keyEquivalent: "")
             item.target = context.coordinator; item.representedObject = code; item.state = code == language ? .on : .off

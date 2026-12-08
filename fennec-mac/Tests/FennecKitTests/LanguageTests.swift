@@ -52,6 +52,14 @@ import Testing
     }
 }
 
+@Test @MainActor func aLanguageNoModelInUseHearsLeavesOneChoiceSoNoControl() throws {
+    let t = try LanguageFixture(); defer { t.f.cleanup() }
+    t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
+    t.f.app.models.enabled = ["english"]
+    #expect(t.f.app.languages == ["en", "bg"] && t.f.app.languageChoices == ["en"])
+    #expect(Language.code("bg") == "BG" && Language.code("mixed") == "Mixed")
+}
+
 @Test @MainActor func aDictationInOneLanguageOrMixedGoesOnlyToTheModelsThatHearIt() async throws {
     let t = try LanguageFixture(); defer { t.f.cleanup() }
     t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)

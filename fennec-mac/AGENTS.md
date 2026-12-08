@@ -108,7 +108,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `Tune.swift`, `TuneViews.swift`: Tune: Start, Models to compare,
     Comparing and Results.
   - `PanelView.swift`: the dictation panel: `PanelView` in every state, the
-    language control (Listening's segmented control, Review's Heard as),
+    language control (Listening's segmented control, Review's pop-up button),
     `ModelChip` and the waveform. `SuggestionEditor.swift`: the review's
     text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
     for the marks' underlines and `LineClipView` for whole-line scrolling.

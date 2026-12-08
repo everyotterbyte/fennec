@@ -191,7 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatus() {
         guard status != nil else { return }
         let phase = dictation.phase, needs = Need.all(dictation), next = dictation.suggestions.next?.item
-        let choices = dictation.languages.count > 1 ? dictation.languageChoices : []
+        let choices = dictation.languageChoices.count > 1 ? dictation.languageChoices : []
         let key = "\(phase)|\(needs)|\(String(describing: next))|\(updateWaiting)|\(GlobalShortcut.label)|\(choices)|\(dictation.language)"
         guard key != lastStatus else { return }
         lastStatus = key
@@ -213,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = add(title, action, key: GlobalShortcut.key, modifiers: GlobalShortcut.flags)
         if phase != .idle { _ = add("Cancel Dictation", #selector(cancelDictation), key: "\u{1b}", modifiers: []) }
         else { _ = add("Copy Last Dictation", #selector(copyLast), key: "c", modifiers: [.control, .command]).isEnabled = lastText != nil }
-        // Only when the speaker has a second language: the choices, the dictation language ticked.
+        // Only when there is more than one choice: the choices, the dictation language ticked.
         if !choices.isEmpty {
             let languages = NSMenu()
             for code in choices {
