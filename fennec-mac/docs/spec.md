@@ -1004,8 +1004,9 @@ it was before languages.
   listening, or by [hearing a dictation again](#hearing-it-again). Nothing
   works the language out by itself yet.
 - **The choices** are the speaker's languages that a model in use hears, and
-  Mixed when a model in use can be sent no language. A dictation language
-  that isn't a choice counts as English until it is one again.
+  Mixed when a model in use hears them all and can be sent no language. A
+  dictation language that isn't a choice counts as English until it is one
+  again.
 - **Each recording stores its language** (a code, or `mixed`): the dictation
   language when it was recorded, or what it was last heard as. Recordings
   from before languages, voice test takes and training speech are English.
@@ -1013,7 +1014,8 @@ it was before languages.
   English, or the languages its entry lists, and its entry says when it can
   be sent no language. A dictation in one language goes to the models in
   use that hear it, asked in that language. A Mixed dictation goes to the
-  models in use that can be sent no language, with none. The others don't
+  models in use that hear every one of the speaker's languages and can be
+  sent no language, with none. The others don't
   run and have no chip. Each answer is stored with the language it was
   asked as, and a dictation's guess, detail, scores, export and Fennec
   server session use only the answers asked in its language: those of a
@@ -1866,7 +1868,7 @@ keys or displays they name.
 
 - [ ] With English alone, no language control or menu item shows, and every speech and combining request is byte for byte what it was before languages.
 - [ ] Settings adds a language a model in use hears and removes it; English can't be removed. Dictate In and the segmented control while listening (Tab, ⇧Tab, click) show and change the dictation language at once, and it is kept across launches; only the choices a model in use can hear are offered.
-- [ ] A dictation in one language is heard by the models in use that hear it, asked in it; a Mixed one by those that can be sent no language; the recording stores its language.
+- [ ] A dictation in one language is heard by the models in use that hear it, asked in it; a Mixed one by those that hear every one of the speaker's languages and can be sent no language; the recording stores its language.
 - [ ] In Review, the pop-up button shows the dictation's own language; ⌘L and a choice hear it again, replace the review and change the dictation language; Esc or a failure leaves the review as it was; nothing runs while the menu is only open.
 - [ ] A dictation not heard as English reads For training later in Dictations and is in no score, Tune, export, Fennec server session or speech for training.
 - [ ] The gallery draws Listening with the segmented control and Review with the pop-up button; VoiceOver reads the control as Dictation language with its selection.

@@ -504,7 +504,7 @@ final class Dictation: ObservableObject {
     /// The models in use that hear the dictation's language, asked in it (spec › Languages); heard again, its other language.
     private func run(_ take: Recording) {
         let again = hearing != nil, language = hearing?.language ?? take.language
-        let active = models.active.filter { $0.hears(language) }
+        let active = models.active.filter { $0.hears(language, speaker: languages) }
         guard !active.isEmpty else { fail(noModel(language)); return }
         let pipeline = UUID(); pipelineID = pipeline; inFlight.insert(pipeline); remaining[pipeline] = active.count
         phase = .transcribing; message = "Cutting pauses…"; results = []; problem = nil; causes = [:]; notHeardAgain = nil

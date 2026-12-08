@@ -3,7 +3,8 @@ import Testing
 @testable import Fennec
 @testable import FennecKit
 
-/// Spec › Languages. Three cloud models in use: "english" hears only English, "both" hears Bulgarian too and can be sent
+/// Spec › Languages. Three cloud models in use: "english" hears only English and can be sent no language, "both" hears
+/// Bulgarian too and can be sent
 /// no language, "asked" hears Bulgarian and German but must be asked one. `asked` holds what each was asked in, and
 /// `input` the last combining request's input.
 @MainActor private final class LanguageFixture {
@@ -14,7 +15,7 @@ import Testing
         f = try AppFixture(cloud: ["english", "both", "asked"])
         f.app.models.enabled = ["english", "both", "asked"]
         f.defaults.set("anthropic", forKey: DefaultsKey.combining)
-        for (id, languages, none) in [("both", ["en", "bg"], true), ("asked", ["en", "bg", "de"], false)] {
+        for (id, languages, none) in [("english", ["en"], true), ("both", ["en", "bg"], true), ("asked", ["en", "bg", "de"], false)] {
             let i = try #require(f.app.models.catalog.firstIndex { $0.id == id })
             f.app.models.catalog[i].languages = languages; f.app.models.catalog[i].withoutLanguage = none
         }
@@ -68,6 +69,7 @@ import Testing
     #expect(t.payload["language"] as? String == "Bulgarian" && t.payload["note"] as? String == "Keep every word in the language and script it was said in. Never translate.")
     t.f.app.cancel()
 
+    // Mixed goes to the models that hear every one of the speaker's languages and can be sent none: not "english".
     t.f.app.language = "mixed"
     let mixed = try await t.dictate()
     #expect(t.asked == ["both": String?.none] as [String: String?])
@@ -202,9 +204,11 @@ import Testing
         #expect(entries.first { $0.id == id }?.languages == nil)
     }
     let whisper = try #require(entries.first { $0.id == "whisper-large-v3" })
-    #expect(whisper.hears("bg") && whisper.hears("mixed") && whisper.hears("en"))
+    #expect(whisper.hears("bg") && whisper.hears("mixed", speaker: ["en", "bg"]) && whisper.hears("en"))
+    let universal = try #require(entries.first { $0.id == "openrouter:assemblyai/universal-3-5-pro" })
+    #expect(universal.hears("mixed", speaker: ["en", "de"]) && !universal.hears("mixed", speaker: ["en", "bg"]))
     let cohere = try #require(entries.first { $0.id == "cohere-transcribe-2b" })
-    #expect(cohere.hears("de") && !cohere.hears("bg") && !cohere.hears("mixed"))
+    #expect(cohere.hears("de") && !cohere.hears("bg") && !cohere.hears("mixed", speaker: ["en", "de"]))
 
     // A model of the speaker's voice hears English only, whatever its base hears.
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("fennec-own-\(UUID().uuidString)")

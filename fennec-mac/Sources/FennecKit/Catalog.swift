@@ -35,9 +35,11 @@ public struct Model: Codable, Identifiable, Sendable, Hashable {
     public var languages: [String]?
     /// It can be sent no language: it works out which of its languages it hears.
     public var withoutLanguage: Bool?
-    /// Whether it runs on a dictation in `language`, a code or Mixed: one in a language it hears, Mixed when it can be sent none.
-    public func hears(_ language: String) -> Bool {
-        language == Language.mixed ? withoutLanguage == true : (languages ?? [Language.english]).contains(language)
+    /// Whether it runs on a dictation in `language`, a code or Mixed: one in a language it hears, Mixed when it can be sent
+    /// none and hears every one of the `speaker`'s languages.
+    public func hears(_ language: String, speaker: [String] = [Language.english]) -> Bool {
+        let heard = languages ?? [Language.english]
+        return language == Language.mixed ? withoutLanguage == true && speaker.allSatisfy(heard.contains) : heard.contains(language)
     }
     public var labName: String { lab ?? provider ?? "Other" }
     /// A model of the speaker's voice, imported from a `.fennecmodel` package; its ID names the package's folder.
@@ -86,11 +88,11 @@ public enum Language {
     public static func name(_ code: String, in locale: Locale = .current) -> String {
         code == mixed ? "Mixed" : locale.localizedString(forLanguageCode: code).map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? code
     }
-    /// The speaker's languages a model in use hears, then Mixed when a model in use can be sent no language; with
+    /// The speaker's languages a model in use hears, then Mixed when a model in use hears them all and can be sent none; with
     /// English alone, English.
     public static func choices(_ speaker: [String], models: [Model]) -> [String] {
         guard speaker.count > 1 else { return [english] }
-        return (speaker + [mixed]).filter { language in models.contains { $0.hears(language) } }
+        return (speaker + [mixed]).filter { language in models.contains { $0.hears(language, speaker: speaker) } }
     }
     /// What a model is asked for a dictation in `language`: that language, or none for Mixed.
     public static func asked(_ language: String) -> String? { language == mixed ? nil : language }
