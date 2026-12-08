@@ -361,10 +361,9 @@ it; otherwise it never shows. It names a language by its two-letter code
 (EN, BG), and Mixed as Mixed.
 
 - **Listening:** a segmented control with each choice, the dictation
-  language selected. It has the focus: Tab selects the next
-  option, around to the first again, ⇧Tab the one before, each is
-  clickable, and ⌃Tab moves the focus to the buttons, as in Review. Nothing
-  has been sent, so a change costs nothing.
+  language selected; a click changes it. It doesn't take the focus, and
+  Tab doesn't change it; Dictate In in the menu bar menu changes it too.
+  Nothing has been sent, so a change costs nothing.
 - **Review:** a pop-up button with this dictation's own language, "EN",
   that [hears it again](#hearing-it-again) as another; its menu names the
   choices in full.
@@ -1725,8 +1724,8 @@ dictations, 3 by default.
 Settings with English alone, then Bulgarian added. Four takes, each
 started from the menu bar menu and copied: an English one as English; a
 Bulgarian one heard as English, then heard again as Bulgarian with ⌘L,
-which makes Bulgarian the dictation language; a mixed one, Tab while
-listening moving the control to Mixed; and, after the menu's Dictate In
+which makes Bulgarian the dictation language; a mixed one, a click on
+Mixed while listening; and, after the menu's Dictate In
 set English again, an English one heard again as Bulgarian and stopped
 with Esc. Then Dictations, with For training later on the two not heard
 as English, and Models. `--audio` holds the four takes in that order;
@@ -1869,7 +1868,7 @@ keys or displays they name.
 ### Languages
 
 - [ ] With English alone, or a second language no model in use hears, no language control or menu item shows; with more than one choice, the panel's control names languages by their two-letter codes (EN, BG); with English alone, and every speech and combining request is byte for byte what it was before languages.
-- [ ] Settings adds a language a model in use hears and removes it; English can't be removed. Dictate In and the segmented control while listening (Tab, ⇧Tab, click) show and change the dictation language at once, and it is kept across launches; only the choices a model in use can hear are offered.
+- [ ] Settings adds a language a model in use hears and removes it; English can't be removed. Dictate In and the segmented control while listening (a click; it never takes the focus) show and change the dictation language at once, and it is kept across launches; only the choices a model in use can hear are offered.
 - [ ] A dictation in one language is heard by the models in use that hear it, asked in it; a Mixed one by those that hear every one of the speaker's languages and can be sent no language; the recording stores its language.
 - [ ] In Review, the pop-up button shows the dictation's own language; ⌘L and a choice hear it again, replace the review and change the dictation language; Esc or a failure leaves the review as it was; nothing runs while the menu is only open.
 - [ ] A dictation not heard as English reads For training later in Dictations and is in no score, Tune, export, Fennec server session or speech for training.
