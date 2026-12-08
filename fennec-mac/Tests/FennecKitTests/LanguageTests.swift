@@ -230,3 +230,197 @@ import Testing
     let own = try #require(try Models(root: root, entries: [whisper], defaults: defaults, prepareAtLaunch: false).catalog.first(where: \.isOwn))
     #expect(own.languages == nil && own.withoutLanguage == nil && !own.hears("bg"))
 }
+
+// MARK: Each language's models and its voice test (spec › Languages, Voice test in another language)
+
+@Test @MainActor func anotherLanguagesModelsAreItsVoiceTestsChoiceOrEnglishs() async throws {
+    let t = try LanguageFixture(); defer { t.f.cleanup() }
+    t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
+    t.f.app.models.enabled = ["english", "both"]
+    let models = t.f.app.models
+    // Until its voice test chooses, Bulgarian's are English's.
+    #expect(models.active("bg", speaker: t.f.app.languages).map(\.id) == ["english", "both"])
+    t.f.app.language = "bg"
+    _ = try await t.dictate()
+    #expect(t.asked == ["both": "bg"])
+    t.f.app.cancel()
+
+    // Chosen: exactly those, kept across launches; English's never change.
+    models.useCloud(["asked"], for: "bg")
+    #expect(models.active("bg", speaker: t.f.app.languages).map(\.id) == ["asked"] && models.active.map(\.id) == ["english", "both"])
+    #expect(try Models(root: t.f.root, entries: models.catalog, defaults: t.f.defaults, prepareAtLaunch: false).chosen == ["bg": ["asked"]])
+    _ = try await t.dictate()
+    #expect(t.asked == ["asked": "bg"])
+    t.f.app.cancel()
+    // Mixed uses every language's: those that hear both and can be sent none.
+    #expect(models.active("mixed", speaker: t.f.app.languages).map(\.id) == ["english", "both", "asked"])
+    t.f.app.language = "en"
+    _ = try await t.dictate()
+    #expect(t.asked == ["english": "en", "both": "en"])
+    t.f.app.cancel()
+
+    // Removed and added again, Bulgarian keeps them.
+    t.f.app.removeLanguage("bg"); t.f.app.addLanguage("bg")
+    #expect(models.active("bg", speaker: t.f.app.languages).map(\.id) == ["asked"])
+    // Local models are shared by every language.
+    models.catalog.append(Model(id: "here", name: "Here", kind: "local", languages: ["en", "bg"]))
+    models.enabled.insert("here")
+    #expect(models.active("bg", speaker: t.f.app.languages).map(\.id) == ["asked", "here"])
+    // None of them left in the catalog: English's again.
+    models.catalog.removeAll { $0.id == "asked" }
+    #expect(models.active("bg", speaker: t.f.app.languages).map(\.id) == ["english", "both", "here"])
+}
+
+@Test @MainActor func theChoicesAreTheLanguagesTheirModelsHearAndMixedWithTwoOrMore() throws {
+    let t = try LanguageFixture(); defer { t.f.cleanup() }
+    let models = t.f.app.models
+    t.f.defaults.set(["bg", "cy"], forKey: DefaultsKey.languages)
+    // Welsh, which nothing hears, doesn't stop Mixed: "both" hears every choice and can be sent none.
+    models.enabled = ["english", "both"]
+    #expect(t.f.app.languageChoices == ["en", "bg", "mixed"])
+    // Bulgarian's own models: "asked" hears it but must be asked one, so no Mixed from it.
+    models.enabled = ["english"]
+    #expect(t.f.app.languageChoices == ["en"])
+    models.useCloud(["asked"], for: "bg")
+    #expect(t.f.app.languageChoices == ["en", "bg"])
+    models.useCloud(["both"], for: "bg")
+    #expect(t.f.app.languageChoices == ["en", "bg", "mixed"])
+    // One choice only: no Mixed.
+    models.enabled = ["both"]; models.useCloud([], for: "bg")
+    t.f.defaults.set(["cy"], forKey: DefaultsKey.languages)
+    #expect(t.f.app.languageChoices == ["en"])
+    // Add a language… offers every language a cloud model in the catalog hears, in use or not.
+    #expect(t.f.app.addableLanguages == ["bg", "de"].sorted { Language.name($0) < Language.name($1) })
+}
+
+/// The voice test in Bulgarian on LanguageFixture's models, the key able to use them all; the combining LLM answers
+/// `written`, or fails while it is nil. `asks` holds what it was asked.
+@MainActor private final class BulgarianFixture {
+    let t: LanguageFixture
+    var written: String? = BulgarianFixture.answer(25)
+    var asks: [(instructions: String, input: String)] = []
+    var heard: [(model: String, language: String?)] = []
+    init() throws {
+        t = try LanguageFixture()
+        t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
+        t.f.app.combiningOverride = { [unowned self] _, instructions, input in
+            asks.append((instructions, input))
+            guard let written else { throw FennecError("Provider unavailable") }
+            return Inference(text: written, latency: 0.01)
+        }
+        t.f.app.inferenceOverride = { [unowned self] model, _, language in heard.append((model.id, language)); return Inference(text: "Здравей", latency: 0.01) }
+    }
+    /// `count` phrases as the LLM writes them, fenced, with an empty one and a repeat that don't count.
+    static func answer(_ count: Int) -> String {
+        let phrases = (1...count).map { ["category": $0 == 1 ? "numbers" : "prose", "text": "Фраза номер \($0).", "spoken_hint": $0 == 1 ? "фраза номер едно" : ""] }
+            + [["category": "prose", "text": " "], ["category": "prose", "text": "Фраза номер 2."]]
+        return "```json\n" + String(decoding: try! JSONSerialization.data(withJSONObject: phrases), as: UTF8.self) + "\n```"
+    }
+    func voiceTest() throws -> VoiceTest { try VoiceTest(dictation: t.f.app, defaults: t.f.defaults, recorder: FakeCapture(), language: "bg") }
+}
+
+@Test @MainActor func theCombiningLLMWritesAnotherLanguagesPhrasesOnce() async throws {
+    let b = try BulgarianFixture(); defer { b.t.f.cleanup() }
+    let test = try b.voiceTest()
+    #expect(test.phrases.isEmpty && test.setID == nil)
+    test.startVoiceTest()
+    #expect(!test.session)
+    test.writePhrases()
+    try await wait { !test.writing }
+    // One request to the combining LLM Models has chosen (Haiku here): the bundled prompt, the language's name and English's set; nothing of the speaker's.
+    let ask = try #require(b.asks.first)
+    let prompt = try Prompts.load(VoiceTest.phrasesPrompt, root: b.t.f.root)
+    #expect(b.asks.count == 1 && ask.instructions == prompt)
+    let input = try #require(JSONSerialization.jsonObject(with: Data(ask.input.utf8)) as? [String: Any])
+    #expect(input["language"] as? String == "Bulgarian" && Set(input.keys) == ["language", "example"])
+    let example = try VoiceTest.bundled("test-set")
+    #expect((input["example"] as? [[String: Any]])?.count == example.count)
+    // Kept: the distinct, non-empty ones, numbered as English's are, in Bulgarian's own set with what wrote them.
+    #expect(!test.notWritten && test.phrases.count == 25)
+    #expect(test.phrases[0] == TestPhrase(id: "n01", category: "numbers", text: "Фраза номер 1.", spokenHint: "фраза номер едно"))
+    #expect(test.phrases[1] == TestPhrase(id: "p01", category: "prose", text: "Фраза номер 2.", spokenHint: nil))
+    let set = try #require(test.setID)
+    #expect(try b.t.f.store.recordedSetPhrases(set) == test.phrases && b.t.f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == nil)
+    let stored = try #require(sql(b.t.f.root, "SELECT manifest FROM accuracy_sets WHERE id = '\(set)'").first ?? nil)
+    let manifest = try #require(JSONSerialization.jsonObject(with: Data(stored.utf8)) as? [String: Any])
+    #expect(manifest["language"] as? String == "bg" && manifest["written_by"] as? [String: String] == ["llm": "anthropic/claude-haiku-4.5", "prompt": "voice-test-phrases"])
+
+    // Opening it again reuses them, and never writes again.
+    let again = try b.voiceTest()
+    again.writePhrases()
+    #expect(again.setID == set && again.phrases == test.phrases && !again.writing && b.asks.count == 1)
+    // The first 50 are kept.
+    #expect(TestPhrase.written(BulgarianFixture.answer(60), example: [])?.count == 50)
+}
+
+@Test @MainActor func tooFewPhrasesOrAFailureOffersTryAgain() async throws {
+    let b = try BulgarianFixture(); defer { b.t.f.cleanup() }
+    let test = try b.voiceTest()
+    // 19 usable phrases are too few.
+    b.written = BulgarianFixture.answer(19)
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(test.notWritten && test.phrases.isEmpty && test.setID == nil)
+    // A failure, then Try again.
+    b.written = nil
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(test.notWritten && test.phrases.isEmpty)
+    b.written = "Sorry, I can’t help with that."
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(test.notWritten)
+    b.written = BulgarianFixture.answer(20)
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(!test.notWritten && test.phrases.count == 20 && test.setID != nil && b.asks.count == 4)
+    #expect(try b.t.f.store.testSets().filter { $0.language == "bg" }.count == 1)
+}
+
+@Test @MainActor func theVoiceTestInBulgarianRanksAndChoosesOnlyBulgariansModels() async throws {
+    let b = try BulgarianFixture(); defer { b.t.f.cleanup() }
+    let f = b.t.f
+    f.app.models.enabled = ["english", "both"]
+    // English's voice test, recorded in Setup, keeps its pointer and its takes apart.
+    let english = try f.store.createRecordedSet(name: "Voice test", phrases: phrases)
+    f.defaults.set(english, forKey: DefaultsKey.onboardingTestSet)
+    let test = try b.voiceTest()
+    test.writePhrases(); try await wait { !test.writing }
+    #expect(test.rankingModels.map(\.id) == ["asked", "both"])
+    test.startVoiceTest()
+    test.record(); try await wait { test.take == .recording }
+    test.stop(); test.keep()
+    try await wait { b.heard.count == 2 && !test.evaluating }
+    // Its take is in Bulgarian, asked in Bulgarian, and goes only to the models that hear it.
+    #expect(Set(b.heard.map(\.model)) == ["asked", "both"] && b.heard.allSatisfy { $0.language == "bg" })
+    let take = try #require(test.kept.values.first)
+    #expect(sql(f.root, "SELECT language FROM recordings WHERE id = '\(take)'") == ["bg"])
+    #expect(sql(f.root, "SELECT DISTINCT language FROM transcriptions WHERE recording_id = '\(take)'") == ["bg"])
+    try await wait { test.standing.phrases == 1 }
+    #expect(f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == english)
+    #expect(try f.store.testRecordings(sets: [english]).isEmpty && test.setID != english)
+    let sets = try f.store.testSets()
+    #expect(sets.first { $0.id == english }?.language == "en" && sets.first { $0.id == test.setID }?.language == "bg")
+
+    // Use these models for Bulgarian: exactly the ticked ones are Bulgarian's; English's stay.
+    test.setSelected("asked", true)
+    #expect(test.applySelection())
+    #expect(f.app.models.chosen == ["bg": ["asked"]] && f.app.models.enabled == ["english", "both"])
+}
+
+@Test func homeAndModelsScoreANewInstallOnEnglishsVoiceTestOnly() throws {
+    let f = try DataFixture(); defer { f.cleanup() }
+    let mic = Microphone(uid: "mic", name: "Mic")
+    func kept(_ set: String, _ phrase: TestPhrase) throws {
+        let take = try f.store.beginTestTake(set: set, phrase: phrase, microphone: mic)
+        try f.store.finishRecording(take.id, info: WAVInfo(sampleRate: 16_000, frames: 16_000, peakDB: -6, rmsDB: -20, clipped: false))
+        try f.store.keepTestTake(take.id)
+    }
+    // Bulgarian's set sorts before English's and has takes.
+    let bulgarian = try f.store.createRecordedSet(name: "Voice test in Bulgarian · Dec 8, 2026", phrases: phrases, language: "bg")
+    try kept(bulgarian, phrases[0])
+    #expect(TestSet.newInstall(try f.store.testSets()) == nil)
+    let english = try f.store.createRecordedSet(name: "Voice test · Dec 8, 2026", phrases: phrases)
+    #expect(TestSet.newInstall(try f.store.testSets()) == nil)
+    try kept(english, phrases[0])
+    #expect(TestSet.newInstall(try f.store.testSets())?.id == english)
+    #expect(try f.store.testSets().map(\.id) == [TestSet.dictationsID, bulgarian, english])
+    #expect(try f.store.newestRecordedSet(language: "bg") == bulgarian)
+    #expect(try f.store.newestRecordedSet(language: "de") == nil)
+}

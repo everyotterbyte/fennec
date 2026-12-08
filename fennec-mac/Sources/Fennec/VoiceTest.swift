@@ -8,6 +8,11 @@ import FennecKit
 /// from Results. Progress is saved after every phrase; closing the window
 /// finishes later.
 ///
+/// The voice test in another language is the same session on phrases the
+/// combining LLM wrote for it, once: its takes are in that language, asked in
+/// it, only the models that hear it are ranked, and Results chooses that
+/// language's cloud models (spec › Voice test in another language).
+///
 /// Record training speech is the same session over the bundled training
 /// sentences: each kept take becomes an approved For-training recording whose
 /// final text is the sentence, and nothing is evaluated. It adds Previous,
@@ -45,7 +50,15 @@ final class VoiceTest: ObservableObject {
     /// Setup's live ranking of the kept phrases.
     let ranking = LiveRanking()
     let dictation: Dictation
-    let phrases: [TestPhrase]
+    /// The phrases; in another language, none until the combining LLM has written them.
+    @Published private(set) var phrases: [TestPhrase]
+    /// English's, or the language another voice test is in.
+    let language: String
+    /// Another language: its phrases are being written, or the LLM couldn't write them (Try again).
+    @Published private(set) var writing = false
+    @Published private(set) var notWritten = false
+    /// " in Bulgarian" for another language's voice test, in its titles; nothing for English's.
+    var inLanguage: String { language == Language.english ? "" : " in \(Language.name(language))" }
     let training: Bool
     /// The speech models a take goes to; Setup leaves out those the key can't use.
     var speechModels: () -> [Model]
@@ -78,19 +91,52 @@ final class VoiceTest: ObservableObject {
     /// Training speech: Record the skipped walks only the sentences without a kept take.
     private var skippedOnly = false
 
-    init(dictation: Dictation, defaults: UserDefaults = .standard, recorder: any AudioCapture = Recorder.capture(), training: Bool = false, phrases supplied: [TestPhrase]? = nil) throws {
-        self.dictation = dictation; self.defaults = defaults; self.recorder = recorder; self.training = training
+    init(dictation: Dictation, defaults: UserDefaults = .standard, recorder: any AudioCapture = Recorder.capture(), training: Bool = false, phrases supplied: [TestPhrase]? = nil,
+         language: String = Language.english) throws {
+        self.dictation = dictation; self.defaults = defaults; self.recorder = recorder; self.training = training; self.language = language
         speechModels = { [unowned dictation] in dictation.models.catalog.filter { $0.isCloud } }
-        if let supplied { phrases = supplied }
-        else {
-            guard let url = Bundle.module.url(forResource: training ? "training-set" : "test-set", withExtension: "json") else { throw FennecError("The \(training ? "training sentences" : "voice test phrases") are missing. Rebuild Fennec.") }
-            phrases = try TestPhrase.read(Data(contentsOf: url))
-        }
+        if language != Language.english {
+            // Another language's current set is its newest, with the phrases written for it.
+            let set = try dictation.store.newestRecordedSet(language: language)
+            phrases = try set.flatMap(dictation.store.recordedSetPhrases) ?? []
+            setID = set
+        } else if let supplied { phrases = supplied }
+        else { phrases = try Self.bundled(training ? "training-set" : "test-set") }
         // A set made with other phrases (an older bundled test set) is kept; a new one starts. Order doesn't count.
-        if !training, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet), try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
+        if !training, language == Language.english, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet),
+           try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
         reload()
         rankingObservation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         observation = dictation.$history.sink { [weak self] _ in DispatchQueue.main.async { training ? self?.reload() : self?.refreshResults() } }
+    }
+
+    static func bundled(_ name: String) throws -> [TestPhrase] {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json") else { throw FennecError("The \(name == "training-set" ? "training sentences" : "voice test phrases") are missing. Rebuild Fennec.") }
+        return try TestPhrase.read(Data(contentsOf: url))
+    }
+
+    // MARK: Another language's phrases (spec › Languages › Phrases)
+
+    /// The prompt that writes another language's phrases.
+    static let phrasesPrompt = "voice-test-phrases"
+    /// Another language's phrases, written once by the combining LLM from the bundled prompt, the language's name and
+    /// English's set, and kept in its test set with the LLM and prompt that wrote them. Nothing of the speaker's is sent.
+    func writePhrases() {
+        guard language != Language.english, phrases.isEmpty, !writing else { return }
+        writing = true; notWritten = false
+        Task {
+            defer { writing = false }
+            do {
+                let example = try Self.bundled("test-set")
+                let input = try JSONSerialization.data(withJSONObject: ["language": Language.name(language, in: Locale(identifier: "en")),
+                                                                        "example": JSONSerialization.jsonObject(with: JSONEncoder().encode(example))], options: [.sortedKeys])
+                let (answer, llm) = try await dictation.ask(instructions: Prompts.load(Self.phrasesPrompt, root: dictation.store.root), input: String(decoding: input, as: UTF8.self))
+                guard let written = TestPhrase.written(answer.text, example: example) else { notWritten = true; return }
+                setID = try dictation.store.createRecordedSet(name: "Voice test in \(Language.name(language)) · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: written,
+                                                             language: language, writtenBy: ["llm": llm, "prompt": Self.phrasesPrompt])
+                phrases = written; dictation.refreshHistory(); reload()
+            } catch { notWritten = true }
+        }
     }
 
     // MARK: Takes
@@ -101,6 +147,7 @@ final class VoiceTest: ObservableObject {
     var phrase: TestPhrase { phrases[index] }
 
     func startVoiceTest() {
+        guard !phrases.isEmpty else { return }
         do {
             if setID == nil && !training {
                 let id = try dictation.store.createRecordedSet(name: "Voice test · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: phrases)
@@ -382,7 +429,7 @@ final class VoiceTest: ObservableObject {
                 let input = try await prepared(take)
                 // Undo, Discard or a drop while the audio was prepared: not sent.
                 guard wanted(take, model) else { continue }
-                _ = try await dictation.transcribe(model, input: input, deadline: deadline)
+                _ = try await dictation.transcribe(model, input: input, deadline: deadline, language: language)
             } catch { audioError = error.localizedDescription; continue }
             countTimeouts(take)
             refreshResults()
@@ -422,8 +469,9 @@ final class VoiceTest: ObservableObject {
     var unscored: Int { ranking.unscored }
     /// Kept phrases not in the ranking yet, oldest first: how much of each has every model's answer.
     var queue: [LiveRanking.Pending] { ranking.queue }
+    /// The cloud models the key can use that hear the test's language.
     var rankingModels: [Model] {
-        speechModels().filter { dictation.models.isReady($0) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        speechModels().filter { dictation.models.isReady($0) && $0.hears(language) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     func refreshResults() {
         spent = (setID.flatMap { try? dictation.store.cost(set: $0) }) ?? 0
@@ -461,11 +509,13 @@ final class VoiceTest: ObservableObject {
         selectionEdited = true
         if on { selected.insert(id) } else { selected.remove(id) }
     }
-    /// Turns on exactly the selected cloud models; local and fine-tuned choices are unchanged.
+    /// Turns on exactly the selected cloud models; local and fine-tuned choices are unchanged. Another language's are
+    /// that language's cloud models.
     /// False, with the reason in `message`, when a selected model could not come on.
     @discardableResult func applySelection() -> Bool {
         selectionEdited = true
         selected.subtract(dropped)
+        guard language == Language.english else { dictation.models.useCloud(selected, for: language); return true }
         let off = dictation.models.useCloud(selected)
         message = off.isEmpty ? "" : "Not turned on, because a working key is missing in Cloud: \(ListFormatter.localizedString(byJoining: off))."
         return off.isEmpty

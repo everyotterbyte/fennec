@@ -23,11 +23,11 @@ extension Store {
     public func testSets() throws -> [TestSet] {
         let count = try recordings().filter(\.scores).count
         return [TestSet(id: TestSet.dictationsID, count: count)] + (try query("""
-            SELECT s.id, COUNT(r.id) FROM accuracy_sets s
+            SELECT s.id, COUNT(r.id), \(Self.setLanguage) FROM accuracy_sets s
             LEFT JOIN accuracy_items a ON a.set_id = s.id
             LEFT JOIN recordings r ON r.id = a.recording_id AND r.status = 'approved'
             GROUP BY s.id ORDER BY s.name, s.id
-            """) { TestSet(id: Self.string($0, 0), count: Int(sqlite3_column_int64($0, 1))) })
+            """) { TestSet(id: Self.string($0, 0), count: Int(sqlite3_column_int64($0, 1)), language: Self.string($0, 2)) })
     }
 
     public func testRecordings(sets: Set<String>) throws -> [Recording] {
@@ -38,27 +38,40 @@ extension Store {
         }
     }
 
+    /// A set's language: its manifest's `language`, or English for one without.
+    private static let setLanguage = "COALESCE(CASE WHEN json_valid(s.manifest) THEN json_extract(s.manifest, '$.language') END, '\(Language.english)')"
+
     // A test set recorded in Fennec, such as Setup's voice test. Each take is
-    // registered as it starts, so it is never a dictation.
-    // Its source ID is `<phrase ID>/<recording ID>`.
-    public func createRecordedSet(name: String, phrases: [TestPhrase]) throws -> String {
+    // registered as it starts, so it is never a dictation, and is in the set's language.
+    // Its source ID is `<phrase ID>/<recording ID>`. Another language's set names its `language`, and `writtenBy`, the
+    // LLM and prompt that wrote its phrases.
+    public func createRecordedSet(name: String, phrases: [TestPhrase], language: String = Language.english, writtenBy: [String: String]? = nil) throws -> String {
         let id = UUID().uuidString
-        let manifest: [String: Any] = ["format": 1, "kind": "fennec-recorded-test-set", "id": id, "name": name, "created_at": now(),
+        var manifest: [String: Any] = ["format": 1, "kind": "fennec-recorded-test-set", "id": id, "name": name, "created_at": now(),
                                        "phrases": try JSONSerialization.jsonObject(with: JSONEncoder().encode(phrases))]
+        if language != Language.english { manifest["language"] = language }
+        if let writtenBy { manifest["written_by"] = writtenBy }
         try run("INSERT INTO accuracy_sets VALUES (?, ?, ?)", [.text(id), .text(name),
                 .text(String(decoding: try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys]), as: UTF8.self))])
         return id
     }
 
     public func beginTestTake(set: String, phrase: TestPhrase, microphone: Microphone) throws -> Recording {
-        guard let name = try query("SELECT name FROM accuracy_sets WHERE id = ?", [.text(set)], row: { Self.string($0, 0) }).first else { throw FennecError("The test set no longer exists.") }
+        guard let (name, language) = try query("SELECT s.name, \(Self.setLanguage) FROM accuracy_sets s WHERE s.id = ?", [.text(set)], row: { (Self.string($0, 0), Self.string($0, 1)) }).first else {
+            throw FennecError("The test set no longer exists.")
+        }
         return try transaction {
-            let take = try beginRecording(microphone: microphone, targetName: name, targetBundleID: "")
+            let take = try beginRecording(microphone: microphone, targetName: name, targetBundleID: "", language: language)
             try run("INSERT INTO accuracy_items VALUES (?, ?, ?, ?, ?)",
                     [.text(take.id), .text(set), .text("\(phrase.id)/\(take.id)"), .text(phrase.text), .text(phrase.category)])
             try run("UPDATE recordings SET use = 'left_out' WHERE id = ?", [.text(take.id)])
             return take
         }
+    }
+
+    /// Another language's current set: its newest (spec › Data); nil before its phrases are written.
+    public func newestRecordedSet(language: String) throws -> String? {
+        try query("SELECT s.id FROM accuracy_sets s WHERE \(Self.setLanguage) = ? ORDER BY s.rowid DESC LIMIT 1", [.text(language)]) { Self.string($0, 0) }.first
     }
 
     /// The phrases a set recorded in Fennec was created with, or nil for a set made before they were stored.

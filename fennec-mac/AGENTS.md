@@ -33,7 +33,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     helpers and crash recovery. Its extensions: `Store+Recordings.swift`,
     recordings (with their use, To check flag and language), transcripts, finals and
     older corrections; `Store+Scoring.swift`, results, scores, words you had
-    to fix, the test sets and the speaker's models' held-out dictations; `Store+Export.swift`, the export, deletion and
+    to fix, the test sets (each in its language) and the speaker's models' held-out dictations; `Store+Export.swift`, the export, deletion and
     its journal; `Store+Server.swift`, a Fennec server session's takes and
     their versions, its uploads and the takes to withdraw, applying its
     changes (the web's fix wins) and their confirmations, the models
@@ -49,7 +49,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `Catalog.swift`, `TestSets.swift`: the bundled model catalog (with the
     languages each model hears), `Language` (a dictation's language, the
     choices and what a model is asked), `.fennecmodel` packages, and the
-    voice test's recorded sets.
+    voice test's recorded sets, with the phrases the combining LLM writes for
+    another language checked (`TestPhrase.written`).
   - `Keys.swift`: provider keys in the Keychain.
   - `LocalModels.swift`, `AppleTranscriber.swift`: the whisper.cpp,
     sherpa-onnx, transcribe.cpp and Apple Speech runtimes.
@@ -86,7 +87,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     screen is built from and the number formats; colours come from
     `Palette` or the system, never literals.
   - `Gallery.swift` (debug builds only): `--gallery <dir>` renders every
-    component and Setup's, Tune's, the panel's and the window's (the session
+    component and Setup's, the voice test in Bulgarian's, Tune's, the panel's and the window's (the session
     card in each state among them)
     screens to PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
     `.build/debug/Fennec --gallery <dir>`.
@@ -94,19 +95,23 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     `WizardPoint`, the microphone row and picker, and `RecordingColumn`.
   - `Recorder.swift`: capture behind the `AudioCapture` protocol, and in
     debug builds `FileCapture`, the test runs' microphone fed from WAVs.
-  - `Models.swift`: enabled models and the local queue (a dictation first).
+  - `Models.swift`: enabled models, each language's (another's cloud models
+    as its voice test chose them), and the local queue (a dictation first).
   - `Setup.swift`, `SetupViews.swift`: Setup's steps, the voice test's
-    introduction, session and Results, and the key check.
+    introduction, session and Results (`VoiceTestStep`, also the voice test
+    in another language's window), and the key check.
     `ExplainerView.swift`: the explainer's locked-down web view.
   - `Explainer/`: the explainer web page, bundled as a folder.
-  - `VoiceTest.swift`: the voice test and training speech engine.
+  - `VoiceTest.swift`: the voice test and training speech engine, in English
+    or another language, whose phrases it has the combining LLM write once.
   - `Ranking.swift`: what Setup and Tune share: `LiveRanking`, the live
     ranking, its panel and rows, Recorded enough?, `ResultsTable` and
     `ModelPicker`.
   - `RecordTrainingViews.swift`: Record training speech: introduction,
     session, Finished and the speech card.
   - `Tune.swift`, `TuneViews.swift`: Tune: Start, Models to compare,
-    Comparing and Results.
+    Comparing and Results, and `KeyStatus`, the key's lines it shares with the
+    voice test in another language.
   - `PanelView.swift`: the dictation panel: `PanelView` in every state, the
     language control (Listening's segmented control, Review's pop-up button),
     `ModelChip` and the waveform. `SuggestionEditor.swift`: the review's
@@ -135,7 +140,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `RubyPortrait.swift`: Ruby, the vector parts in `Resources/Ruby/` drawn
     as native paths and animated.
   - `Prompts.swift`: the bundled and saved combining prompts.
-  - `Resources/`: the catalog, the combining prompt, the test and training
+  - `Resources/`: the catalog, the combining prompt and the one that writes
+    another language's voice test phrases (`prompts/`), the test and training
     sets, Ruby's rig and artwork, and the runtimes' and Whisper normalizer's licences.
 - `Scenarios/`: end-to-end visual runs of the debug app with XCUITest
   (an Xcode project with only a UI test target, `run.sh` and the

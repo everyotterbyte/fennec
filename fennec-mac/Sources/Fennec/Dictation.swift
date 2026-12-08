@@ -130,7 +130,7 @@ final class Dictation: ObservableObject {
     /// The speaker's languages: English, then the ones added in Settings, in the order added.
     var languages: [String] { [Language.english] + (defaults.stringArray(forKey: DefaultsKey.languages) ?? []) }
     /// What the dictation language can be; with English alone, English.
-    var languageChoices: [String] { Language.choices(languages, models: models.active) }
+    var languageChoices: [String] { Language.choices(languages) { models.active($0, speaker: languages) } }
     /// What the next dictation is heard as, kept between dictations and launches; a stored language that isn't a choice
     /// counts as English.
     var language: String {
@@ -142,12 +142,14 @@ final class Dictation: ObservableObject {
             announce("Dictation language, \(Language.name(newValue))")
         }
     }
-    /// The languages Settings can add: those a model in use hears that the speaker doesn't have yet, by name.
+    /// The languages Settings can add: those a cloud model in the catalog hears that the speaker doesn't have yet, by name.
     var addableLanguages: [String] {
-        Set(models.active.flatMap { $0.languages ?? [] }).subtracting(languages).sorted { Language.name($0) < Language.name($1) }
+        Set(models.catalog.filter(\.isCloud).flatMap { $0.languages ?? [] }).subtracting(languages).sorted { Language.name($0) < Language.name($1) }
     }
     func addLanguage(_ code: String) { setLanguages(languages.dropFirst() + [code]) }
-    func removeLanguage(_ code: String) { setLanguages(languages.dropFirst().filter { $0 != code }) }
+    /// Remove: its voice test closes (`languageRemoved`); its chosen models and takes are kept for when it is added again.
+    func removeLanguage(_ code: String) { setLanguages(languages.dropFirst().filter { $0 != code }); languageRemoved(code) }
+    var languageRemoved: (String) -> Void = { _ in }
     private func setLanguages(_ added: some Collection<String>) { objectWillChange.send(); defaults.set(Array(added), forKey: DefaultsKey.languages) }
     /// Checks the saved OpenRouter key with OpenRouter, at launch and after it changes; without one, `key` is nil. A newer
     /// check replaces an older one, whose answer is dropped, and the status is unknown until the newer one answers.
@@ -501,10 +503,11 @@ final class Dictation: ObservableObject {
         recording = take; text = ""; message = ""; results = []
         showPanel?(nil); run(take)
     }
-    /// The models in use that hear the dictation's language, asked in it (spec › Languages); heard again, its other language.
+    /// The dictation language's models that hear it, asked in it (spec › Languages), Mixed's those that hear every choice;
+    /// heard again, its other language.
     private func run(_ take: Recording) {
         let again = hearing != nil, language = hearing?.language ?? take.language
-        let active = models.active.filter { $0.hears(language, speaker: languages) }
+        let active = models.active(language, speaker: languages).filter { $0.hears(language, speaker: languageChoices.filter { $0 != Language.mixed }) }
         guard !active.isEmpty else { fail(noModel(language)); return }
         let pipeline = UUID(); pipelineID = pipeline; inFlight.insert(pipeline); remaining[pipeline] = active.count
         phase = .transcribing; message = "Cutting pauses…"; results = []; problem = nil; causes = [:]; notHeardAgain = nil
@@ -665,6 +668,13 @@ final class Dictation: ObservableObject {
         let direct = try Keys.get(method)
         combineRoute = Combiner.route(method: method, directKey: direct)
         return try await Combiner.run(method: method, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: direct)
+    }
+    /// The combining LLM chosen in Models (Luna with Consensus chosen) asked by itself, as for another language's voice test
+    /// phrases; returns its answer and its OpenRouter ID.
+    func ask(instructions: String, input: String) async throws -> (answer: Inference, llm: String) {
+        let model = Combiner.models.first { $0.id == defaults.string(forKey: DefaultsKey.combining) } ?? Combiner.models[0]
+        if let combiningOverride { return (try await combiningOverride(model.id, instructions, input), model.slug) }
+        return (try await Combiner.run(method: model.id, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: Keys.get(model.id)), model.slug)
     }
     /// The transcripts for the LLM; a dictation not heard as English also names its language, or the speaker's languages
     /// for Mixed, and asks to keep every word as it was said (spec › Combining › Other languages).

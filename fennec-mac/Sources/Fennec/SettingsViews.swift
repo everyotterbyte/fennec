@@ -90,13 +90,15 @@ struct SettingsView: View {
                         }
                     }
                     LabeledContent("Sounds") { Toggle("Play a sound when listening starts and stops", isOn: $soundCues).toggleStyle(.checkbox) }
-                    // English can't be removed; a language can be added when a model in use hears it (spec › Languages).
+                    // English can't be removed; a language can be added when a cloud model in the catalog hears it, and has a voice
+                    // test (spec › Languages).
                     LabeledContent("Languages") {
                         VStack(alignment: .trailing, spacing: Spacing.s) {
                             Text(Language.name(Language.english))
                             ForEach(dictation.languages.dropFirst(), id: \.self) { code in
                                 HStack(spacing: Spacing.m) {
                                     Text(Language.name(code))
+                                    Button("Voice test…") { Navigate.to(.voiceTest(code)) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Voice test in \(Language.name(code))")
                                     Button("Remove") { dictation.removeLanguage(code) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Remove \(Language.name(code))")
                                 }
                             }

@@ -35,10 +35,10 @@ private struct TuneStart: View {
     @ObservedObject var tune: Tune
     @ObservedObject var dictation: Dictation
     var body: some View {
-        let resumed = tune.resumed, ok = keyWorks, count = tune.chosen.count
+        let resumed = tune.resumed, ok = KeyStatus.works(dictation.key), count = tune.chosen.count
         WizardWindow(steps: Tune.steps, current: 0, title: resumed ? "Continue tuning" : "Tune your models", aside: resumed ? "\(tune.compared.count) compared" : nil,
                      back: "Cancel", onBack: tune.close,
-                     primary: ok ? (resumed ? "Continue" : "Start") : dictation.key == .rejected ? "Replace the key…" : "Check again",
+                     primary: ok ? (resumed ? "Continue" : "Start") : KeyStatus.fix(dictation.key),
                      primaryDisabled: dictation.key == nil || ok && count == 0,
                      extra: resumed ? nil : AnyView(keyButton("Choose the models to compare…", "⌘K", shortcut: KeyboardShortcut("k", modifiers: .command)) { tune.screen = .models }),
                      ruby: true, onPrimary: next) {
@@ -47,13 +47,12 @@ private struct TuneStart: View {
                     RankingSoFar(enough: RecordedEnough(standing: tune.standing, label: "Compared enough?", noun: "dictations"), names: tune.standing.top.map(tune.dictation.name), topHelp: Tune.topHelp)
                 } else { points }
                 Group {
-                    if ok { costLine(tune.estimate, more: resumed) } else { status }
+                    if ok { costLine(tune.estimate, more: resumed) } else { KeyStatus(key: dictation.key) }
                 }.frame(minHeight: 44, alignment: .topLeading)
                 if !resumed, count < tune.models.count { Text("Comparing \(count) models").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
             }
         }.onAppear(perform: tune.load)
     }
-    private var keyWorks: Bool { if case .works = dictation.key { return true }; return dictation.key == .noCombiner }
     private var points: some View {
         VStack(alignment: .leading, spacing: 20) {
             WizardPoint(number: 1, text: "Fennec sends your past dictations to the cloud speech models, newest first")
@@ -68,9 +67,14 @@ private struct TuneStart: View {
             }
         }.padding(.top, Spacing.s).padding(.bottom, Spacing.xl)
     }
-    /// Setup's status lines for the key, with the fix as the default button.
-    @ViewBuilder private var status: some View {
-        switch dictation.key {
+    private func next() { if KeyStatus.works(dictation.key) { tune.start() } else { KeyStatus.fix(dictation) } }
+}
+
+/// Setup's status lines for the key, with the fix as the default button: Tune's Start and the voice test in another language.
+struct KeyStatus: View {
+    let key: OpenRouterKey.Status?
+    var body: some View {
+        switch key {
         case nil: HStack(spacing: Spacing.s) { Glyph(kind: .running); Text("Checking with OpenRouter…").font(.system(size: 15)) }.accessibilityElement(children: .combine)
         case .rejected: StatusLine(kind: .failed, text: "OpenRouter didn’t accept this key.")
         case .noCredit: StatusLine(kind: .warning, text: "This key has no credit. Add some on OpenRouter, then check again.")
@@ -78,11 +82,11 @@ private struct TuneStart: View {
         default: StatusLine(kind: .warning, text: "Can’t reach OpenRouter. Check your connection, then check again.")
         }
     }
-    private func next() {
-        if keyWorks { tune.start() }
-        else if dictation.key == .rejected { Navigate.to(.keys) }
-        else { dictation.checkKey() }
-    }
+    /// The key can send speech: it works, or only Luna and Haiku are out of its reach.
+    static func works(_ key: OpenRouterKey.Status?) -> Bool { if case .works = key { return true }; return key == .noCombiner }
+    /// The fix, the default button's title.
+    static func fix(_ key: OpenRouterKey.Status?) -> String { key == .rejected ? "Replace the key…" : "Check again" }
+    @MainActor static func fix(_ dictation: Dictation) { if dictation.key == .rejected { Navigate.to(.keys) } else { dictation.checkKey() } }
 }
 
 /// Fewer than 10 usable dictations.

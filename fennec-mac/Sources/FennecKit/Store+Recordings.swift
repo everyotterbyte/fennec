@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 
 extension Store {
-    /// `language`: the dictation language; voice test takes and training speech are English.
+    /// `language`: the dictation language, or a voice test take's set's; training speech is English.
     public func beginRecording(microphone: Microphone, targetName: String, targetBundleID: String, language: String = Language.english) throws -> Recording {
         let id = UUID().uuidString
         let date = String(now().prefix(10))
