@@ -788,7 +788,8 @@ One page, grouped:
   speaker added, each with **Voice test…** (it opens the
   [voice test](#voice-test-in-another-language) in that language) and
   **Remove**, and **Add a language…**, a pop-up of the
-  [languages](#languages) a cloud model in the catalog hears, by name. Remove closes its voice test and keeps its chosen models and
+  [languages](#languages) a cloud model in the catalog hears, by name,
+  leaving out those written without spaces between words. Remove closes its voice test and keeps its chosen models and
   takes for when it is added again.
 - **Microphone:** the picker and its permission (**Allow the microphone…**).
 - **Pasting:** Paste at the cursor, allowed or **Open System Settings…**,
