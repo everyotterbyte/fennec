@@ -119,7 +119,7 @@ test("search reads a large session a page at a time and stops at 200", async () 
   const few = await t.action(api.web.search, { token: a.token, text: "text 2499", filter: "all" });
   expect(few).toMatchObject({ more: false });
   expect((await t.query(api.web.rows, { token: a.token, ids: few.ids })).map((x) => x.appId)).toEqual(["take-2499"]);
-});
+}, 30_000); // 2,500 takes take longer than the default 5 seconds on a CI runner
 
 test("one take: what each model heard with words wrong, and the disputed words to mark", async () => {
   const { t } = setup();
