@@ -400,7 +400,7 @@ final class Dictation: ObservableObject {
     /// wanted isn't sent. True when OpenRouter or the connection ended the batch.
     @discardableResult func transcribe(_ cloud: [Model], input: BatchInput, deadline: Double? = nil, live: Bool = false, language: String = Language.english,
                                        wanted: @escaping @Sendable (Model) async -> Bool = { _ in true }, each: (Transcript, Error?) -> Void = { _, _ in }) async throws -> Bool {
-        let ask = { @MainActor @Sendable [self] (model: Model) async throws -> Inference in try await ask(model, input: input, live: live, language: language) }
+        let ask = { @MainActor @Sendable [self] (model: Model) async throws -> Inference in try await self.ask(model, input: input, live: live, language: language) }
         var ended = false
         for await answer in Fanout.run(cloud, through: openRouter, live: live, deadline: deadline, wanted: wanted, ask: ask) {
             let (transcript, error) = try save(answer.model, answer.result, started: answer.started ?? Date(), seconds: answer.seconds, input: input, live: live, language: language)
