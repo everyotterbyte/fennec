@@ -144,8 +144,9 @@ struct SettingsView: View {
                         InfoButton("Keys are kept in your Mac’s keychain and sent only to their own service. An OpenAI or Anthropic key calls that LLM directly instead of through OpenRouter.")
                     }.id("Keys")
                 }
+                // set: wraps changeLogin in a closure: Swift 6.3 (Xcode 26) crashes converting the method itself.
                 Section("Fennec") {
-                    LabeledContent("Start") { Toggle("Open Fennec when I log in", isOn: Binding(get: { login }, set: changeLogin)).toggleStyle(.checkbox) }
+                    LabeledContent("Start") { Toggle("Open Fennec when I log in", isOn: Binding(get: { login }, set: { changeLogin($0) })).toggleStyle(.checkbox) }
                     if updates {
                         LabeledContent("Updates") {
                             Toggle("Get nightly builds for testing", isOn: Binding(get: { nightly }, set: {
