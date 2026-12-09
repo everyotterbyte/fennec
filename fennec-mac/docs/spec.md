@@ -204,7 +204,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
    default button is **Continue** once the current key's check says it works,
    and **Check again** while a retry could help (no credit, no Luna or Haiku,
    no speech model, offline). A key that works keeps a combining model it can
-   use: the saved choice if allowed, else Luna, else Haiku. Until the key
+   use: the saved choice if allowed, else Luna, else Haiku; so does every
+   later check of the saved key, at launch and in Settings. Until the key
    works, two links sit under the status line: **How to get a key** ⌘G opens
    the illustrated [guide](openrouter-key.md) on GitHub, and **Copy a prompt
    for your AI agent** ⌘⇧C copies a prompt (`OpenRouterKey.agentPrompt`) that

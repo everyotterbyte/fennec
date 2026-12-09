@@ -95,6 +95,17 @@ extension SetupFixture {
     #expect(f.defaults.string(forKey: DefaultsKey.combining) == "openai")
 }
 
+@Test @MainActor func aLaterKeyCheckMovesCombiningOffAnLLMTheKeyLost() async throws {
+    let f = try AppFixture(cloud: ["best"]); defer { f.cleanup() }
+    // Haiku chosen before the update; the key's guardrail still allows only Luna and the old Haiku.
+    f.defaults.set("anthropic", forKey: DefaultsKey.combining)
+    f.app.readKey = { _ in "key" }
+    f.app.checkKeyOverride = { _ in .init(status: .works(left: nil), models: ["best", "openai/gpt-6-luna", "anthropic/claude-haiku-4.5"]) }
+    f.app.checkKey()
+    try await wait { f.app.key != nil }
+    #expect(f.defaults.string(forKey: DefaultsKey.combining) == "openai")
+}
+
 @Test @MainActor func setupLeavesSpeechModelsTheKeyCantUseOutOfTheVoiceTest() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     // Before a check, every cloud model is in.

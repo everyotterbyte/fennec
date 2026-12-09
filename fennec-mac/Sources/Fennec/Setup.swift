@@ -70,14 +70,8 @@ final class Setup: ObservableObject {
             defaults.set(result.models.sorted(), forKey: DefaultsKey.openRouterKeyModels)
             do { try writeKey("openrouter", value) } catch { keyStatus = .offline; dictation.message = error.localizedDescription; return }
             dictation.models.refreshKeys(); dictation.keyChecked(result.status)
-            if case .works = result.status { chooseCombining(result.models) }
+            if case .works = result.status { dictation.keepCombining(result.models) }
         }
-    }
-    /// Keeps a combining choice the key can use (or Consensus), otherwise Luna if the key allows it, else Haiku.
-    private func chooseCombining(_ allowed: Set<String>) {
-        let current = defaults.string(forKey: DefaultsKey.combining) ?? "openai"
-        guard let model = Combiner.models.first(where: { $0.id == current }), !allowed.contains(model.slug) else { return }
-        defaults.set(allowed.contains(Combiner.models[0].slug) ? "openai" : "anthropic", forKey: DefaultsKey.combining)
     }
     /// The cloud speech models the key can use; all of them before its first check.
     var speechModels: [Model] { Self.speechModels(dictation.models.catalog, defaults: defaults) }

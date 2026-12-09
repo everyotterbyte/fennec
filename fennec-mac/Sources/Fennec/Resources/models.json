@@ -47,7 +47,7 @@
     "checkedAt": "2026-12-09",
     "inputTokenPrice": 1.5e-07,
     "outputTokenPrice": 4.7e-07,
-    "languages": ["en", "ar", "as", "az", "ba", "be", "bg", "ca", "cs", "da", "de", "dv", "el", "es", "et", "eu", "fa", "fi", "fr", "fy", "gl", "hi", "hr", "hu", "hy", "ia", "id", "it", "ja", "ka", "ko", "ku", "ky", "lt", "lv", "ml", "mr", "ms", "ne", "nl", "no", "or", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sv", "th", "tl", "tr", "tt", "vi", "zh"],
+    "languages": ["en", "ar", "as", "az", "ba", "be", "bg", "ca", "cs", "da", "de", "dv", "el", "es", "et", "eu", "fa", "fi", "fr", "fy", "gl", "hi", "hr", "hu", "hy", "ia", "id", "it", "ja", "ka", "ko", "ky", "lt", "lv", "ml", "mr", "ms", "ne", "nl", "no", "or", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sv", "th", "tl", "tr", "tt", "vi", "zh"],
     "withoutLanguage": true
   },
   {
