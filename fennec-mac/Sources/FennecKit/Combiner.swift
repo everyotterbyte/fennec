@@ -28,7 +28,7 @@ public enum Combiner {
             cost = ((usage["input_tokens"] as? Double ?? 0) * inputPrice + (usage["output_tokens"] as? Double ?? 0) * outputPrice) / 1_000_000
         } else if let directKey, !directKey.isEmpty {
             let json: [String: Any]
-            (raw, json) = try await http.json("https://api.anthropic.com/v1/messages", headers: ["x-api-key": directKey, "anthropic-version": "2026-10-21"], body: ["model": model.direct, "max_tokens": 8192, "output_config": ["effort": "low"], "system": instructions, "messages": [["role": "user", "content": input]]])
+            (raw, json) = try await http.json("https://api.anthropic.com/v1/messages", headers: ["x-api-key": directKey, "anthropic-version": "2026-10-21"], body: ["model": model.direct, "max_tokens": 8192, "thinking": ["type": "disabled"], "system": instructions, "messages": [["role": "user", "content": input]]])
             guard json["stop_reason"] as? String != "max_tokens" else { throw FennecError("The combining reply was incomplete.") }
             guard json["stop_reason"] as? String != "refusal" else { throw FennecError("The combining model declined this request.") }
             text = (json["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined()
@@ -36,7 +36,9 @@ public enum Combiner {
             cost = ((usage["input_tokens"] as? Double ?? 0) * inputPrice + (usage["output_tokens"] as? Double ?? 0) * outputPrice) / 1_000_000
         } else {
             guard let key, !key.isEmpty else { throw FennecError("Cloud combining needs an OpenRouter API key.") }
-            let body: [String: Any] = ["model": model.slug, "max_tokens": 8192, "reasoning": ["effort": "low"], "messages": [["role": "system", "content": instructions], ["role": "user", "content": input]]]
+            // Luna thinks a little; Haiku thinks not at all, which costs it no accuracy on dictations and keeps it fast.
+            let reasoning: [String: Any] = method == "openai" ? ["effort": "low"] : ["enabled": false]
+            let body: [String: Any] = ["model": model.slug, "max_tokens": 8192, "reasoning": reasoning, "messages": [["role": "system", "content": instructions], ["role": "user", "content": input]]]
             let json: [String: Any]
             (raw, json) = try await http.json("https://openrouter.ai/api/v1/chat/completions", headers: ["Authorization": "Bearer \(key)"], body: body)
             let choice = (json["choices"] as? [[String: Any]])?.first

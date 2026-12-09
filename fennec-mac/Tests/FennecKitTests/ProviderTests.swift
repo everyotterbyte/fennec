@@ -166,7 +166,7 @@ private func entry(_ provider: String, _ id: String) throws -> Model {
         #expect(request.value(forHTTPHeaderField: "x-api-key") == "anthropic-key" && request.value(forHTTPHeaderField: "Authorization") == nil)
         #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21")
         #expect(json["model"] as? String == "claude-haiku-5-5" && json["system"] as? String == "instructions")
-        #expect((json["output_config"] as? [String: String]) == ["effort": "low"])
+        #expect((json["thinking"] as? [String: String]) == ["type": "disabled"])
         #expect(json["temperature"] == nil && (json["messages"] as? [[String: String]]) == [["role": "user", "content": "transcripts"]])
 
         // Without a direct key the OpenRouter route is used, as before.
@@ -254,7 +254,8 @@ private func entry(_ provider: String, _ id: String) throws -> Model {
             let json = try JSONSerialization.jsonObject(with: body(request)) as! [String: Any]
             #expect(request.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions")
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-only-key")
-            #expect(json["model"] as? String == model && (json["reasoning"] as? [String: String]) == ["effort": "low"])
+            #expect(json["model"] as? String == model)
+            #expect(method == "openai" ? (json["reasoning"] as? [String: String]) == ["effort": "low"] : (json["reasoning"] as? [String: Bool]) == ["enabled": false])
             #expect((json["messages"] as? [[String: String]]) == [["role": "system", "content": "instructions"], ["role": "user", "content": "transcripts"]])
         }
         ProviderProtocol.state.reset([.init(status: 200, body: "{\"choices\":[{\"message\":{\"content\":\"final words\"}}],\"usage\":{\"cost\":0.123}}")])

@@ -1246,7 +1246,7 @@ failed save leaves the active version unchanged.
 | Option | Where it runs |
 |---|---|
 | GPT-6 Luna | OpenAI Responses API (`gpt-6-luna`, low reasoning effort, `store: false`) with an OpenAI key; otherwise OpenRouter (`openai/gpt-6-luna`, low reasoning effort) |
-| Claude Haiku 5.5 | Anthropic Messages API (`claude-haiku-5-5`, low effort, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-5.5`, low reasoning effort) |
+| Claude Haiku 5.5 | Anthropic Messages API (`claude-haiku-5-5`, thinking off, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-5.5`, reasoning off) |
 | Consensus | No LLM: the transcripts aligned word by word; each position takes the word most models have, and an even split takes the speaker's own model's word, or else the word of the model with the fewest words wrong on dictations (the speaker's own model only on those it never learned from, as [Scoring](#scoring) counts). Always the fallback |
 
 **Other languages.** For a dictation not heard as
