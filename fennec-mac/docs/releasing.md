@@ -33,7 +33,8 @@ so no other project's release can break updates.
 
 ## Publish a nightly build
 
-Every merge to `main` that changes `fennec-mac/` publishes one; merges close
+Every merge to `main` that changes the app in `fennec-mac/` publishes one
+(not one that changes only its docs, tests or scenarios); merges close
 together publish the newest. To publish `main` by hand, run the workflow on
 it, as often as you like:
 

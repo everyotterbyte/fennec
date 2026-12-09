@@ -6,7 +6,8 @@ on:
   push:
     tags: ['mac-v*']
     branches: [main]
-    paths: ['fennec-mac/**'] # never checked for a tag
+    # Never checked for a tag. Docs, tests and scenarios change no build.
+    paths: ['fennec-mac/**', '!fennec-mac/docs/**', '!fennec-mac/**/*.md', '!fennec-mac/Tests/**', '!fennec-mac/Scenarios/**']
   workflow_dispatch:
 
 permissions:
