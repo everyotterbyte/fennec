@@ -601,7 +601,7 @@ speaker's own model, in one table.
   - **Transcribing every dictation:** the models in use, compared on the same
     dictations ([Scoring](#scoring)).
   - **Then combined into one text:** the combining row, with a pop-up (GPT-6
-    Luna, Claude Haiku 4.5), its lab, "Cloud · LLM", the words wrong of what
+    Luna, Claude Haiku 5.5), its lab, "Cloud · LLM", the words wrong of what
     the speaker gets, the time it adds and its price. **Edit its
     instructions…** opens the prompt editor (Save, Revert changes, Restore
     default). The ⓘ says that if the LLM fails Fennec uses the words most
@@ -1116,8 +1116,8 @@ date it was checked; the [languages](#languages) it hears when not only
 English (`languages`, ISO 639-1 codes from the lab's docs) and whether it
 can be sent no language; for cloud models the provider, its model ID and the price; for
 local ones the runtime, license, estimated RAM and a pinned download (URL,
-bytes and SHA256). Versions of one model share a `family` (MAI-Transcribe 1.5 and 2 do;
-a model's sizes, like Voxtral Mini and Small, don't); an entry without one is
+bytes and SHA256). Versions of one model share a `family` (MAI-Transcribe 1.5, 2 and 2.5 do;
+a model's sizes, like Voxtral Mini and Small or Cohere Transcribe 2 and its Nano, don't); an entry without one is
 its own. Adding a model with a known runtime or API shape is one entry.
 Results keep the model ID they were made with: a model that leaves the
 catalog keeps its past results and their names, and simply does not run.
@@ -1125,15 +1125,16 @@ Provider model IDs and prices
 are checked against the provider's docs when an entry is written; prices and
 links are snapshots, not live quotes.
 
-The catalog has 44 entries:
+The catalog has 49 entries:
 
-- **28 cloud models**, all through OpenRouter with the one OpenRouter key:
+- **33 cloud models**, all through OpenRouter with the one OpenRouter key:
   each calls `/api/v1/audio/transcriptions` with a base64 WAV and the
   `language` [asked](#languages) (`en` for an English dictation; left out
-  when none is), including models labelled Streaming upstream. 25 have
+  when none is), including models labelled Streaming upstream. 29 have
   duration prices (Microsoft's MAI rates are published per hour and
-  converted to per minute); GPT-4o Transcribe, GPT-4o Mini Transcribe and
-  Gemini 3.5 Transcribe have input and output token rates instead, are never
+  converted to per minute); GPT-4o Transcribe, GPT-4o Mini Transcribe,
+  Gemini 3.5 Transcribe and Qwen-Audio-3.1-ASR Flash have input and output
+  token rates instead, are never
   labelled free or given a made-up per-minute rate, and are called out beside
   a duration estimate. A response's `usage.cost` takes precedence over both
   estimates.
@@ -1244,8 +1245,8 @@ failed save leaves the active version unchanged.
 
 | Option | Where it runs |
 |---|---|
-| GPT-6 Luna | OpenAI Responses API (`gpt-6-luna`, low reasoning effort, `store: false`) with an OpenAI key; otherwise OpenRouter (`openai/gpt-6-luna`) |
-| Claude Haiku 4.5 | Anthropic Messages API (`claude-haiku-4-5`, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-4.5`) |
+| GPT-6 Luna | OpenAI Responses API (`gpt-6-luna`, low reasoning effort, `store: false`) with an OpenAI key; otherwise OpenRouter (`openai/gpt-6-luna`, low reasoning effort) |
+| Claude Haiku 5.5 | Anthropic Messages API (`claude-haiku-5-5`, low effort, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-5.5`, low reasoning effort) |
 | Consensus | No LLM: the transcripts aligned word by word; each position takes the word most models have, and an even split takes the speaker's own model's word, or else the word of the model with the fewest words wrong on dictations (the speaker's own model only on those it never learned from, as [Scoring](#scoring) counts). Always the fallback |
 
 **Other languages.** For a dictation not heard as

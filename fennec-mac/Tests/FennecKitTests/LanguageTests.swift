@@ -346,7 +346,7 @@ import Testing
     #expect(try b.t.f.store.recordedSetPhrases(set) == test.phrases && b.t.f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == nil)
     let stored = try #require(sql(b.t.f.root, "SELECT manifest FROM accuracy_sets WHERE id = '\(set)'").first ?? nil)
     let manifest = try #require(JSONSerialization.jsonObject(with: Data(stored.utf8)) as? [String: Any])
-    #expect(manifest["language"] as? String == "bg" && manifest["written_by"] as? [String: String] == ["llm": "anthropic/claude-haiku-4.5", "prompt": "voice-test-phrases"])
+    #expect(manifest["language"] as? String == "bg" && manifest["written_by"] as? [String: String] == ["llm": "anthropic/claude-haiku-5.5", "prompt": "voice-test-phrases"])
 
     // Opening it again reuses them, and never writes again.
     let again = try b.voiceTest()
@@ -451,10 +451,10 @@ import Testing
     let f = b.t.f
     // Settings' check keeps the models the key can use, as Setup's does.
     f.app.readKey = { _ in "key" }
-    f.app.checkKeyOverride = { _ in .init(status: .works(left: nil), models: ["asked", "both", "anthropic/claude-haiku-4.5"]) }
+    f.app.checkKeyOverride = { _ in .init(status: .works(left: nil), models: ["asked", "both", "anthropic/claude-haiku-5.5"]) }
     f.app.checkKey()
     try await wait { f.app.key != nil }
-    #expect(f.defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) == ["anthropic/claude-haiku-4.5", "asked", "both"])
+    #expect(f.defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) == ["anthropic/claude-haiku-5.5", "asked", "both"])
     let test = try b.voiceTest()
     test.speechModels = { Setup.speechModels(f.app.models.catalog, defaults: f.defaults) }
     test.writePhrases(); try await wait { !test.writing }
@@ -463,13 +463,13 @@ import Testing
     test.record(); try await wait { test.take == .recording }
     test.stop(); test.keep()
     // A new key that can't use "asked", before its queued request goes out: it isn't sent.
-    f.defaults.set(["both", "anthropic/claude-haiku-4.5"], forKey: DefaultsKey.openRouterKeyModels)
+    f.defaults.set(["both", "anthropic/claude-haiku-5.5"], forKey: DefaultsKey.openRouterKeyModels)
     try await wait { !b.heard.isEmpty && !test.evaluating }
     #expect(b.heard.map(\.model) == ["both"] && test.rankingModels.map(\.id) == ["both"])
     // A rejected key keeps the last list.
     f.app.checkKeyOverride = { _ in .init(status: .rejected) }
     f.app.checkKey(); try await wait { f.app.key != nil }
-    #expect(f.defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) == ["both", "anthropic/claude-haiku-4.5"])
+    #expect(f.defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) == ["both", "anthropic/claude-haiku-5.5"])
     // No key saved.
     f.app.readKey = { _ in nil }
     f.app.checkKey()
@@ -481,12 +481,12 @@ import Testing
     let f = b.t.f, test = try b.voiceTest()
     // Consensus chosen, and a key that allows Haiku only: Haiku writes them.
     f.defaults.set("consensus", forKey: DefaultsKey.combining)
-    f.defaults.set(["both", "anthropic/claude-haiku-4.5"], forKey: DefaultsKey.openRouterKeyModels)
-    #expect(f.app.phraseWriter?.slug == "anthropic/claude-haiku-4.5")
-    f.defaults.set(["both", "openai/gpt-6-luna", "anthropic/claude-haiku-4.5"], forKey: DefaultsKey.openRouterKeyModels)
+    f.defaults.set(["both", "anthropic/claude-haiku-5.5"], forKey: DefaultsKey.openRouterKeyModels)
+    #expect(f.app.phraseWriter?.slug == "anthropic/claude-haiku-5.5")
+    f.defaults.set(["both", "openai/gpt-6-luna", "anthropic/claude-haiku-5.5"], forKey: DefaultsKey.openRouterKeyModels)
     #expect(f.app.phraseWriter?.slug == "openai/gpt-6-luna")
     f.defaults.set("anthropic", forKey: DefaultsKey.combining)
-    #expect(f.app.phraseWriter?.slug == "anthropic/claude-haiku-4.5")
+    #expect(f.app.phraseWriter?.slug == "anthropic/claude-haiku-5.5")
     // Neither: nothing is asked, and the phrases aren't written.
     f.defaults.set(["both"], forKey: DefaultsKey.openRouterKeyModels)
     #expect(f.app.phraseWriter == nil)
