@@ -86,6 +86,8 @@ final class Dictation: ObservableObject {
     /// While set, the global shortcut records in this voice test or training-speech window instead of dictating.
     weak var shortcutOwner: VoiceTest?
     var combiningOverride: ((String, String, String) async throws -> Inference)?
+    /// Every OpenRouter request that costs money: speech and combining.
+    let openRouter = OpenRouterLimit()
     private var modelObserver: AnyCancellable?
     private var packageObserver: AnyCancellable?
     private let recorder: any AudioCapture
@@ -244,20 +246,17 @@ final class Dictation: ObservableObject {
                 if cancelBackfillRequested { break }
                 inputs.append(try await prepare(job.take, models: Set(job.models.map(\.id))))
             }
-            let selected = Set(plan.jobs.flatMap { $0.models.map(\.id) })
-            let prepared = inputs
-            var queue = models.catalog.filter { selected.contains($0.id) }.makeIterator()
-            // Each model advances independently, with at most six cloud requests
-            // and one request per model in flight. A slow model cannot hold up
-            // every other model at each recording boundary.
+            var queue = inputs.makeIterator()
+            // Each recording goes to its models as one batch, six recordings at a time; the requests share the app's
+            // OpenRouter limit, so a slow model holds up only its own recording's batch.
             try await withThrowingTaskGroup(of: Void.self) { group in
-                for _ in 0..<6 {
-                    guard !cancelBackfillRequested, let model = queue.next() else { break }
-                    group.addTask { try await self.backfillModelQueue(model, inputs: prepared) }
+                for _ in 0..<OpenRouterLimit.most {
+                    guard !cancelBackfillRequested, let input = queue.next() else { break }
+                    group.addTask { try await self.backfillTake(input) }
                 }
                 while try await group.next() != nil {
-                    if !cancelBackfillRequested, let model = queue.next() {
-                        group.addTask { try await self.backfillModelQueue(model, inputs: prepared) }
+                    if !cancelBackfillRequested, let input = queue.next() {
+                        group.addTask { try await self.backfillTake(input) }
                     }
                 }
             }
@@ -346,33 +345,48 @@ final class Dictation: ObservableObject {
         let id = try store.addProcessed(recordingID: take.id, path: path, result: audio)
         return BatchInput(take: take, models: models, audio: destination, processedID: id, duration: audio.duration)
     }
-    private func backfillModelQueue(_ model: Model, inputs: [BatchInput]) async throws {
-        for input in inputs where input.models.contains(model.id) {
-            if cancelBackfillRequested { break }
-            try Task.checkCancellation()
-            guard try !store.hasResult(input.take.id, model: model.id, succeeded: true) else { continue }
-            backfillCost += try await transcribe(model, input: input).transcript.cost
+    /// A Stop sends nothing more; the requests already sent are saved.
+    private func backfillTake(_ input: BatchInput) async throws {
+        let done = try store.resulted([input.take.id], succeeded: true)[input.take.id] ?? []
+        let todo = models.catalog.filter { input.models.contains($0.id) && !done.contains($0.id) }
+        try await transcribe(todo, input: input, wanted: { @MainActor [self] _ in !cancelBackfillRequested }, each: { transcript, _ in backfillCost += transcript.cost })
+    }
+    /// One model on this Mac on one take: its answer or failure saved, and the failure. `live`, a dictation: words even if
+    /// only spaces, and every failure saved as an error. `language`: what the take is heard as, a code or Mixed; the model is
+    /// asked in it, or in none for Mixed, and its answer is stored with it (spec › Languages).
+    func transcribe(_ model: Model, input: BatchInput, live: Bool = false, language: String = Language.english) async throws -> (transcript: Transcript, error: Error?) {
+        let start = Date(), result: Result<Inference, any Error>
+        do { result = .success(try await ask(model, input: input, live: live, language: language)) } catch { result = .failure(error) }
+        return try save(Fanout.Answer(model: model, result: result, seconds: Date().timeIntervalSince(start)), input: input, startedAt: start, live: live, language: language)
+    }
+    /// Cloud models on one take, as one batch (`Fanout`): each answer or failure saved as it comes and handed to `each`.
+    /// `deadline`: the seconds a model has once its request starts, retries included; past it the answer is saved as a
+    /// timeout. `live`, a dictation: the request's own timeout, and every failure saved as an error, never as unreachable
+    /// or a timeout, which Tune waits on. `wanted`, asked as each request starts: a model no longer wanted isn't sent.
+    func transcribe(_ cloud: [Model], input: BatchInput, deadline: Double? = nil, live: Bool = false, language: String = Language.english,
+                    wanted: @escaping @Sendable (Model) async -> Bool = { _ in true }, each: (Transcript, Error?) -> Void = { _, _ in }) async throws {
+        let start = Date()
+        let ask = { @MainActor @Sendable [self] (model: Model) async throws -> Inference in try await ask(model, input: input, live: live, language: language) }
+        for await answer in Fanout.run(cloud, through: openRouter, deadline: deadline, wanted: wanted, ask: ask) {
+            let (transcript, error) = try save(answer, input: input, startedAt: start, live: live, language: language)
+            each(transcript, error)
         }
     }
-    /// One model on one take: its answer or failure saved, and the failure. `deadline`: the seconds a cloud model has,
-    /// retries included; past it the answer is saved as a timeout. `live`, a dictation: the request's own timeout, words
-    /// even if only spaces, and every failure saved as an error, never as unreachable or a timeout, which Tune waits on.
-    /// `language`: what the take is heard as, a code or Mixed; the model is asked in it, or in none for Mixed, and its answer
-    /// is stored with it (spec › Languages).
-    func transcribe(_ model: Model, input: BatchInput, deadline: Double? = nil, live: Bool = false, language: String = Language.english) async throws -> (transcript: Transcript, error: Error?) {
-        let start = Date(), started = ISO8601DateFormatter().string(from: start)
-        var result: Inference?, failure: Error?, unreachable = false, timedOut = false
-        let asked = Language.asked(language)
-        do {
-            let ask = { @MainActor @Sendable [self] () async throws -> Inference in
-                if let inferenceOverride { return try await inferenceOverride(model, input.audio, asked) }
-                if model.isLocal { return try await models.queue.transcribe(model, audio: input.audio, language: asked, apple: models.apple, local: models.local, live: live) }
-                guard let provider = model.provider, let key = try Keys.get(provider) else { throw FennecError("Needs key") }
-                return try await CloudSpeech.transcribe(model, audio: input.audio, language: asked, key: key, duration: input.duration, http: live ? HTTP() : HTTP(timeout: max(90, min(300, input.duration * 2))))
-            }
-            if let deadline, model.isCloud { result = try await Self.within(deadline, ask) } else { result = try await ask() }
-            if (live ? result?.text : result?.text.trimmingCharacters(in: .whitespacesAndNewlines))?.isEmpty != false { throw FennecError("No words returned") }
-        } catch {
+    private func ask(_ model: Model, input: BatchInput, live: Bool, language: String) async throws -> Inference {
+        let asked = Language.asked(language), result: Inference
+        if let inferenceOverride { result = try await inferenceOverride(model, input.audio, asked) }
+        else if model.isLocal { result = try await models.queue.transcribe(model, audio: input.audio, language: asked, apple: models.apple, local: models.local, live: live) }
+        else {
+            guard let provider = model.provider, let key = try Keys.get(provider) else { throw FennecError("Needs key") }
+            result = try await CloudSpeech.transcribe(model, audio: input.audio, language: asked, key: key, duration: input.duration, http: live ? HTTP() : HTTP(timeout: max(90, min(300, input.duration * 2))))
+        }
+        if (live ? result.text : result.text.trimmingCharacters(in: .whitespacesAndNewlines)).isEmpty { throw FennecError("No words returned") }
+        return result
+    }
+    private func save(_ answer: Fanout.Answer, input: BatchInput, startedAt start: Date, live: Bool, language: String) throws -> (transcript: Transcript, error: Error?) {
+        let model = answer.model, result = try? answer.result.get()
+        var failure: Error?, unreachable = false, timedOut = false
+        if case .failure(let error) = answer.result {
             failure = error
             // A network failure (after the request's retries), a rejected key or no credit is OpenRouter, not the model:
             // the voice test and Tune wait for Try again. A model past the deadline is the model's.
@@ -381,24 +395,13 @@ final class Dictation: ObservableObject {
                 switch Self.cause(error) { case .keyRejected: key = .rejected; unreachable = true; case .noCredit: key = .noCredit; unreachable = true; default: break }
             }
         }
-        let text = failure == nil ? result?.text : nil, error = failure?.localizedDescription, latency = result?.latency ?? Date().timeIntervalSince(start), cost = result?.cost ?? 0
-        let id = try store.addTranscript(recordingID: input.take.id, processedID: input.processedID, model: model.id, text: text, error: error, startedAt: started,
+        let text = result?.text, error = failure?.localizedDescription, latency = result?.latency ?? answer.seconds, cost = result?.cost ?? 0
+        let id = try store.addTranscript(recordingID: input.take.id, processedID: input.processedID, model: model.id, text: text, error: error, startedAt: ISO8601DateFormatter().string(from: start),
             latency: latency, cost: cost, raw: result?.raw, params: models.parameters(model), unreachable: unreachable, timedOut: timedOut, language: language)
         if !live, Date().timeIntervalSince(lastBackfillHistoryRefresh) >= 1 {
             lastBackfillHistoryRefresh = Date(); refreshHistory()
         }
         return (Transcript(id: id, model: model.id, text: text, error: error, latency: latency, cost: cost), failure)
-    }
-    struct TimedOut: LocalizedError { let seconds: Double; var errorDescription: String? { "No answer within \(Int(seconds)) seconds." } }
-    /// `work`'s answer, or `TimedOut` once `seconds` have passed; the request is cancelled then.
-    private nonisolated static func within(_ seconds: Double, _ work: @escaping @Sendable () async throws -> Inference) async throws -> Inference {
-        try await withThrowingTaskGroup(of: Inference?.self) { group in
-            group.addTask { try await work() }
-            group.addTask { try await Task.sleep(for: .seconds(seconds)); return nil }
-            defer { group.cancelAll() }
-            guard let first = try await group.next(), let first else { throw TimedOut(seconds: seconds) }
-            return first
-        }
     }
     func toggle() {
         if phase == .idle, let shortcutOwner { shortcutOwner.toggleRecording(); return }
@@ -517,9 +520,10 @@ final class Dictation: ObservableObject {
             do {
                 // Heard again, it is the same processed audio.
                 let input = try await prepare(take, live: !again)
-                // Cloud requests overlap; the one local loop keeps local inference serial.
-                for model in active where model.isCloud { Task { await execute(model, input: input, pipeline: pipeline, language: language) } }
-                for model in active where model.isLocal { await execute(model, input: input, pipeline: pipeline, language: language) }
+                // The cloud models are one batch; the one local loop keeps local inference serial.
+                let cloud = active.filter(\.isCloud)
+                if !cloud.isEmpty { Task { await execute(cloud, input: input, pipeline: pipeline, language: language) } }
+                for model in active where model.isLocal { await execute([model], input: input, pipeline: pipeline, language: language) }
             } catch {
                 if again { if pipelineID == pipeline { keepReview(error.localizedDescription) } } else {
                     try? store.markFailed(take.id, error: error.localizedDescription, noModelAnswered: true)
@@ -532,24 +536,38 @@ final class Dictation: ObservableObject {
     }
     private var remaining: [UUID: Int] = [:]
     private var pipelineResults: [UUID: [Transcript]] = [:]
-    private func execute(_ model: Model, input: BatchInput, pipeline: UUID, language: String) async {
-        if pipelineID == pipeline, let i = chips.firstIndex(where: { $0.id == model.id }) { chips[i].status = "Running" }
-        do {
-            let (transcript, error) = try await transcribe(model, input: input, live: true, language: language)
+    /// One model on this Mac, or the cloud models as one batch.
+    private func execute(_ batch: [Model], input: BatchInput, pipeline: UUID, language: String) async {
+        if pipelineID == pipeline { for i in chips.indices where batch.contains(chips[i].model) { chips[i].status = "Running" } }
+        var left = batch.count
+        func show(_ transcript: Transcript, _ error: Error?) {
+            left -= 1
+            let model = transcript.model, isCloud = batch.first?.isCloud == true
             let failure = transcript.error, cause = error.flatMap(Self.cause), timedOut = (error as? URLError)?.code == .timedOut
             pipelineResults[pipeline, default: []].append(transcript)
             if pipelineID == pipeline, recording?.id == input.take.id {
                 results = pipelineResults[pipeline] ?? []
-                if model.isCloud, failure == nil { askKeyAgain() }
-                if model.isCloud, let cause { causes[model.id] = cause }
-                if let i = chips.firstIndex(where: { $0.id == model.id }) {
+                if isCloud, failure == nil { askKeyAgain() }
+                if isCloud, let cause { causes[model] = cause }
+                if let i = chips.firstIndex(where: { $0.id == model }) {
                     let reason: String? = switch cause { case .offline: "Offline"; case .keyRejected: "Key rejected"; case .noCredit: "No credit"; default: timedOut ? "Timed out" : failure }
                     chips[i].status = failure == nil ? "Done" : "Failed"; chips[i].detail = failure ?? ""
                     chips[i].value = reason ?? seconds(transcript.latency)
                 }
             }
+            finished(pipeline)
+        }
+        do {
+            if let model = batch.first, model.isLocal {
+                let (transcript, error) = try await transcribe(model, input: input, live: true, language: language)
+                show(transcript, error)
+            } else { try await transcribe(batch, input: input, live: true, language: language, each: show) }
         } catch { failHere(pipeline, "\(error.localizedDescription) Audio is kept.") }
-        if model.engine == .apple, models.enabled.contains(model.id) { models.prepare(model) }
+        if let model = batch.first, model.engine == .apple, models.enabled.contains(model.id) { models.prepare(model) }
+        // A model whose answer couldn't be saved is done too.
+        for _ in 0..<left { finished(pipeline) }
+    }
+    private func finished(_ pipeline: UUID) {
         remaining[pipeline, default: 1] -= 1
         if remaining[pipeline] == 0 {
             if pipelineID == pipeline, phase == .transcribing { combineNow() }
@@ -559,9 +577,7 @@ final class Dictation: ObservableObject {
     }
     /// The problems the panel names: offline, a rejected key, no credit.
     static func cause(_ error: Error) -> Problem? {
-        // Only a missing connection is offline; a bad certificate or response is the provider's failure, shown as it is.
-        let offline: [URLError.Code] = [.notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff]
-        if let error = error as? URLError { return offline.contains(error.code) ? .offline : nil }
+        if let error = error as? URLError { return Fanout.offline.contains(error.code) ? .offline : nil }
         switch (error as? ProviderStatus)?.code { case 401, 403: return .keyRejected; case 402: return .noCredit; default: return nil }
     }
     func combineNow() {
@@ -664,7 +680,9 @@ final class Dictation: ObservableObject {
         if let combiningOverride { combineRoute = nil; return try await combiningOverride(method, instructions, input) }
         let direct = try Keys.get(method)
         combineRoute = Combiner.route(method: method, directKey: direct)
-        return try await Combiner.run(method: method, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: direct)
+        let key = try Keys.get("openrouter")
+        guard combineRoute == "OpenRouter" else { return try await Combiner.run(method: method, instructions: instructions, input: input, key: key, directKey: direct) }
+        return try await openRouter.run { try await Combiner.run(method: method, instructions: instructions, input: input, key: key, directKey: direct) }
     }
     /// The transcripts for the LLM; a dictation not heard as English also names its language, or the speaker's languages
     /// for Mixed, and asks to keep every word as it was said (spec › Combining › Other languages).

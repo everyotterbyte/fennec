@@ -224,11 +224,12 @@ import Testing
     try await wait { f.app.key == .noCredit }; try await settle()
     #expect(test.unreachable && test.trouble == "Your OpenRouter credit has run out.")
     f.noCredit = []
-    // One model still can't be reached while the others answer: it stays pending, not scored as hearing nothing.
+    // One model can't reach OpenRouter: that ends the phrase's batch, and the models without an answer wait with it,
+    // pending, not scored as hearing nothing.
     f.offline = ["best"]
     test.evaluate(retry: true)
-    try await wait { test.stalled == ["best"] }; try await settle()
-    #expect(test.standing.phrases == 0 && test.unscored == 1 && test.failed == ["flaky"])
+    try await wait { test.stalled.contains("best") }; try await settle()
+    #expect(test.standing.phrases == 0 && test.unscored == 1 && test.unreachable && test.trouble == "Can’t reach OpenRouter.")
     // Once it answers, the phrase is scored; Flaky's failure for good counts as hearing nothing.
     f.offline = []
     test.evaluate(retry: true)
@@ -370,14 +371,14 @@ import Testing
     #expect(try f.store.testResults([second]).first?.results.count == 2)
 }
 
-@Test @MainActor func requestsGoOutOldestPhraseFirst() async throws {
+@Test @MainActor func requestsGoOutInTheOrderTheyWereQueued() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
     f.failing = ["bad"]
     test.startVoiceTest()
     try await f.recordAndKeep()
     try await wait { !test.evaluating }
-    // Phrase 2 and part of phrase 3 are in flight; Try again puts bad on phrase 1 ahead of phrase 3's waiting requests.
+    // Phrase 2 and part of phrase 3 are in flight; Try again's request for bad on phrase 1 waits behind phrase 3's.
     f.held = true; f.failing = []
     try await f.recordAndKeep(); try await f.recordAndKeep()
     try await wait { f.attempts.values.reduce(0, +) == 10 }
@@ -386,7 +387,7 @@ import Testing
     test.evaluate()
     f.held = false
     try await wait { !test.evaluating }
-    #expect(Array(f.sent.suffix(3)) == ["bad p1", "diverse p3", "bad p3"])
+    #expect(f.sent.last == "bad p1" && f.sent.suffix(3).filter { $0.hasSuffix("p3") }.count == 2)
 }
 
 @Test @MainActor func tryAgainAsksOnlyWhatHadFailedWhenPressed() async throws {

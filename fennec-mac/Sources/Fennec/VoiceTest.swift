@@ -55,7 +55,8 @@ final class VoiceTest: ObservableObject {
     private let defaults: UserDefaults
     private var token = UUID()
     private var selectionEdited = false
-    /// Requests to send, oldest phrase first; those in flight, as "take model"; and the workers sending them, six at most.
+    /// Requests to send, oldest phrase first; those in flight, as "take model"; and the workers sending them, a phrase's
+    /// models as one batch each, six phrases at most.
     private var queued: [(take: Recording, model: Model)] = []
     private var inFlight = Set<String>()
     private var workers = 0
@@ -347,8 +348,9 @@ final class VoiceTest: ObservableObject {
 
     // MARK: Evaluation and results
 
-    /// Kept takes go to every cloud model with a key: one queue, oldest phrase first, sent by six workers, so no
-    /// phrase waits behind another phrase's slow model. A model has 15 seconds on a phrase. Failures are not retried
+    /// Kept takes go to every cloud model with a key: one queue, oldest phrase first, each phrase's models sent as one
+    /// batch by six workers, so no phrase waits behind another phrase's slow model. A model has 15 seconds on a phrase
+    /// once its request starts. Failures are not retried
     /// automatically, so one failing provider cannot repeat on every phrase; Try again asks again what has failed
     /// when it is pressed.
     func evaluate(retry: Bool = false) {
@@ -368,21 +370,20 @@ final class VoiceTest: ObservableObject {
         // The kept takes, newest first, in the order they were recorded even within a second.
         let age = Dictionary(uniqueKeysWithValues: takes.enumerated().map { ($1.id, -$0) })
         queued.sort { age[$0.take.id, default: .max] < age[$1.take.id, default: .max] }
-        while workers < 6 { workers += 1; Task { await work() } }
+        while workers < OpenRouterLimit.most { workers += 1; Task { await work() } }
     }
-    /// Seconds a model has to answer a phrase, retries included.
+    /// Seconds a model has to answer a phrase once its request starts, retries included.
     var deadline = 15.0
     var evaluating: Bool { workers > 0 }
     private func work() async {
-        while let (take, model) = next() {
-            let id = "\(take.id) \(model.id)"
-            inFlight.insert(id)
-            defer { inFlight.remove(id) }
+        while let (take, models) = next() {
+            let ids = models.map { "\(take.id) \($0.id)" }
+            inFlight.formUnion(ids)
+            defer { inFlight.subtract(ids) }
             do {
                 let input = try await prepared(take)
-                // Undo, Discard or a drop while the audio was prepared: not sent.
-                guard wanted(take, model) else { continue }
-                _ = try await dictation.transcribe(model, input: input, deadline: deadline)
+                // Undo, Discard or a drop before a request starts: not sent.
+                try await dictation.transcribe(models, input: input, deadline: deadline, wanted: { @MainActor [weak self] in self?.wanted(take, $0) ?? false }, each: { _, _ in refreshResults() })
             } catch { audioError = error.localizedDescription; continue }
             countTimeouts(take)
             refreshResults()
@@ -390,10 +391,12 @@ final class VoiceTest: ObservableObject {
         workers -= 1
     }
     private func wanted(_ take: Recording, _ model: Model) -> Bool { kept.values.contains(take.id) && !dropped.contains(model.id) }
-    /// The oldest request still worth sending: its take still kept and its model not dropped.
-    private func next() -> (Recording, Model)? {
+    /// The oldest phrase's requests still worth sending: its take still kept and their models not dropped.
+    private func next() -> (Recording, [Model])? {
         queued.removeAll { !wanted($0.take, $0.model) }
-        return queued.isEmpty ? nil : queued.removeFirst()
+        guard let take = queued.first?.take else { return nil }
+        defer { queued.removeAll { $0.take.id == take.id } }
+        return (take, queued.filter { $0.take.id == take.id }.map(\.model))
     }
     /// A take's audio, prepared once for all its requests; a failure is forgotten, so Try again prepares it again.
     private func prepared(_ take: Recording) async throws -> Dictation.BatchInput {

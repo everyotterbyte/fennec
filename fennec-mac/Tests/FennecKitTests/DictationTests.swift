@@ -122,7 +122,11 @@ import Testing
 
 @Test @MainActor func tabWalksTheMarksArrowsPreviewAndTheShortcutDoesNothingDuringReview() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _, _ in Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in
+        // Fast answers first, so the readings come in its order.
+        if model.id == "slow" { try await Task.sleep(for: .milliseconds(50)) }
+        return Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01)
+    }
     f.app.combiningOverride = { _, _, _ in Inference(text: "Move the physio to Friday at ten.", latency: 0.01) }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }

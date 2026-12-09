@@ -264,10 +264,11 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      four best on their own, because models that make the same mistakes add
      nothing; so a model with a lower score can be in the top 4. Each kept
      phrase is sent at once, whatever is still out for earlier phrases: one
-     queue of (phrase, model) requests, oldest phrase first, sent six at a
-     time, each checked just before it goes (a phrase no longer kept, after
-     Undo or Discard, or a dropped model is skipped; answers already saved
-     stay). A model has 15 seconds on a phrase, retries included; past that
+     queue, oldest phrase first, each phrase's models sent as one
+     [batch](#batches), six phrases at a time, each request checked just
+     before it goes (a phrase no longer kept, after Undo or Discard, or a
+     dropped model is skipped; answers already saved stay). A model has 15
+     seconds on a phrase once its request starts, retries included; past that
      it counts as not answering, its row shows failed, and the footer's
      trouble line isn't raised. A timeout on a phrase another model answered
      counts towards dropping: on the third the model is dropped for the rest
@@ -354,6 +355,20 @@ missing connection counts as offline; a bad certificate or response is that
 model's own failure. The text offered is from the most trusted model on this
 Mac (the speaker's own first, then the fewest words wrong), stored as a
 one-transcript consensus guess.
+
+<a id="batches"></a>**Batches.** A take's cloud models are sent as one batch, and every OpenRouter request
+that costs money (speech and combining) goes through one limit for the whole
+app: at most six at a time, in the order sent. OpenRouter sets credit aside
+for each request in flight and refuses the rest with HTTP 402, reason
+`in_flight_budget_exhausted`; then Fennec halves the limit, starts nothing
+new until the requests in flight have settled, sends that request again
+first, and raises the limit by one after as many answers in a row, never
+waiting for the 402's Retry-After. Time waiting for the limit counts towards
+no deadline or latency. That 402 with nothing else in flight, or any other
+402, is no credit. No connection, a rejected key or no credit ends the
+batch: nothing more is sent and every model without an answer fails with
+that one reason. A model's own failure (no words, an error, past its
+deadline) stays its own.
 
 **The language control.** When there is more than one
 [choice](#languages), the status line of Listening and of Review ends with
@@ -865,7 +880,7 @@ needs 10 (`VoiceRanking.minimum`); a Tune compares 50 at most.
    When the top 4 is settled, at 50, or when the dictations run out it stops,
    says why ("Your top 4 is settled", "50 dictations compared", "Every
    dictation compared"), and opens Results by itself.
-   - Requests: at most six at once and one per model, audio prepared once per recording, a model's result
+   - Requests: each dictation's models as one [batch](#batches), six dictations at a time, audio prepared once per recording, a model's result
      on the latest processed audio reused and never paid for again, each
      result committed as it arrives, the request timeouts and retry limits
      of the cloud providers, with no 15-second limit: no model times out or is

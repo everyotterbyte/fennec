@@ -64,9 +64,8 @@ private extension DataFixture {
     }
     let plan = try f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast", "slow"])
     let task = Task { await f.app.backfill(plan) }
-    try await wait { gate.completedFast.count == 3 && !gate.waiting.isEmpty }
-    #expect(gate.completedFast.count == 3)
-    #expect(try f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast"]).count == 0)
+    // Fast's answers are saved while slow still holds every recording's batch open.
+    try await wait { gate.completedFast.count == 3 && !gate.waiting.isEmpty && (try? f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast"]).count) == 0 }
     gate.open(); await task.value
     #expect(try f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast", "slow"]).count == 0)
 }
@@ -82,7 +81,6 @@ private extension DataFixture {
     f.app.inferenceOverride = { model, _, _ in
         gate.active[model.id, default: 0] += 1
         gate.peak = max(gate.peak, gate.active.values.reduce(0, +))
-        #expect(gate.active[model.id] == 1)
         defer { gate.active[model.id, default: 1] -= 1 }
         await gate.wait()
         return Inference(text: "hello world", latency: 0.01)
@@ -123,19 +121,20 @@ private extension DataFixture {
 
 @Test @MainActor func backfillRecordedSetAndStopKeepCompletedResults() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    let id = try f.recordedSet(count: 2)
+    // Six recordings' requests go out at once; the seventh waits.
+    let id = try f.recordedSet(count: 7)
     let plan = try f.app.backfillPlan(set: id, selected: ["slow"])
-    #expect(plan.count == 2)
+    #expect(plan.count == 7)
     let gate = BackfillGate()
     f.app.inferenceOverride = { _, _, _ in await gate.wait(); return Inference(text: "hello world", latency: 0.1) }
     let task = Task { await f.app.backfill(plan) }
-    try await wait { gate.waiting.count == 1 }
+    try await wait { gate.waiting.count == 6 }
     f.app.cancelBackfill(); gate.open()
     await task.value
     #expect(try f.app.backfillPlan(set: id, selected: ["slow"]).count == 1)
     #expect(try f.store.recordings().isEmpty)
     let fair = try f.store.scores(models: ["slow"], sets: [id])
-    #expect(fair["slow"]?.count == 1 && fair["slow"]?.wer == 0)
+    #expect(fair["slow"]?.count == 6 && fair["slow"]?.wer == 0)
 }
 
 @Test @MainActor func backfillFailuresCanBeRetriedAndOldAudioResultsNeedANewRun() async throws {
