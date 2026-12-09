@@ -17,7 +17,7 @@ permissions:
 jobs:
   mac:
     name: Fennec macOS app
-    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/mac-v') || github.ref == 'refs/heads/main'
     runs-on: xcode-27
     # Both hold the signing secrets; only a release waits for the owner's approval.
     environment: ${{ github.ref_type == 'tag' && 'release' || 'nightly' }}
