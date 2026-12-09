@@ -250,7 +250,7 @@ import Testing
     try await wait { f.app.key == .noCredit }; try await settle()
     #expect(test.unreachable && test.trouble == "Your OpenRouter credit has run out.")
     f.noCredit = []
-    // One model still can't be reached while the others answer: it stays pending, not scored as hearing nothing.
+    // One model still can't be reached while the others, already sent, answer: it stays pending, not scored as hearing nothing.
     f.offline = ["best"]
     test.evaluate(retry: true)
     try await wait { test.stalled == ["best"] }; try await settle()
@@ -332,6 +332,20 @@ import Testing
     #expect(test.queue.isEmpty && f.attempts.values.reduce(0, +) == 8)
 }
 
+@Test @MainActor func tryAgainAsksAFailureShownWhileAnotherModelIsStillOut() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    let test = ranked(f)
+    f.slow = ["bad p1"]
+    test.startVoiceTest()
+    try await f.recordAndKeep()
+    // Flaky failed on phrase 1 while bad is still out: Try again asks flaky again at once.
+    try await wait { f.attempts["flaky"] == 1 && test.failed.contains("flaky") }
+    test.evaluate(retry: true)
+    try await wait { f.attempts["flaky"] == 2 }
+    f.slow = []
+    try await wait { !test.evaluating }
+}
+
 @Test @MainActor func aModelPastTheDeadlineHearsNothingWithoutTheTroubleLine() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
@@ -396,14 +410,14 @@ import Testing
     #expect(try f.store.testResults([second]).first?.results.count == 2)
 }
 
-@Test @MainActor func requestsGoOutOldestPhraseFirst() async throws {
+@Test @MainActor func requestsGoOutInTheOrderTheyWereQueued() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
     f.failing = ["bad"]
     test.startVoiceTest()
     try await f.recordAndKeep()
     try await wait { !test.evaluating }
-    // Phrase 2 and part of phrase 3 are in flight; Try again puts bad on phrase 1 ahead of phrase 3's waiting requests.
+    // Phrase 2 and part of phrase 3 are in flight; Try again's request for bad on phrase 1 waits behind phrase 3's.
     f.held = true; f.failing = []
     try await f.recordAndKeep(); try await f.recordAndKeep()
     try await wait { f.attempts.values.reduce(0, +) == 10 }
@@ -412,7 +426,7 @@ import Testing
     test.evaluate()
     f.held = false
     try await wait { !test.evaluating }
-    #expect(Array(f.sent.suffix(3)) == ["bad p1", "diverse p3", "bad p3"])
+    #expect(f.sent.last == "bad p1" && f.sent.suffix(3).filter { $0.hasSuffix("p3") }.count == 2)
 }
 
 @Test @MainActor func tryAgainAsksOnlyWhatHadFailedWhenPressed() async throws {

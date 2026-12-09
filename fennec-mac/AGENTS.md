@@ -55,8 +55,9 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `LocalModels.swift`, `AppleTranscriber.swift`: the whisper.cpp,
     sherpa-onnx, transcribe.cpp and Apple Speech runtimes.
   - `Network.swift`, `Downloads.swift`: cloud speech providers and LLMs with
-    bounded retries, key checks (Setup's `OpenRouterKey`), and checksummed
-    model downloads.
+    bounded retries, the app's one OpenRouter limit (`OpenRouterLimit`), a
+    take sent to several models as one batch (`Fanout`), key checks (Setup's
+    `OpenRouterKey`), and checksummed model downloads.
   - `TestMode.swift` (debug builds only): the test-run switches (a Fennec
     server among them), in-memory keys and `Cassette`, the provider calls
     recorded once and replayed. `TestDictations.swift` (debug builds only):

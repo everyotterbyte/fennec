@@ -87,14 +87,16 @@ import Testing
     #expect(try f.store.recordings().first?.finalText == nil)
 }
 
-@Test @MainActor func cancellationKeepsLateModelResultsWithoutAReference() async throws {
+@Test @MainActor func cancellationStopsTheCloudRequestsAndKeepsWhatAnswered() async throws {
     let f = try fixture(slow: .seconds(3)); defer { f.cleanup() }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.canCombine }
     f.app.cancel()
     #expect(f.app.phase == .idle)
     try await wait { !f.app.busy }
-    #expect(try f.store.transcripts(take.id).count == 2)
+    // Fast's answer is kept; slow's request is stopped, so nothing comes back after the panel closed.
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(try f.store.transcripts(take.id).map(\.model) == ["fast"])
     #expect(try f.store.recordings().first?.status == .cancelled)
     #expect(try f.store.recordings().first?.finalText == nil)
     #expect(sql(f.root, "SELECT id FROM consolidations").isEmpty)
@@ -122,7 +124,11 @@ import Testing
 
 @Test @MainActor func tabWalksTheMarksArrowsPreviewAndTheShortcutDoesNothingDuringReview() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _, _ in Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in
+        // Fast answers first, so the readings come in its order.
+        if model.id == "slow" { try await Task.sleep(for: .milliseconds(50)) }
+        return Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01)
+    }
     f.app.combiningOverride = { _, _, _ in Inference(text: "Move the physio to Friday at ten.", latency: 0.01) }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
@@ -291,6 +297,8 @@ import Testing
     #expect(Dictation.cause(URLError(.badServerResponse)) == nil)
     #expect(Dictation.cause(URLError(.timedOut)) == nil)
     #expect(Dictation.cause(ProviderStatus(code: 402)) == .noCredit)
+    // A dropped connection is sent again, and a 403 is the model's own, such as moderation.
+    #expect(Dictation.cause(URLError(.networkConnectionLost)) == nil && Dictation.cause(ProviderStatus(code: 403)) == nil)
 }
 
 @Test @MainActor func aDictationKeepsTheLLMItAskedWhenSettingsChangeMeanwhile() async throws {
