@@ -21,6 +21,10 @@ public struct ProviderStatus: LocalizedError {
     /// A 402 for OpenRouter's in-flight budget: too much credit set aside for requests still open, not none left.
     public let inFlight: Bool
     public init(code: Int, inFlight: Bool = false) { self.code = code; self.inFlight = inFlight }
+    /// A 402 body's `error.metadata.reason` is OpenRouter's in-flight budget; nothing else of the body is read.
+    static func inFlight(_ body: Data) -> Bool {
+        (((try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? [String: Any])?["metadata"] as? [String: Any])?["reason"] as? String == "in_flight_budget_exhausted"
+    }
     public var errorDescription: String? { "The provider returned HTTP \(code). Check the key, quota and model availability." }
 }
 
@@ -34,15 +38,17 @@ public struct HTTP: Sendable {
     }()
     public let session: URLSession
     private let timeout: TimeInterval
-    public init(session: URLSession? = nil, timeout: TimeInterval = 300) { self.session = session ?? Self.providerSession; self.timeout = timeout }
+    private let attempts: Int
+    /// `attempts`: 1 for a paid OpenRouter request, whose retries `OpenRouterLimit` owns.
+    public init(session: URLSession? = nil, timeout: TimeInterval = 300, attempts: Int = 3) { self.session = session ?? Self.providerSession; self.timeout = timeout; self.attempts = attempts }
     public func send(_ request: URLRequest) async throws -> Data {
-        for attempt in 0...2 {
+        for attempt in 0..<attempts {
             try Task.checkCancellation()
             do {
                 let (data, response) = try await session.data(for: request)
                 guard let response = response as? HTTPURLResponse else { throw FennecError("The provider returned an invalid response.") }
                 if (200..<300).contains(response.statusCode) { return data }
-                if response.statusCode == 429 || response.statusCode >= 500, attempt < 2 {
+                if response.statusCode == 429 || response.statusCode >= 500, attempt < attempts - 1 {
                     let hint = response.value(forHTTPHeaderField: "Retry-After")
                     let seconds = hint.flatMap(Double.init) ?? hint.flatMap { value -> Double? in
                         let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
@@ -55,13 +61,12 @@ public struct HTTP: Sendable {
                     continue
                 }
                 // Never include response bodies: providers sometimes echo request data. Only a 402's reason is read.
-                let reason = response.statusCode == 402 ? (((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? [String: Any])?["metadata"] as? [String: Any])?["reason"] as? String : nil
-                throw ProviderStatus(code: response.statusCode, inFlight: reason == "in_flight_budget_exhausted")
-            } catch let error as URLError where attempt < 2 && error.code != .cancelled {
+                throw ProviderStatus(code: response.statusCode, inFlight: response.statusCode == 402 && ProviderStatus.inFlight(data))
+            } catch let error as URLError where attempt < attempts - 1 && error.code != .cancelled {
                 try await Task.sleep(for: .seconds(pow(2, Double(attempt))))
             }
         }
-        throw FennecError("The provider could not be reached after three attempts.")
+        throw FennecError("The provider could not be reached after \(attempts) attempts.")
     }
     public func json(_ url: String, method: String = "POST", headers: [String: String], body: [String: Any]? = nil) async throws -> (Data, [String: Any]) {
         var request = URLRequest(url: URL(string: url)!)
@@ -75,41 +80,70 @@ public struct HTTP: Sendable {
 }
 
 /// The app's OpenRouter requests that cost money. OpenRouter sets credit aside for each request in flight, up to what is
-/// left, and refuses the rest with an in-flight 402. So the requests go through one limit, in order, at most `most` at a
-/// time. An in-flight 402 while others are in flight halves the limit and sends that request again first, once every
-/// request in flight has settled; until then nothing new starts. Each `cap` answers in a row raise it by one again. An
-/// in-flight 402 with nothing else in flight is no credit, and is thrown.
+/// left, and refuses the rest with an in-flight 402; a 429 asks for fewer too. So the requests go through one limit, at
+/// most `most` at a time: a dictation's ahead of the rest, a refused one ahead of both. A refusal lowers the limit to the
+/// others in flight, once a burst; nothing new starts until they settle, then the refused request goes alone. Only that
+/// probe refused again is no credit. Each `cap` answers in a row raise the limit by one again. The limit owns the
+/// retries: a 5xx or a lost connection is sent twice more, and Retry-After is never waited for.
 public actor OpenRouterLimit {
     public static let most = 6
+    private enum Outcome { case answered, refused, none }
+    private struct Waiter { let id: UUID; let batch: UUID?; let rank: Int; let go: CheckedContinuation<Bool, any Error> }
     private(set) var cap = most
     private(set) var running = 0
-    private var answered = 0, settling = false
-    private var waiting: [(id: UUID, go: CheckedContinuation<Void, any Error>)] = []
+    private var answered = 0, draining = false
+    private var waiting: [Waiter] = []
+    /// Batches a failure ended: their requests not yet sent never are.
+    private var ended = Set<UUID>()
+    var waitingCount: Int { waiting.count }
     public init() {}
-    /// `work`, once a request may start; time spent waiting is not its own.
-    public func run<T: Sendable>(_ work: @Sendable () async throws -> T) async throws -> T {
-        var again = false
+
+    public struct Sent: Sendable {
+        public let result: Result<Inference, any Error>
+        /// When its request first started, and the seconds it was out, never the wait for a place.
+        public let started: Date?
+        public let seconds: Double
+    }
+    /// One request through the limit, nil when `wanted`, asked as it is about to go, says no. `deadline`: the seconds it
+    /// may be out, over every attempt. A failure that `Fanout.trouble` names ends `batch`.
+    public nonisolated func send(live: Bool, deadline: Double? = nil, batch: UUID? = nil, wanted: @escaping @Sendable () async -> Bool = { true },
+                                 _ work: @escaping @Sendable () async throws -> Inference) async -> Sent? {
+        var started: Date?, seconds = 0.0, again = false, retries = 0
         while true {
-            try await start(first: again)
-            do {
-                let value = try await work()
-                answered += 1
-                if answered >= cap { cap = min(Self.most, cap + 1); answered = 0 }
-                settle(); return value
-            } catch let status as ProviderStatus where status.inFlight && running > 1 {
-                cap = max(1, cap / 2); answered = 0; settling = true; again = true
-                settle()
-            } catch { settle(); throw error }
+            let probe: Bool
+            do { probe = try await start(batch: batch, live: live, again: again) }
+            catch { return Sent(result: .failure(error), started: started, seconds: seconds) }
+            // Cancelled or ended as the place was handed on: not sent.
+            guard await isOn(batch) else { await finish(.none, probe: probe); return Sent(result: .failure(CancellationError()), started: started, seconds: seconds) }
+            guard await wanted() else { await finish(.none, probe: probe); return nil }
+            let began = Date(), result: Result<Inference, any Error>
+            started = started ?? began
+            do { result = .success(try await Self.within(deadline.map { $0 - seconds }, of: deadline, work)) } catch { result = .failure(error) }
+            seconds += Date().timeIntervalSince(began)
+            let error: (any Error)? = if case .failure(let error) = result { error } else { nil }
+            let status = error as? ProviderStatus, refused = status?.inFlight == true || status?.code == 429
+            if refused, !probe { await finish(.refused, probe: false); again = true; continue }
+            if retries < 2, status.map({ $0.code >= 500 }) ?? ((error as? URLError)?.code == .networkConnectionLost) {
+                await finish(.none, probe: probe); retries += 1
+                try? await Task.sleep(for: .seconds(retries))
+                continue
+            }
+            // The batch ends before the place is handed on, so none of its requests takes it.
+            if let error, let batch, Fanout.trouble(error) != nil { await end(batch) }
+            await finish(refused ? .refused : error == nil || status != nil ? .answered : .none, probe: probe)
+            return Sent(result: result, started: started, seconds: seconds)
         }
     }
-    private func start(first: Bool) async throws {
+    /// A place, true when it goes alone as a probe. Waiting doesn't count as the request's time.
+    private func start(batch: UUID?, live: Bool, again: Bool) async throws -> Bool {
         try Task.checkCancellation()
-        if !settling, running < cap, waiting.isEmpty { running += 1; return }
-        let id = UUID()
+        if let batch, ended.contains(batch) { throw CancellationError() }
+        let id = UUID(), rank = again ? 0 : live ? 1 : 2
         // A cancelled task leaves the line; one already let in holds its place and settles like any request.
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (go: CheckedContinuation<Void, any Error>) in
-                if first { waiting.insert((id, go), at: 0) } else { waiting.append((id, go)) }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (go: CheckedContinuation<Bool, any Error>) in
+                waiting.insert(Waiter(id: id, batch: batch, rank: rank, go: go), at: waiting.firstIndex { $0.rank > rank } ?? waiting.endIndex)
+                wake()
             }
         } onCancel: { Task { await self.leave(id) } }
     }
@@ -117,10 +151,45 @@ public actor OpenRouterLimit {
         guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
         waiting.remove(at: index).go.resume(throwing: CancellationError())
     }
-    private func settle() {
+    private func end(_ batch: UUID) {
+        ended.insert(batch)
+        for waiter in waiting where waiter.batch == batch { waiter.go.resume(throwing: CancellationError()) }
+        waiting.removeAll { $0.batch == batch }
+    }
+    func forget(_ batch: UUID) { ended.remove(batch) }
+    private func isOn(_ batch: UUID?) -> Bool { !Task.isCancelled && !(batch.map(ended.contains) ?? false) }
+    private func finish(_ outcome: Outcome, probe: Bool) {
         running -= 1
-        if running == 0 { settling = false }
-        while !settling, running < cap, !waiting.isEmpty { running += 1; waiting.removeFirst().go.resume() }
+        switch outcome {
+        case .answered:
+            if probe { draining = false }
+            if !draining { answered += 1 }
+            if answered >= cap { cap = min(Self.most, cap + 1); answered = 0 }
+        case .refused:
+            if !draining { draining = true; cap = max(1, running) }
+            answered = 0
+        case .none: break
+        }
+        wake()
+    }
+    private func wake() {
+        if draining {
+            if running == 0, !waiting.isEmpty { running += 1; waiting.removeFirst().go.resume(returning: true) }
+            return
+        }
+        while running < cap, !waiting.isEmpty { running += 1; waiting.removeFirst().go.resume(returning: false) }
+    }
+    /// `work`'s answer, or `TimedOut` (`total`) once `seconds` have passed; the request is cancelled then.
+    private static func within(_ seconds: Double?, of total: Double?, _ work: @escaping @Sendable () async throws -> Inference) async throws -> Inference {
+        guard let seconds, let total else { return try await work() }
+        guard seconds > 0 else { throw TimedOut(seconds: total) }
+        return try await withThrowingTaskGroup(of: Inference?.self) { group in
+            group.addTask { try await work() }
+            group.addTask { try await Task.sleep(for: .seconds(seconds)); return nil }
+            defer { group.cancelAll() }
+            guard let first = try await group.next(), let first else { throw TimedOut(seconds: total) }
+            return first
+        }
     }
 }
 
@@ -130,65 +199,55 @@ public struct TimedOut: LocalizedError {
 }
 
 /// One take sent to several cloud models as one batch, through the app's `OpenRouterLimit`. Each model's answer comes as
-/// it is in; its own failure (no words, a provider error, past its deadline) stays its own. No connection, a rejected key
-/// or no credit is OpenRouter's, not a model's: it ends the batch, nothing more is sent, and every model without an
-/// answer carries that one error.
+/// it is in; its own failure (no words, a provider error, past its deadline) stays its own. `trouble` is OpenRouter's or
+/// the connection's, not a model's: it ends the batch. Nothing more is sent, the requests already out finish, and every
+/// model not sent carries that one error.
 public enum Fanout {
+    public enum Trouble: Sendable { case offline, keyRejected, noCredit }
     public struct Answer: Sendable {
         public let model: Model
         public let result: Result<Inference, any Error>
-        /// How long its request took, never the wait before it.
+        public let started: Date?
         public let seconds: Double
-        public init(model: Model, result: Result<Inference, any Error>, seconds: Double) { self.model = model; self.result = result; self.seconds = seconds }
     }
-    /// Only a missing connection is offline; a bad certificate or response is the model's own failure.
-    public static let offline: [URLError.Code] = [.notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff]
-    /// The failures that end a batch.
-    public static func ends(_ error: any Error) -> Bool {
-        if let error = error as? URLError { return offline.contains(error.code) }
-        return [401, 402, 403].contains((error as? ProviderStatus)?.code)
+    /// Only a missing connection is offline; a dropped one is sent again, and a bad certificate or response is the model's.
+    /// A 403 is the model's too: OpenRouter refuses some models for a key, such as by moderation.
+    public static func trouble(_ error: any Error) -> Trouble? {
+        let offline: [URLError.Code] = [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff]
+        if let error = error as? URLError { return offline.contains(error.code) ? .offline : nil }
+        switch (error as? ProviderStatus)?.code { case 401: return .keyRejected; case 402: return .noCredit; default: return nil }
     }
-    /// `deadline`: the seconds a model has once its request starts, retries included; past it, `TimedOut`. `wanted`,
-    /// asked as each request starts: a model no longer wanted is not sent and gets no answer.
-    public static func run(_ models: [Model], through limit: OpenRouterLimit, deadline: Double? = nil, wanted: @escaping @Sendable (Model) async -> Bool = { _ in true },
+    /// `live`: a dictation, sent ahead of the rest. `deadline`: the seconds a model's request may be out, retries included;
+    /// past it, `TimedOut`. `wanted`, asked as each request is about to go: a model no longer wanted gets no answer.
+    public static func run(_ models: [Model], through limit: OpenRouterLimit, live: Bool = false, deadline: Double? = nil,
+                           wanted: @escaping @Sendable (Model) async -> Bool = { _ in true },
                            ask: @escaping @Sendable (Model) async throws -> Inference) -> AsyncStream<Answer> {
         AsyncStream { continuation in
             let task = Task {
+                let batch = UUID()
                 await withTaskGroup(of: Answer?.self) { group in
                     for model in models {
                         group.addTask {
-                            do {
-                                return try await limit.run { () async throws -> Answer? in
-                                    guard await wanted(model) else { return nil }
-                                    let started = Date()
-                                    do { return Answer(model: model, result: .success(try await within(deadline) { try await ask(model) }), seconds: Date().timeIntervalSince(started)) }
-                                    catch where !ends(error) { return Answer(model: model, result: .failure(error), seconds: Date().timeIntervalSince(started)) }
-                                }
-                            } catch { return Answer(model: model, result: .failure(error), seconds: 0) }
+                            await limit.send(live: live, deadline: deadline, batch: batch, wanted: { await wanted(model) }, { try await ask(model) })
+                                .map { Answer(model: model, result: $0.result, started: $0.started, seconds: $0.seconds) }
                         }
                     }
-                    var failure: (any Error)?
+                    var ending: (any Error)?, unsent: [Answer] = []
                     for await answer in group {
                         guard let answer else { continue }
-                        if failure == nil, case .failure(let error) = answer.result, ends(error) { failure = error; group.cancelAll() }
-                        if let failure, case .failure = answer.result { continuation.yield(Answer(model: answer.model, result: .failure(failure), seconds: answer.seconds)) }
-                        else { continuation.yield(answer) }
+                        if case .failure(let error) = answer.result {
+                            if error is CancellationError { unsent.append(answer); continue }
+                            if ending == nil, trouble(error) != nil { ending = error }
+                        }
+                        continuation.yield(answer)
                     }
+                    // Left in line when the batch ended: that one reason; otherwise cancelled with the batch.
+                    for answer in unsent { continuation.yield(ending.map { Answer(model: answer.model, result: .failure($0), started: answer.started, seconds: answer.seconds) } ?? answer) }
                 }
+                await limit.forget(batch)
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-    /// `work`'s answer, or `TimedOut` once `seconds` have passed; the request is cancelled then.
-    private static func within(_ seconds: Double?, _ work: @escaping @Sendable () async throws -> Inference) async throws -> Inference {
-        guard let seconds else { return try await work() }
-        return try await withThrowingTaskGroup(of: Inference?.self) { group in
-            group.addTask { try await work() }
-            group.addTask { try await Task.sleep(for: .seconds(seconds)); return nil }
-            defer { group.cancelAll() }
-            guard let first = try await group.next(), let first else { throw TimedOut(seconds: seconds) }
-            return first
         }
     }
 }

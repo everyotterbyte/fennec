@@ -224,12 +224,11 @@ import Testing
     try await wait { f.app.key == .noCredit }; try await settle()
     #expect(test.unreachable && test.trouble == "Your OpenRouter credit has run out.")
     f.noCredit = []
-    // One model can't reach OpenRouter: that ends the phrase's batch, and the models without an answer wait with it,
-    // pending, not scored as hearing nothing.
+    // One model still can't be reached while the others, already sent, answer: it stays pending, not scored as hearing nothing.
     f.offline = ["best"]
     test.evaluate(retry: true)
-    try await wait { test.stalled.contains("best") }; try await settle()
-    #expect(test.standing.phrases == 0 && test.unscored == 1 && test.unreachable && test.trouble == "Can’t reach OpenRouter.")
+    try await wait { test.stalled == ["best"] }; try await settle()
+    #expect(test.standing.phrases == 0 && test.unscored == 1 && test.failed == ["flaky"])
     // Once it answers, the phrase is scored; Flaky's failure for good counts as hearing nothing.
     f.offline = []
     test.evaluate(retry: true)
@@ -305,6 +304,20 @@ import Testing
     f.slow = []
     try await wait { !test.evaluating && !test.rankingPending && test.standing.phrases == 2 }
     #expect(test.queue.isEmpty && f.attempts.values.reduce(0, +) == 8)
+}
+
+@Test @MainActor func tryAgainAsksAFailureShownWhileAnotherModelIsStillOut() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    let test = ranked(f)
+    f.slow = ["bad p1"]
+    test.startVoiceTest()
+    try await f.recordAndKeep()
+    // Flaky failed on phrase 1 while bad is still out: Try again asks flaky again at once.
+    try await wait { f.attempts["flaky"] == 1 && test.failed.contains("flaky") }
+    test.evaluate(retry: true)
+    try await wait { f.attempts["flaky"] == 2 }
+    f.slow = []
+    try await wait { !test.evaluating }
 }
 
 @Test @MainActor func aModelPastTheDeadlineHearsNothingWithoutTheTroubleLine() async throws {

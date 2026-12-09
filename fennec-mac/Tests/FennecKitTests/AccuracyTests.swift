@@ -70,6 +70,60 @@ private extension DataFixture {
     #expect(try f.app.backfillPlan(set: TestSet.dictationsID, selected: ["fast", "slow"]).count == 0)
 }
 
+@Test @MainActor func aDictationDuringATuneBackfillGoesFirst() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    let backfill = try (0..<3).map { _ in try f.approved().0.id }
+    let base = f.app.models.catalog[0]
+    let entries = (0..<8).map { index in var model = base; model.id = "cloud-\(index)"; return model }
+    f.app.models.catalog = entries
+    for model in entries { f.app.models.states[model.id] = "Ready" }
+    f.app.models.enabled = ["cloud-0", "cloud-1"]
+    let gate = BackfillGate()
+    var sent: [String] = []
+    f.app.inferenceOverride = { _, audio, _ in
+        let take = String(audio.lastPathComponent.prefix { $0 != "." })
+        sent.append(backfill.contains(take) ? "tune" : "dictation")
+        if backfill.contains(take) { await gate.wait() }
+        return Inference(text: "hello world", latency: 0.01)
+    }
+    f.app.combiningOverride = { _, _, _ in Inference(text: "hello world", latency: 0.01) }
+    let plan = try f.app.backfillPlan(set: TestSet.dictationsID, selected: Set(entries.map(\.id)))
+    let task = Task { await f.app.backfill(plan) }
+    // Six of Tune's 24 requests are out and 18 wait; the dictation's two go before them.
+    try await wait { gate.waiting.count == 6 }
+    let (take, _) = try f.take(); f.app.reviewFromHistory(take)
+    try await Task.sleep(for: .milliseconds(50))
+    gate.open()
+    try await wait { f.app.phase == .review }
+    #expect(Array(sent.prefix(8)) == Array(repeating: "tune", count: 6) + ["dictation", "dictation"])
+    f.app.cancel(); await task.value
+}
+
+@Test @MainActor func pauseStillSavesTheAnswersAlreadyPaidFor() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    let id = try f.recordedSet(count: 7)
+    let plan = try f.app.backfillPlan(set: id, selected: ["slow"])
+    let gate = BackfillGate()
+    f.app.inferenceOverride = { _, _, _ in await gate.wait(); return Inference(text: "hello world", latency: 0.1) }
+    // Tune's Pause stops sending and cancels its own task; the six requests out are still saved.
+    let task = Task { await f.app.backfill(plan) }
+    try await wait { gate.waiting.count == 6 }
+    f.app.cancelBackfill(); task.cancel(); gate.open()
+    await task.value
+    #expect(try f.app.backfillPlan(set: id, selected: ["slow"]).count == 1)
+}
+
+@Test @MainActor func aBatchThatOpenRouterEndsStopsTheBackfill() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    let id = try f.recordedSet(count: 12)
+    let plan = try f.app.backfillPlan(set: id, selected: ["slow"])
+    var asked = 0
+    f.app.inferenceOverride = { _, _, _ in asked += 1; throw URLError(.notConnectedToInternet) }
+    await f.app.backfill(plan)
+    // Offline ends the first recordings' batches; the rest are never sent.
+    #expect(asked <= 6 && f.app.backfilling == false)
+}
+
 @Test @MainActor func backfillBoundsConcurrencyAndStopDrainsOnlyActiveRequests() async throws {
     let f = try fixture(); defer { f.cleanup() }
     for _ in 0..<3 { _ = try f.approved() }

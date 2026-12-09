@@ -118,6 +118,11 @@ private func entry(_ provider: String, _ id: String) throws -> Model {
         ProviderProtocol.state.reset([.init(status: 503), .init(status: 503), .init(status: 503)])
         await #expect(throws: (any Error).self) { _ = try await mockHTTP().json("https://test.invalid/", headers: [:]) }
         #expect(ProviderProtocol.state.all().count == 3)
+        // A paid OpenRouter request is sent once: its retries are the limit's.
+        ProviderProtocol.state.reset([.init(status: 503), .init(status: 200, body: "{}")])
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ProviderProtocol.self]
+        await #expect(throws: ProviderStatus.self) { _ = try await HTTP(session: URLSession(configuration: config), attempts: 1).json("https://test.invalid/", headers: [:]) }
+        #expect(ProviderProtocol.state.all().count == 1)
         ProviderProtocol.state.reset([.init(status: 429, headers: ["Retry-After": "60"])])
         let task = Task { _ = try await mockHTTP().json("https://test.invalid/", headers: [:]) }
         try await Task.sleep(for: .milliseconds(50)); task.cancel()
@@ -283,15 +288,17 @@ private func speech(_ count: Int) throws -> [Model] {
 /// OpenRouter's in-flight budget: more than `budget` requests open at once are refused with an in-flight 402.
 private actor Budget {
     let budget: Int
-    private(set) var open = 0, peak = 0, refused = 0
+    private(set) var open = 0, peak = 0, refused = 0, asked: [String] = []
     init(_ budget: Int) { self.budget = budget }
-    func ask() async throws -> Inference {
+    func ask(_ model: Model) async throws -> Inference {
+        asked.append(model.id)
         guard open < budget else { refused += 1; throw ProviderStatus(code: 402, inFlight: true) }
         open += 1; peak = max(peak, open)
         try? await Task.sleep(for: .milliseconds(20))
         open -= 1
         return Inference(text: "words", latency: 0.02)
     }
+    func note(_ model: Model) -> Int { asked.append(model.id); return asked.filter { $0 == model.id }.count }
 }
 
 private func answers(_ stream: AsyncStream<Fanout.Answer>) async -> [String: Result<Inference, any Error>] {
@@ -299,37 +306,64 @@ private func answers(_ stream: AsyncStream<Fanout.Answer>) async -> [String: Res
     for await answer in stream { all[answer.model.id] = answer.result }
     return all
 }
+private func code(_ result: Result<Inference, any Error>?) -> Int? { if case .failure(let error) = result { (error as? ProviderStatus)?.code } else { nil } }
 
 @Test func aBatchGetsThroughOpenRouterInFlightRefusalsAsAWhole() async throws {
-    let budget = Budget(3), models = try speech(12)
-    let all = await answers(Fanout.run(models, through: OpenRouterLimit()) { _ in try await budget.ask() })
+    let budget = Budget(3), limit = OpenRouterLimit()
+    let all = await answers(Fanout.run(try speech(12), through: limit) { try await budget.ask($0) })
     // Refused while others were in flight: the batch held back and sent them again; every model answered.
     #expect(all.count == 12 && all.values.allSatisfy { (try? $0.get())?.text == "words" })
-    let refused = await budget.refused, peak = await budget.peak
-    #expect(refused > 0 && peak <= 3)
+    let refused = await budget.refused, peak = await budget.peak, cap = await limit.cap
+    // A burst lowers the limit once, to the others in flight, never below the budget they show.
+    #expect(refused > 0 && peak <= 3 && cap >= 3)
+}
+
+@Test func aRefusalThatArrivesAfterTheOthersSettledIsNotNoCredit() async throws {
+    // M0 answers and leaves before M1's in-flight refusal comes back: M1 goes again alone, and answers.
+    let budget = Budget(1)
+    let all = await answers(Fanout.run(try speech(2), through: OpenRouterLimit()) { model in
+        if model.id == "m0" { try await Task.sleep(for: .milliseconds(10)); return Inference(text: "words", latency: 0.01) }
+        if await budget.note(model) == 1 { try await Task.sleep(for: .milliseconds(80)); throw ProviderStatus(code: 402, inFlight: true) }
+        return Inference(text: "words", latency: 0.01)
+    })
+    #expect(all.count == 2 && all.values.allSatisfy { (try? $0.get()) != nil })
 }
 
 @Test func noCreditFailsTheWholeBatchWithOneReason() async throws {
-    // Nothing left: even one request alone is refused, so it is no credit.
+    // Nothing left: the request sent alone after the refusals is refused too, so it is no credit.
     let empty = Budget(0)
-    var all = await answers(Fanout.run(try speech(12), through: OpenRouterLimit()) { _ in try await empty.ask() })
-    #expect(all.count == 12 && all.values.allSatisfy { if case .failure(let error) = $0 { (error as? ProviderStatus)?.code == 402 } else { false } })
-    // A 402 without the in-flight reason is no credit too: the models still out are stopped and carry it.
-    let started = ContinuousClock.now
-    all = await answers(Fanout.run(try speech(4), through: OpenRouterLimit()) { model in
-        if model.id == "m0" { throw ProviderStatus(code: 402) }
-        try await Task.sleep(for: .seconds(30)); return Inference(text: "late", latency: 30)
+    var all = await answers(Fanout.run(try speech(12), through: OpenRouterLimit()) { try await empty.ask($0) })
+    #expect(all.count == 12 && all.values.allSatisfy { code($0) == 402 })
+    // A 402 without the in-flight reason is no credit at once: of twelve, the six waiting are never sent and carry it,
+    // and the five already out still answer.
+    let sent = Budget(99)
+    all = await answers(Fanout.run(try speech(12), through: OpenRouterLimit()) { model in
+        _ = await sent.note(model)
+        if model.id == "m0" { try await Task.sleep(for: .milliseconds(20)); throw ProviderStatus(code: 402) }
+        try await Task.sleep(for: .milliseconds(300)); return Inference(text: "words", latency: 0.3)
     })
-    #expect(all.count == 4 && all.values.allSatisfy { if case .failure(let error) = $0 { (error as? ProviderStatus)?.code == 402 } else { false } })
-    #expect(ContinuousClock.now - started < .seconds(10))
+    let asked = await sent.asked
+    #expect(asked.count == 6 && all.count == 12)
+    #expect(all.filter { (try? $0.value.get()) != nil }.count == 5 && all.filter { code($0.value) == 402 }.count == 7)
 }
 
 @Test func aModelsOwnFailureStaysItsOwn() async throws {
+    // No transcript, and a 403 such as moderation, are the model's: the others are sent and answer.
     let all = await answers(Fanout.run(try speech(4), through: OpenRouterLimit()) { model in
         if model.id == "m0" { throw FennecError("OpenRouter returned no transcript.") }
+        if model.id == "m1" { throw ProviderStatus(code: 403) }
         return Inference(text: "words", latency: 0.01)
     })
-    #expect(all.filter { (try? $0.value.get()) == nil }.map(\.key) == ["m0"] && all.count == 4)
+    #expect(Set(all.filter { (try? $0.value.get()) == nil }.map(\.key)) == ["m0", "m1"] && all.count == 4)
+}
+
+@Test func aServerErrorIsSentTwiceMoreByTheLimit() async throws {
+    let tries = Budget(99)
+    let all = await answers(Fanout.run(try speech(1), through: OpenRouterLimit()) { model in
+        if await tries.note(model) < 3 { throw ProviderStatus(code: 503) }
+        return Inference(text: "words", latency: 0.01)
+    })
+    #expect((try? all["m0"]?.get())?.text == "words")
 }
 
 @Test func waitingForARequestToStartCountsTowardsNeitherDeadlineNorLatency() async throws {
@@ -341,16 +375,40 @@ private func answers(_ stream: AsyncStream<Fanout.Answer>) async -> [String: Res
     #expect(all.count == 24 && all.allSatisfy { (try? $0.result.get()) != nil && $0.seconds < 0.8 })
 }
 
+@Test func aRequestSentAgainHasOnlyWhatIsLeftOfItsDeadline() async throws {
+    // M0 is refused after 0.125 s and would answer in 0.125 s more: 0.25 s out, past its 0.2 s.
+    let tries = Budget(99)
+    var all: [Fanout.Answer] = []
+    for await answer in Fanout.run(try speech(2), through: OpenRouterLimit(), deadline: 0.2, ask: { model in
+        if model.id == "m1" { try await Task.sleep(for: .milliseconds(150)); return Inference(text: "words", latency: 0.15) }
+        let attempt = await tries.note(model)
+        try await Task.sleep(for: .milliseconds(125))
+        if attempt == 1 { throw ProviderStatus(code: 402, inFlight: true) }
+        return Inference(text: "words", latency: 0.125)
+    }) { all.append(answer) }
+    let first = try #require(all.first { $0.model.id == "m0" })
+    #expect(first.result.isTimedOut && first.seconds >= 0.19 && first.seconds < 0.4 && first.started != nil)
+}
+
 @Test func aCancelledBatchLeavesTheLineAndFreesOnlyItsOwnPlaces() async throws {
-    let limit = OpenRouterLimit(), models = try speech(8)
+    let limit = OpenRouterLimit(), models = try speech(8), sent = Budget(99)
     // Six requests in flight and two waiting for a place.
-    let batch = Task { for await _ in Fanout.run(models, through: limit, ask: { _ in try await Task.sleep(for: .seconds(60)); return Inference(text: "late", latency: 60) }) {} }
-    while await limit.running < OpenRouterLimit.most { try await Task.sleep(for: .milliseconds(10)) }
+    let batch = Task { for await _ in Fanout.run(models, through: limit, ask: { model in _ = await sent.note(model); try await Task.sleep(for: .seconds(60)); return Inference(text: "late", latency: 60) }) {} }
+    while true {
+        let running = await limit.running, waiting = await limit.waitingCount
+        if running == OpenRouterLimit.most && waiting == 2 { break }
+        try await Task.sleep(for: .milliseconds(10))
+    }
     batch.cancel(); await batch.value
-    // The six settle and the two leave the line, taking no place: nothing is left running, and never less than nothing.
+    // The six settle and the two leave the line unsent: nothing is left running or waiting, and never less than nothing.
     let end = ContinuousClock.now + .seconds(10)
     while await limit.running != 0, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
     try await Task.sleep(for: .milliseconds(50))
-    #expect(await limit.running == 0)
-    #expect(try await limit.run { 1 } == 1)
+    let running = await limit.running, waiting = await limit.waitingCount, asked = await sent.asked
+    #expect(running == 0 && waiting == 0 && asked.count == 6)
+    #expect(try await limit.send(live: false) { Inference(text: "now", latency: 0) }?.result.get().text == "now")
+}
+
+private extension Result where Success == Inference, Failure == any Error {
+    var isTimedOut: Bool { if case .failure(let error) = self { error is TimedOut } else { false } }
 }

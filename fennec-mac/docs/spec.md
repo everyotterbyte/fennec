@@ -263,12 +263,13 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      Fennec picks the models that hear the most words between them, not the
      four best on their own, because models that make the same mistakes add
      nothing; so a model with a lower score can be in the top 4. Each kept
-     phrase is sent at once, whatever is still out for earlier phrases: one
-     queue, oldest phrase first, each phrase's models sent as one
-     [batch](#batches), six phrases at a time, each request checked just
-     before it goes (a phrase no longer kept, after Undo or Discard, or a
-     dropped model is skipped; answers already saved stay). A model has 15
-     seconds on a phrase once its request starts, retries included; past that
+     phrase is sent at once, whatever is still out for earlier phrases: each
+     phrase's models as one [batch](#batches), oldest phrase first, each
+     request checked just before it goes (a phrase no longer kept, after Undo
+     or Discard, or a dropped model is skipped; answers already saved stay; a
+     batch OpenRouter or the connection ended sends nothing more until Try
+     again). A model has 15 seconds on a phrase while its request is out,
+     retries included; past that
      it counts as not answering, its row shows failed, and the footer's
      trouble line isn't raised. A timeout on a phrase another model answered
      counts towards dropping: on the third the model is dropped for the rest
@@ -277,7 +278,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      choice, and its answers are kept; the last model left is never dropped.
      A phrase every model timed out on is OpenRouter out of reach: it waits
      for Try again, and nobody's count grows. Try again asks again what had
-     failed when it was pressed; a request still in flight that fails later
+     failed when it was pressed, a model whose answer is in even while others
+     of its phrase are still out; a request still in flight that fails later
      shows in the footer for another press. A phrase whose audio couldn't be
      prepared says so in the footer, and Try again prepares it again. The voice test's requests are its own: Tune's Pause
      never stops them, and Tune's spend never counts them.
@@ -350,7 +352,7 @@ Problems, each with **Close** Esc:
 - **This Mac is offline** with no model on this Mac: **Try again** ↩.
 
 These three show when every cloud model failed for one of them: no
-connection, a rejected key (HTTP 401 or 403) or no credit (HTTP 402). Only a
+connection, a rejected key (HTTP 401) or no credit (HTTP 402). Only a
 missing connection counts as offline; a bad certificate or response is that
 model's own failure. The text offered is from the most trusted model on this
 Mac (the speaker's own first, then the fewest words wrong), stored as a
@@ -358,17 +360,24 @@ one-transcript consensus guess.
 
 <a id="batches"></a>**Batches.** A take's cloud models are sent as one batch, and every OpenRouter request
 that costs money (speech and combining) goes through one limit for the whole
-app: at most six at a time, in the order sent. OpenRouter sets credit aside
-for each request in flight and refuses the rest with HTTP 402, reason
-`in_flight_budget_exhausted`; then Fennec halves the limit, starts nothing
-new until the requests in flight have settled, sends that request again
-first, and raises the limit by one after as many answers in a row, never
-waiting for the 402's Retry-After. Time waiting for the limit counts towards
-no deadline or latency. That 402 with nothing else in flight, or any other
-402, is no credit. No connection, a rejected key or no credit ends the
-batch: nothing more is sent and every model without an answer fails with
-that one reason. A model's own failure (no words, an error, past its
-deadline) stays its own.
+app: at most six at a time, a dictation's ahead of Tune's and the voice
+test's, otherwise in the order sent. Each is sent once; the limit owns the
+retries. OpenRouter sets credit aside for each request in flight and refuses
+the rest with HTTP 402, reason `in_flight_budget_exhausted`, or asks for
+fewer with a 429. Then Fennec lowers the limit to the others in flight, once
+a burst, starts nothing new until they have settled, and sends the refused
+request again first, alone; only that request refused again is no credit.
+Answers raise the limit by one after as many in a row. A 5xx or a dropped
+connection is sent twice more, a second and then two seconds later.
+Retry-After is never waited for. Time waiting for the limit counts towards no
+deadline or latency; a model's deadline counts the time its request is out,
+over every attempt. A 402 without that reason is no credit at once. No
+connection, a rejected key or no credit ends the batch: nothing more of it is
+sent, the requests already out finish and keep their answers, and every model
+not sent fails with that one reason. A model's own failure (no words, a 403,
+another error, past its deadline) stays its own. Esc on a dictation stops its
+requests, waiting or out, so nothing is sent once the panel closes; Tune's
+Pause stops sending and still saves the answers already out.
 
 **The language control.** When there is more than one
 [choice](#languages), the status line of Listening and of Review ends with
@@ -882,8 +891,8 @@ needs 10 (`VoiceRanking.minimum`); a Tune compares 50 at most.
    dictation compared"), and opens Results by itself.
    - Requests: each dictation's models as one [batch](#batches), six dictations at a time, audio prepared once per recording, a model's result
      on the latest processed audio reused and never paid for again, each
-     result committed as it arrives, the request timeouts and retry limits
-     of the cloud providers, with no 15-second limit: no model times out or is
+     result committed as it arrives, the request timeouts and the
+     [limit's retries](#batches), with no 15-second limit: no model times out or is
      dropped in Tune, and its left column has no scoring pills, since it
      sends one dictation at a time. Nothing is combined and no final or
      reference changes. While a dictation records, Tune waits.
@@ -1814,7 +1823,8 @@ Debug builds only, none of it compiled into a release build
   keeps nothing. A rate limit, server error or 200 carrying
   an error is not saved (logged `transient`), so the app's retry is what gets
   recorded (where the app doesn't retry, as for a 200 or a key check, the
-  next recording does). Otherwise it replays with no network: a
+  next recording does). A 402 is never saved (logged `refused`) and passes on
+  only its status and OpenRouter's in-flight reason. Otherwise it replays with no network: a
   request with no recording fails as unreachable and is logged `unmatched`,
   and a replay the app stopped waiting for is logged `cancelled`.
   `FENNEC_CASSETTE_SPEED` scales the recorded latency (0 instant, 1 as
