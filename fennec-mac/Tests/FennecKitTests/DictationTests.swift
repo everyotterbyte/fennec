@@ -134,7 +134,7 @@ import Testing
     try await wait { f.app.phase == .review }
     #expect(f.app.marks.map(\.word) == ["physio", "Friday"])
     #expect(f.app.marks.map(\.kind) == [.unsure, .llm])
-    #expect(f.app.marks[1].sources == ["Claude Haiku 4.5"])
+    #expect(f.app.marks[1].sources == ["Claude Haiku 5.5"])
     #expect(f.app.marks[1].readings.map(\.text) == ["fry up", "fry day"])
     let editor = ReviewTextView(); editor.controller = f.app
     func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = [], _ characters: String = "") throws {
@@ -310,8 +310,8 @@ import Testing
     }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
-    #expect(f.app.message == "Combined · Claude Haiku 4.5" && f.app.combiner == "Claude Haiku 4.5" && !f.app.fallback)
-    #expect(f.app.marks.first?.kind == .llm && f.app.marks.first?.sources == ["Claude Haiku 4.5"])
+    #expect(f.app.message == "Combined · Claude Haiku 5.5" && f.app.combiner == "Claude Haiku 5.5" && !f.app.fallback)
+    #expect(f.app.marks.first?.kind == .llm && f.app.marks.first?.sources == ["Claude Haiku 5.5"])
 }
 
 @Test func microphoneMeterKeepsTwentyHertz() throws {

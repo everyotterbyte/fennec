@@ -73,14 +73,14 @@ extension SetupFixture {
 
 @Test @MainActor func setupKeepsACombiningModelTheKeyCanUse() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
-    let allowed = Box<Set<String>>(["best", "anthropic/claude-haiku-4.5"])
+    let allowed = Box<Set<String>>(["best", "anthropic/claude-haiku-5.5"])
     let setup = f.setup { _ in .init(status: .works(left: nil), models: allowed.value) }
     // A Haiku-only key moves combining off the default Luna, which it can't use.
     setup.key = "haiku-only"
     try await wait { setup.keyWorks }
     #expect(f.defaults.string(forKey: DefaultsKey.combining) == "anthropic")
     // A choice the key can use, and Consensus, are kept.
-    allowed.value = ["best", "openai/gpt-6-luna", "anthropic/claude-haiku-4.5"]
+    allowed.value = ["best", "openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]
     setup.key = "both"
     try await wait { setup.keyWorks }
     #expect(f.defaults.string(forKey: DefaultsKey.combining) == "anthropic")
@@ -95,10 +95,21 @@ extension SetupFixture {
     #expect(f.defaults.string(forKey: DefaultsKey.combining) == "openai")
 }
 
+@Test @MainActor func aLaterKeyCheckMovesCombiningOffAnLLMTheKeyLost() async throws {
+    let f = try AppFixture(cloud: ["best"]); defer { f.cleanup() }
+    // Haiku chosen before the update; the key's guardrail still allows only Luna and the old Haiku.
+    f.defaults.set("anthropic", forKey: DefaultsKey.combining)
+    f.app.readKey = { _ in "key" }
+    f.app.checkKeyOverride = { _ in .init(status: .works(left: nil), models: ["best", "openai/gpt-6-luna", "anthropic/claude-haiku-4.5"]) }
+    f.app.checkKey()
+    try await wait { f.app.key != nil }
+    #expect(f.defaults.string(forKey: DefaultsKey.combining) == "openai")
+}
+
 @Test @MainActor func setupLeavesSpeechModelsTheKeyCantUseOutOfTheVoiceTest() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     // Before a check, every cloud model is in.
-    let setup = f.setup { _ in .init(status: .works(left: nil), models: ["best", "diverse", "anthropic/claude-haiku-4.5"]) }
+    let setup = f.setup { _ in .init(status: .works(left: nil), models: ["best", "diverse", "anthropic/claude-haiku-5.5"]) }
     #expect(setup.speechModels.count == 6)
     setup.key = "good"
     try await wait { !setup.checking }

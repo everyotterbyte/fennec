@@ -180,6 +180,7 @@ final class Dictation: ObservableObject {
             let check = await (checkKeyOverride ?? { await OpenRouterKey.check($0, speech: speech) })(value)
             guard !Task.isCancelled, generation == keyGeneration else { return }
             if check.status != .rejected, check.status != .offline { defaults.set(check.models.sorted(), forKey: DefaultsKey.openRouterKeyModels) }
+            if case .works = check.status { keepCombining(check.models) }
             key = check.status
         }
     }
@@ -187,6 +188,13 @@ final class Dictation: ObservableObject {
     @Published private(set) var noKey = false
     /// A check made elsewhere (Setup's Key step) of the key it just saved: it replaces any check still running.
     func keyChecked(_ status: OpenRouterKey.Status) { keyCheck?.cancel(); keyGeneration += 1; noKey = false; key = status }
+    /// Keeps a combining choice the key can use (or Consensus), otherwise Luna if the key allows it, else Haiku: after
+    /// Setup's check and each later one, so a key that lost the chosen LLM (a guardrail without a new Haiku) still combines.
+    func keepCombining(_ allowed: Set<String>) {
+        let current = defaults.string(forKey: DefaultsKey.combining) ?? "openai"
+        guard let model = Combiner.models.first(where: { $0.id == current }), !allowed.contains(model.slug) else { return }
+        defaults.set(allowed.contains(Combiner.models[0].slug) ? "openai" : "anthropic", forKey: DefaultsKey.combining)
+    }
     private var keyCheck: Task<Void, Never>?
     private var keyGeneration = 0
     /// Reads a key: the Keychain, or the tests' own.

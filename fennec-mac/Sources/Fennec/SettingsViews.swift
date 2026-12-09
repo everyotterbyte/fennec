@@ -203,7 +203,7 @@ struct SettingsView: View {
         case .works(let left)?: StatusLine(kind: .done, text: left.map { "Key works · \(dollars($0)) of credit left" } ?? "Key works")
         case .rejected?: StatusLine(kind: .failed, text: "OpenRouter didn’t accept this key")
         case .noCredit?: StatusLine(kind: .failed, text: "No credit left on this key")
-        case .noCombiner?: StatusLine(kind: .warning, text: "This key can’t use GPT-6 Luna or Claude Haiku 4.5")
+        case .noCombiner?: StatusLine(kind: .warning, text: "This key can’t use GPT-6 Luna or Claude Haiku 5.5")
         case .noSpeech?: StatusLine(kind: .warning, text: "This key can’t use any speech model")
         case .offline?: StatusLine(kind: .warning, text: "Couldn’t reach OpenRouter")
         case nil: if keys["openrouter"] == true { StatusLine(kind: .waiting, text: "Saved") } else { StatusLine(kind: .failed, text: "No key") }

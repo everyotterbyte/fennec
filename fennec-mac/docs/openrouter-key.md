@@ -81,7 +81,7 @@ be spent on anything else.
 2. Name it Fennec.
 3. Under **Access policy**, set **Restriction Mode** to **Only Allow...**.
 4. Under **Allowed Models**, click **Add model** and add Luna
-   (`openai/gpt-6-luna`), Haiku (`anthropic/claude-haiku-4.5`) and the speech
+   (`openai/gpt-6-luna`), Haiku (`anthropic/claude-haiku-5.5`) and the speech
    models below. Add all of them, so the voice test can find the ones that
    hear you best. Then click **Continue**, and **Confirm & Save** if asked.
 
@@ -94,7 +94,10 @@ be spent on anything else.
 adds a speech model, add it to this guardrail too: Fennec leaves out the
 models the key can't use.
 
-The speech models: `mistralai/voxtral-small-transcribe-3-0`,
+The speech models: `cohere/transcribe-2`, `cohere/transcribe-2-nano`,
+`qwen/qwen-audio-3.1-asr-flash`, `microsoft/mai-transcribe-2.5`,
+`x-ai/grok-stt-2.0`, `nvidia/nemotron-3.5-transcribe`,
+`mistralai/voxtral-small-transcribe-3-0`,
 `mistralai/voxtral-mini-transcribe-3-0`, `assemblyai/universal-3-6-pro`,
 `elevenlabs/scribe-v2`, `elevenlabs/scribe-v2-medical`,
 `google/gemini-3.5-transcribe`, `fish-audio/transcribe-1-pro`,
@@ -103,7 +106,7 @@ The speech models: `mistralai/voxtral-small-transcribe-3-0`,
 `nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b`,
 `mistralai/voxtral-small-24b-2507-stt`, `mistralai/voxtral-mini-3b-2507`,
 `qwen/qwen3-asr-1.7b`, `qwen/qwen3-asr-0.6b`, `openai/gpt-transcribe`,
-`fish-audio/transcribe-1`, `x-ai/grok-stt-1.0`, `deepgram/nova-3`,
+`fish-audio/transcribe-1`, `deepgram/nova-3`,
 `microsoft/mai-transcribe-1.5`, `nvidia/parakeet-tdt-0.6b-v3`,
 `mistralai/voxtral-mini-transcribe`, `google/chirp-3`,
 `openai/gpt-4o-mini-transcribe`, `openai/whisper-large-v3`,

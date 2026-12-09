@@ -11,6 +11,86 @@
     "checkedAt": "2026-10-21"
   },
   {
+    "id": "openrouter:cohere/transcribe-2",
+    "name": "Transcribe 2",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "cohere/transcribe-2",
+    "lab": "Cohere",
+    "source": "https://openrouter.ai/cohere/transcribe-2",
+    "checkedAt": "2026-12-09",
+    "pricePerMinute": 0.0015,
+    "languages": ["en", "ar", "de", "el", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"],
+    "withoutLanguage": true
+  },
+  {
+    "id": "openrouter:cohere/transcribe-2-nano",
+    "name": "Transcribe 2 Nano",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "cohere/transcribe-2-nano",
+    "lab": "Cohere",
+    "source": "https://openrouter.ai/cohere/transcribe-2-nano",
+    "checkedAt": "2026-12-09",
+    "pricePerMinute": 0.0004998,
+    "languages": ["en", "ar", "de", "el", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"],
+    "withoutLanguage": true
+  },
+  {
+    "id": "openrouter:qwen/qwen-audio-3.1-asr-flash",
+    "name": "Qwen-Audio-3.1-ASR Flash",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "qwen/qwen-audio-3.1-asr-flash",
+    "lab": "Qwen",
+    "source": "https://openrouter.ai/qwen/qwen-audio-3.1-asr-flash",
+    "checkedAt": "2026-12-09",
+    "inputTokenPrice": 1.5e-07,
+    "outputTokenPrice": 4.7e-07,
+    "languages": ["en", "ar", "as", "az", "ba", "be", "bg", "ca", "cs", "da", "de", "dv", "el", "es", "et", "eu", "fa", "fi", "fr", "fy", "gl", "hi", "hr", "hu", "hy", "ia", "id", "it", "ja", "ka", "ko", "ky", "lt", "lv", "ml", "mr", "ms", "ne", "nl", "no", "or", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sv", "th", "tl", "tr", "tt", "vi", "zh"],
+    "withoutLanguage": true
+  },
+  {
+    "id": "openrouter:microsoft/mai-transcribe-2.5",
+    "name": "MAI-Transcribe 2.5",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "microsoft/mai-transcribe-2.5",
+    "lab": "Microsoft",
+    "family": "mai-transcribe",
+    "source": "https://openrouter.ai/microsoft/mai-transcribe-2.5",
+    "checkedAt": "2026-12-09",
+    "pricePerMinute": 0.0016666666666666668,
+    "languages": ["en", "af", "ar", "as", "az", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "es", "et", "fa", "fi", "fr", "gl", "gu", "he", "hi", "hr", "hu", "hy", "id", "is", "it", "ja", "jv", "kk", "kn", "ko", "lt", "lv", "mk", "ml", "mr", "ms", "my", "nb", "ne", "nl", "or", "pa", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "vi", "zh"],
+    "withoutLanguage": true
+  },
+  {
+    "id": "openrouter:x-ai/grok-stt-2.0",
+    "name": "Grok STT 2.0",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "x-ai/grok-stt-2.0",
+    "lab": "xAI",
+    "source": "https://openrouter.ai/x-ai/grok-stt-2.0",
+    "checkedAt": "2026-12-09",
+    "pricePerMinute": 0.001666666666668,
+    "languages": ["en", "ar", "bg", "bs", "ca", "cs", "da", "de", "el", "es", "fa", "fi", "fr", "hi", "hr", "hu", "id", "it", "ja", "ko", "mk", "ms", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sv", "th", "tr", "uk", "ur", "vi", "zh"],
+    "withoutLanguage": true
+  },
+  {
+    "id": "openrouter:nvidia/nemotron-3.5-transcribe",
+    "name": "Nemotron 3.5 Transcribe",
+    "kind": "cloud",
+    "provider": "openrouter",
+    "model": "nvidia/nemotron-3.5-transcribe",
+    "lab": "NVIDIA",
+    "source": "https://openrouter.ai/nvidia/nemotron-3.5-transcribe",
+    "checkedAt": "2026-12-09",
+    "pricePerMinute": 0.00099975,
+    "languages": ["en", "ar", "bg", "bn", "cs", "da", "de", "el", "es", "et", "fi", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "ko", "lt", "lv", "mr", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "ta", "te", "th", "tl", "tr", "uk", "vi", "zh"],
+    "withoutLanguage": true
+  },
+  {
     "id": "openrouter:mistralai/voxtral-small-transcribe-3-0",
     "name": "Voxtral Small Transcribe 3",
     "kind": "cloud",
@@ -237,17 +317,6 @@
     "pricePerMinute": 0.006
   },
   {
-    "id": "openrouter:x-ai/grok-stt-1.0",
-    "name": "Grok STT 1.0",
-    "kind": "cloud",
-    "provider": "openrouter",
-    "model": "x-ai/grok-stt-1.0",
-    "lab": "xAI",
-    "source": "https://openrouter.ai/x-ai/grok-stt-1.0",
-    "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.001666666666668
-  },
-  {
     "id": "openrouter:deepgram/nova-3",
     "name": "Nova-3",
     "kind": "cloud",
@@ -279,8 +348,8 @@
     "model": "nvidia/parakeet-tdt-0.6b-v3",
     "lab": "NVIDIA",
     "source": "https://openrouter.ai/nvidia/parakeet-tdt-0.6b-v3",
-    "checkedAt": "2026-10-22",
-    "pricePerMinute": 0.0015,
+    "checkedAt": "2026-12-09",
+    "pricePerMinute": 0.001000002,
     "languages": ["en", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"],
     "withoutLanguage": true
   },
@@ -520,8 +589,8 @@
     "checkedAt": "2026-10-21",
     "download": {
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
-      "bytes": 487170055,
-      "sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf",
+      "bytes": 487211443,
+      "sha256": "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9",
       "file": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
     },
     "languages": ["en", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"],
@@ -540,8 +609,8 @@
     "checkedAt": "2026-10-21",
     "download": {
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
-      "bytes": 482468385,
-      "sha256": "157c157bc51155e03e37d2466522a3a737dd9c72bb25f36eb18912964161e1ad",
+      "bytes": 482440461,
+      "sha256": "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714",
       "file": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
     }
   },

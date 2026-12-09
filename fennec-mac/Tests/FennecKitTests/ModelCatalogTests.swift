@@ -30,7 +30,7 @@ private func bundledModels() throws -> [Model] {
     #expect(Set(entries.filter { $0.runtime == "sherpa-onnx" }.compactMap(\.model)) == ["cohere", "parakeet", "canary", "moonshine", "sensevoice"])
     #expect(entries.first { $0.id == "openrouter:mai-transcribe-2" }?.lab == "Microsoft")
     let cloud = entries.filter { $0.kind == "cloud" }
-    #expect(cloud.count == 28)
+    #expect(cloud.count == 33)
     #expect(Set(cloud.compactMap(\.model)).count == cloud.count)
     for model in cloud {
         #expect(model.provider == "openrouter")
