@@ -135,6 +135,7 @@ private struct VoiceIntroduction: View {
     let close: () -> Void
     @StateObject private var microphone = MicrophoneStatus()
     @State private var asking = false
+    @State private var startingOver = false
     private var resumed: Bool { voiceTest.keptCount > 0 || voiceTest.take != .idle }
     /// Another language: Tune's key and cost lines, the key's trouble first, then no model it can rank, and its phrases
     /// written before Start.
@@ -144,6 +145,15 @@ private struct VoiceIntroduction: View {
     private var keyWorks: Bool { !other || !dictation.noKey && status != .noCombiner && KeyStatus.works(status) }
     private var noModel: Bool { other && keyWorks && voiceTest.rankingModels.isEmpty }
     private var canWrite: Bool { other && keyWorks && !noModel }
+    /// Start over… once there is something to start over; Setup's Pick models myself… stays beside it.
+    private var extra: AnyView? {
+        let startOver = resumed && voiceTest.setID != nil && keyWorks && !noModel
+        guard startOver || !other else { return nil }
+        return AnyView(HStack(spacing: Spacing.s) {
+            if !other { Button("Pick models myself…") { asking = true }.buttonStyle(FennecButtonStyle()) }
+            if startOver { Button("Start over…") { startingOver = true }.buttonStyle(FennecButtonStyle()) }
+        })
+    }
     private var primary: String {
         if !keyWorks { return KeyStatus.fixTitle(status, missing: dictation.noKey) }
         if noModel { return "Done" }
@@ -154,7 +164,7 @@ private struct VoiceIntroduction: View {
         WizardWindow(steps: steps, current: 1, title: (resumed ? "Continue the voice test" : "Take the voice test") + voiceTest.inLanguage,
                      aside: resumed ? "\(voiceTest.keptCount) kept" : nil, back: other ? "Cancel" : "Back", onBack: setup?.back ?? close, primary: primary,
                      primaryDisabled: canWrite && voiceTest.writing || !keyWorks && status == nil && !dictation.noKey,
-                     extra: other ? nil : AnyView(Button("Pick models myself…") { asking = true }.buttonStyle(FennecButtonStyle())), ruby: true, onPrimary: next) {
+                     extra: extra, ruby: true, onPrimary: next) {
             VStack(alignment: .leading, spacing: 0) {
                 if resumed, voiceTest.standing.phrases > 0 {
                     RankingSoFar(enough: RecordedEnough(standing: voiceTest.standing), names: voiceTest.standing.top.map(dictation.name))
@@ -186,6 +196,17 @@ private struct VoiceIntroduction: View {
                     Button { asking = false } label: { KeyLabel(title: "Take the voice test", key: "↩") }.buttonStyle(FennecButtonStyle(.primary)).keyboardShortcut(.defaultAction)
                 }
             }.padding(20).frame(width: 400).modifier(FennecTheme()).onExitCommand { asking = false }
+        }
+        .sheet(isPresented: $startingOver) {
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                Text("Start the voice test over?").font(.cardTitle).accessibilityAddTraits(.isHeader)
+                Text("The \(voiceTest.keptCount == 1 ? "phrase" : "\(voiceTest.keptCount) phrases") you kept will no longer count.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Spacing.s) {
+                    Spacer()
+                    Button("Start over") { startingOver = false; voiceTest.startOver() }.buttonStyle(FennecButtonStyle())
+                    Button { startingOver = false } label: { KeyLabel(title: "Cancel", key: "↩") }.buttonStyle(FennecButtonStyle(.primary)).keyboardShortcut(.defaultAction)
+                }
+            }.padding(20).frame(width: 400).modifier(FennecTheme()).onExitCommand { startingOver = false }
         }
         .onAppear { microphone.refresh() }
         // Another language's phrases are written once it can be tested; a failure waits for Try again.

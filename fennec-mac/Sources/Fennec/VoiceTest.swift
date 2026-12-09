@@ -159,6 +159,20 @@ final class VoiceTest: ObservableObject {
             evaluate()
         } catch { message = error.localizedDescription }
     }
+    /// Start over…: a new set with the same phrases becomes the current one (English's pointer moves to it), so the
+    /// ranking starts again. The old set keeps its takes and answers; an open take is set aside as cancelled.
+    func startOver() {
+        guard !training, let old = setID, !recording else { return }
+        do {
+            if case .review(let id) = take { try dictation.store.markCancelled(id) }
+            let id = try dictation.store.copyRecordedSet(old, name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))")
+            if language == Language.english { defaults.set(id, forKey: DefaultsKey.onboardingTestSet) }
+            setID = id
+            leaveReview(); current = nil; prior = nil; undoable = nil; message = ""; index = 0; finished = false
+            queued = []; audio = [:]; audioError = nil; timeouts = [:]; dropped = []; selectionEdited = false; selected = []
+            dictation.refreshHistory(); reload()
+        } catch { message = error.localizedDescription }
+    }
     func pause() {
         if take == .recording || take == .starting { stop() }
         session = false

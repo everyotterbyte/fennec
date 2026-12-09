@@ -56,6 +56,19 @@ extension Store {
         return id
     }
 
+    /// Start over: a new set with the same manifest (phrases, language, writtenBy) but its own ID, name and date, so it is
+    /// the newest of its language. The old set keeps its takes.
+    public func copyRecordedSet(_ set: String, name: String) throws -> String {
+        guard let manifest = try query("SELECT manifest FROM accuracy_sets WHERE id = ?", [.text(set)], row: { Self.string($0, 0) }).first,
+              var object = try JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any],
+              object["kind"] as? String == "fennec-recorded-test-set" else { throw FennecError("The test set no longer exists.") }
+        let id = UUID().uuidString
+        object["id"] = id; object["name"] = name; object["created_at"] = now()
+        try run("INSERT INTO accuracy_sets VALUES (?, ?, ?)", [.text(id), .text(name),
+                .text(String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self))])
+        return id
+    }
+
     public func beginTestTake(set: String, phrase: TestPhrase, microphone: Microphone) throws -> Recording {
         guard let (name, language) = try query("SELECT s.name, \(Self.setLanguage) FROM accuracy_sets s WHERE s.id = ?", [.text(set)], row: { (Self.string($0, 0), Self.string($0, 1)) }).first else {
             throw FennecError("The test set no longer exists.")

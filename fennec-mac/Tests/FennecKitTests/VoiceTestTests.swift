@@ -51,6 +51,29 @@ import Testing
     try await wait { !f.voiceTest.evaluating && !resumed.evaluating && !f.app.backfilling }
 }
 
+@Test @MainActor func startOverBeginsANewSetAndKeepsTheOldTakes() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.voiceTest.startVoiceTest()
+    let old = try #require(f.voiceTest.setID)
+    try await f.recordAndKeep()
+    f.voiceTest.record(); try await wait { f.voiceTest.take == .recording }
+    f.voiceTest.stop()
+    guard case .review(let open) = f.voiceTest.take else { Issue.record("No take to review"); return }
+    f.voiceTest.pause()
+
+    f.voiceTest.startOver()
+    let new = try #require(f.voiceTest.setID)
+    #expect(new != old && f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == new)
+    #expect(f.voiceTest.keptCount == 0 && f.voiceTest.take == .idle && f.voiceTest.index == 0)
+    #expect(try f.store.recordedSetPhrases(new) == phrases)
+    // The old set keeps its kept take; the open one is set aside as cancelled.
+    #expect(try f.store.keptTestTakes(set: old).count == 1)
+    #expect(try f.store.recordings(includeTestSets: true).first { $0.id == open }?.status == .cancelled)
+    // Opening the window again resumes the new set.
+    #expect(try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), phrases: phrases).setID == new)
+    try await wait { !f.voiceTest.evaluating && !f.app.backfilling }
+}
+
 @Test @MainActor func recoveredVoiceTestTakeDoesNotOpenHistory() throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     f.voiceTest.startVoiceTest()

@@ -234,7 +234,11 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      voice test**; **Pick models myself** opens [Tune](#tune)'s Models to
      compare table as Pick your models, on Setup's step bar. After a break the title is "Continue the voice
      test", the aside counts the kept phrases, and "Recorded enough?" and the
-     top 4 so far replace the points.
+     top 4 so far replace the points. **Start over…** beside Continue asks
+     "Start the voice test over?" in a sheet whose default is **Cancel**;
+     **Start over** begins a new test set with the same phrases, which becomes
+     the current one, and opens the introduction afresh. The earlier set keeps
+     its takes and answers; an open take is set aside as cancelled.
    - **Recording:** the title is "Phrase N" and the aside "N kept · 50 at
      most". On the left, the phrase card, Ruby (72 pt) beside the waveform, a
      state line, the buttons and the microphone pop-up. The buttons keep their
