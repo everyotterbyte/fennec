@@ -474,7 +474,9 @@ selected before Paste).
 One window, 1000 × 680 pt, with a sidebar of six sections: **Home** ⌘1,
 **Dictations** ⌘2 (with a count of dictations to check), **Models** ⌘3,
 **Training** ⌘4, **Fennec Service** ⌘5 and **Settings** ⌘6. **Open Fennec** opens Home and a recovered recording opens
-Dictations › To check.
+Dictations › To check. The sidebar's bottom-left corner shows the build, selectable
+so it can be copied: "Fennec 0.2.0", "Fennec 0.2.0-nightly.412", or
+"Development build" for one built without `release.sh`.
 
 #### Home
 
