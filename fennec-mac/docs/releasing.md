@@ -33,7 +33,8 @@ so no other project's release can break updates.
 
 ## Publish a nightly build
 
-Run the workflow on `main`, as often as you like:
+Every merge to `main` that changes `fennec-mac/` publishes one. To publish
+`main` by hand, run the workflow on it, as often as you like:
 
 ```sh
 gh workflow run release.yml --ref main

@@ -29,6 +29,8 @@ struct LibraryView: View {
             VStack(spacing: 2) {
                 ForEach(Array(Section.allCases.enumerated()), id: \.element) { index, item in sidebarItem(item, key: index + 1) }
                 Spacer()
+                Text(Self.build).font(.meta).foregroundStyle(Palette.secondaryLabel).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.s)
             }.padding(Spacing.s).navigationSplitViewColumnWidth(200)
         } detail: {
             Group {
@@ -45,6 +47,12 @@ struct LibraryView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.frame(minWidth: 1_000, minHeight: 600).modifier(FennecTheme())
             .onReceive(NotificationCenter.default.publisher(for: .fennecSection)) { if let value = $0.object as? Navigate.Destination { open(value) } }
+    }
+    /// The build in the sidebar's corner: a release's or nightly's version, which only release.sh stamps (with Sparkle's key).
+    static var build: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        guard info["SUPublicEDKey"] != nil, let version = info["CFBundleShortVersionString"] as? String else { return "Development build" }
+        return "Fennec \(version)"
     }
     private func sidebarItem(_ item: Section, key: Int) -> some View {
         let on = section == item, count = item == .dictations ? dictation.history.count { $0.toCheck != nil } : 0
