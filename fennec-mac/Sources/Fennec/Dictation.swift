@@ -85,6 +85,10 @@ final class Dictation: ObservableObject {
     var inferenceOverride: ((Model, URL, String?) async throws -> Inference)?
     /// While set, the global shortcut records in this voice test or training-speech window instead of dictating.
     weak var shortcutOwner: VoiceTest?
+    /// The voice test or training speech window whose take holds the microphone, claimed before it asks for permission and
+    /// released when the take ends; only it stops capture, and nothing else starts one meanwhile. A dictation holds it
+    /// by its phase.
+    weak var captureOwner: VoiceTest?
     var combiningOverride: ((String, String, String) async throws -> Inference)?
     /// Every OpenRouter request that costs money: speech and combining.
     let openRouter = OpenRouterLimit()
@@ -106,9 +110,8 @@ final class Dictation: ObservableObject {
     /// Why each cloud model of this dictation failed, when it is a problem the panel names.
     private var causes: [String: Problem] = [:]
     private let defaults: UserDefaults
-    var enabled: Bool { !models.active.isEmpty }
-    var modelReady: Bool { !models.ready.isEmpty }
-    var modelStatus: String { models.ready.isEmpty ? "No enabled model is ready. Choose a model in Models." : "Ready" }
+    static let noneReady = "No enabled model is ready. Choose a model in Models."
+    var modelStatus: String { models.ready.isEmpty ? Self.noneReady : "Ready" }
     /// Why no model runs on a dictation in `language`: none is ready, or none in use hears it.
     private func noModel(_ language: String) -> String {
         models.ready.isEmpty ? modelStatus : "No model in use hears \(Language.name(language)). Turn one on in Models."
@@ -136,7 +139,7 @@ final class Dictation: ObservableObject {
     /// The speaker's languages: English, then the ones added in Settings, in the order added.
     var languages: [String] { [Language.english] + (defaults.stringArray(forKey: DefaultsKey.languages) ?? []) }
     /// What the dictation language can be; with English alone, English.
-    var languageChoices: [String] { Language.choices(languages, models: models.active) }
+    var languageChoices: [String] { Language.choices(languages) { models.active($0, speaker: languages) } }
     /// What the next dictation is heard as, kept between dictations and launches; a stored language that isn't a choice
     /// counts as English.
     var language: String {
@@ -148,33 +151,47 @@ final class Dictation: ObservableObject {
             announce("Dictation language, \(Language.name(newValue))")
         }
     }
-    /// The languages Settings can add: those a model in use hears that the speaker doesn't have yet, by name.
+    /// The languages Settings can add: those a cloud model in the catalog hears that the speaker doesn't have yet, by name,
+    /// but those written without spaces between words, which scoring can't rank.
     var addableLanguages: [String] {
-        Set(models.active.flatMap { $0.languages ?? [] }).subtracting(languages).sorted { Language.name($0) < Language.name($1) }
+        Set(models.catalog.filter(\.isCloud).flatMap { $0.languages ?? [] }).subtracting(languages).subtracting(Language.unspaced).sorted { Language.name($0) < Language.name($1) }
+    }
+    /// The models a dictation in `language` goes to: that language's that hear it, Mixed's those that hear every choice.
+    func models(for language: String) -> [Model] {
+        let choices = languageChoices.filter { $0 != Language.mixed }
+        return models.active(language, speaker: languages).filter { $0.hears(language, speaker: choices) }
     }
     func addLanguage(_ code: String) { setLanguages(languages.dropFirst() + [code]) }
-    func removeLanguage(_ code: String) { setLanguages(languages.dropFirst().filter { $0 != code }) }
+    /// Remove: its voice test closes (`languageRemoved`); its chosen models and takes are kept for when it is added again.
+    func removeLanguage(_ code: String) { setLanguages(languages.dropFirst().filter { $0 != code }); languageRemoved(code) }
+    var languageRemoved: (String) -> Void = { _ in }
     private func setLanguages(_ added: some Collection<String>) { objectWillChange.send(); defaults.set(Array(added), forKey: DefaultsKey.languages) }
-    /// Checks the saved OpenRouter key with OpenRouter, at launch and after it changes; without one, `key` is nil. A newer
-    /// check replaces an older one, whose answer is dropped, and the status is unknown until the newer one answers.
+    /// Checks the saved OpenRouter key with OpenRouter, at launch and after it changes; without one, `key` is nil and
+    /// `noKey` is set. A newer check replaces an older one, whose answer is dropped, and the status is unknown until the
+    /// newer one answers. The models the key can use are kept with its status, as Setup keeps them.
     func checkKey() {
         keyCheck?.cancel(); keyGeneration += 1
         let generation = keyGeneration, speech = Set(models.cloudSpeech)
         key = nil
+        let saved = (try? readKey("openrouter")) ?? nil
+        noKey = saved == nil
         keyCheck = Task {
-            guard let value = (try? readKey("openrouter")) ?? nil else { return }
-            let status = await (checkKeyOverride ?? { await OpenRouterKey.check($0, speech: speech).status })(value)
+            guard let value = saved else { return }
+            let check = await (checkKeyOverride ?? { await OpenRouterKey.check($0, speech: speech) })(value)
             guard !Task.isCancelled, generation == keyGeneration else { return }
-            key = status
+            if check.status != .rejected, check.status != .offline { defaults.set(check.models.sorted(), forKey: DefaultsKey.openRouterKeyModels) }
+            key = check.status
         }
     }
+    /// No OpenRouter key is saved: Add a key… is the fix.
+    @Published private(set) var noKey = false
     /// A check made elsewhere (Setup's Key step) of the key it just saved: it replaces any check still running.
-    func keyChecked(_ status: OpenRouterKey.Status) { keyCheck?.cancel(); keyGeneration += 1; key = status }
+    func keyChecked(_ status: OpenRouterKey.Status) { keyCheck?.cancel(); keyGeneration += 1; noKey = false; key = status }
     private var keyCheck: Task<Void, Never>?
     private var keyGeneration = 0
     /// Reads a key: the Keychain, or the tests' own.
     var readKey: (String) throws -> String? = Keys.get
-    var checkKeyOverride: ((String) async -> OpenRouterKey.Status)?
+    var checkKeyOverride: ((String) async -> OpenRouterKey.Check)?
     /// The key's problem, rejected or out of credit; nil when it has none.
     var keyProblem: OpenRouterKey.Status? { key == .rejected || key == .noCredit ? key : nil }
     /// New requests ask a key problem again; a 402 or 401 among them sets it back.
@@ -350,8 +367,15 @@ final class Dictation: ObservableObject {
         }
         let path = String(take.path.dropLast(4)) + ".processed.\(UUID().uuidString).wav"
         let raw = try store.url(for: take.path), destination = try store.url(for: path)
-        let audio = try await Task.detached(priority: live ? .userInitiated : .utility) { try AudioProcessor.process(raw: raw, destination: destination) }.value
-        let id = try store.addProcessed(recordingID: take.id, path: path, result: audio)
+        // A failure, or a take deleted while its audio was processed, leaves no file behind.
+        let audio: ProcessedAudio, id: Int64
+        do {
+            audio = try await Task.detached(priority: live ? .userInitiated : .utility) { try AudioProcessor.process(raw: raw, destination: destination) }.value
+            id = try store.addProcessed(recordingID: take.id, path: path, result: audio)
+        } catch {
+            for file in [destination, destination.appendingPathExtension("tmp")] { try? FileManager.default.removeItem(at: file) }
+            throw error
+        }
         return BatchInput(take: take, models: models, audio: destination, processedID: id, duration: audio.duration)
     }
     /// A Stop sends nothing more; the requests already sent are saved.
@@ -444,7 +468,9 @@ final class Dictation: ObservableObject {
         }
     }
     private func beginCapture() {
-        guard enabled, modelReady else { fail(modelStatus); return }
+        let heard = models(for: language)
+        guard heard.contains(where: models.isReady) else { fail(heard.isEmpty ? noModel(language) : Self.noneReady); return }
+        guard captureOwner == nil else { fail("Finish the voice test’s recording first."); return }
         message = ""; problem = nil; elapsed = 0; levels = [Double](repeating: -60, count: 129); phase = .starting
         let token = UUID(); captureToken = token
         Task {
@@ -519,10 +545,11 @@ final class Dictation: ObservableObject {
         recording = take; text = ""; message = ""; results = []
         showPanel?(nil); run(take)
     }
-    /// The models in use that hear the dictation's language, asked in it (spec › Languages); heard again, its other language.
+    /// The dictation language's models that hear it, asked in it (spec › Languages), Mixed's those that hear every choice;
+    /// heard again, its other language.
     private func run(_ take: Recording) {
         let again = hearing != nil, language = hearing?.language ?? take.language
-        let active = models.active.filter { $0.hears(language, speaker: languages) }
+        let active = models(for: language)
         guard !active.isEmpty else { fail(noModel(language)); return }
         let pipeline = UUID(); pipelineID = pipeline; inFlight.insert(pipeline); remaining[pipeline] = active.count
         phase = .transcribing; message = "Cutting pauses…"; results = []; problem = nil; causes = [:]; notHeardAgain = nil
@@ -703,6 +730,18 @@ final class Dictation: ObservableObject {
         let sent = await openRouter.send(live: true) { try await Combiner.run(method: method, instructions: instructions, input: input, key: key, http: HTTP(attempts: 1)) }
         guard let sent else { throw CancellationError() }
         return try sent.result.get()
+    }
+    /// The combining LLM that writes another language's voice test phrases: the one chosen in Models if the key can use it,
+    /// else Luna, else Haiku, as Setup keeps one; nil when the key can use neither. Before the key's first check, any.
+    var phraseWriter: (id: String, slug: String)? {
+        let allowed = Set(defaults.stringArray(forKey: DefaultsKey.openRouterKeyModels) ?? []), chosen = defaults.string(forKey: DefaultsKey.combining) ?? "openai"
+        return (Combiner.models.filter { $0.id == chosen } + Combiner.models).first { allowed.isEmpty || allowed.contains($0.slug) }.map { ($0.id, $0.slug) }
+    }
+    /// `phraseWriter` asked by itself; returns its answer and its OpenRouter ID.
+    func ask(instructions: String, input: String) async throws -> (answer: Inference, llm: String) {
+        guard let model = phraseWriter else { throw FennecError("This key can’t use Luna or Haiku.") }
+        if let combiningOverride { return (try await combiningOverride(model.id, instructions, input), model.slug) }
+        return (try await Combiner.run(method: model.id, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: Keys.get(model.id)), model.slug)
     }
     /// The transcripts for the LLM; a dictation not heard as English also names its language, or the speaker's languages
     /// for Mixed, and asks to keep every word as it was said (spec › Combining › Other languages).

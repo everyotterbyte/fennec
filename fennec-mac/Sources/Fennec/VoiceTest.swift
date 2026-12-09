@@ -8,6 +8,11 @@ import FennecKit
 /// from Results. Progress is saved after every phrase; closing the window
 /// finishes later.
 ///
+/// The voice test in another language is the same session on phrases the
+/// combining LLM wrote for it, once: its takes are in that language, asked in
+/// it, only the models that hear it are ranked, and Results chooses that
+/// language's cloud models (spec › Voice test in another language).
+///
 /// Record training speech is the same session over the bundled training
 /// sentences: each kept take becomes an approved For-training recording whose
 /// final text is the sentence, and nothing is evaluated. It adds Previous,
@@ -28,7 +33,8 @@ final class VoiceTest: ObservableObject {
     @Published private(set) var setID: String?
     @Published private(set) var kept: [String: String] = [:]
     @Published private(set) var index = 0
-    @Published private(set) var take = Take.idle { didSet { updateShortcut() } }
+    /// A take that ends gives up the microphone (`Dictation.captureOwner`).
+    @Published private(set) var take = Take.idle { didSet { updateShortcut(); if !recording, dictation.captureOwner === self { dictation.captureOwner = nil } } }
     @Published private(set) var levels = [Double](repeating: -60, count: 129)
     @Published private(set) var elapsed = 0.0
     @Published private(set) var info: WAVInfo?
@@ -45,7 +51,15 @@ final class VoiceTest: ObservableObject {
     /// Setup's live ranking of the kept phrases.
     let ranking = LiveRanking()
     let dictation: Dictation
-    let phrases: [TestPhrase]
+    /// The phrases; in another language, none until the combining LLM has written them.
+    @Published private(set) var phrases: [TestPhrase]
+    /// English's, or the language another voice test is in.
+    let language: String
+    /// Another language: its phrases are being written, or the LLM couldn't write them (Try again).
+    @Published private(set) var writing = false
+    @Published private(set) var notWritten = false
+    /// " in Bulgarian" for another language's voice test, in its titles; nothing for English's.
+    var inLanguage: String { language == Language.english ? "" : " in \(Language.name(language))" }
     let training: Bool
     /// The speech models a take goes to; Setup leaves out those the key can't use.
     var speechModels: () -> [Model]
@@ -79,19 +93,52 @@ final class VoiceTest: ObservableObject {
     /// Training speech: Record the skipped walks only the sentences without a kept take.
     private var skippedOnly = false
 
-    init(dictation: Dictation, defaults: UserDefaults = .standard, recorder: any AudioCapture = Recorder.capture(), training: Bool = false, phrases supplied: [TestPhrase]? = nil) throws {
-        self.dictation = dictation; self.defaults = defaults; self.recorder = recorder; self.training = training
+    init(dictation: Dictation, defaults: UserDefaults = .standard, recorder: any AudioCapture = Recorder.capture(), training: Bool = false, phrases supplied: [TestPhrase]? = nil,
+         language: String = Language.english) throws {
+        self.dictation = dictation; self.defaults = defaults; self.recorder = recorder; self.training = training; self.language = language
         speechModels = { [unowned dictation] in dictation.models.catalog.filter { $0.isCloud } }
-        if let supplied { phrases = supplied }
-        else {
-            guard let url = Bundle.module.url(forResource: training ? "training-set" : "test-set", withExtension: "json") else { throw FennecError("The \(training ? "training sentences" : "voice test phrases") are missing. Rebuild Fennec.") }
-            phrases = try TestPhrase.read(Data(contentsOf: url))
-        }
+        if language != Language.english {
+            // Another language's current set is its newest, with the phrases written for it.
+            let set = try dictation.store.newestRecordedSet(language: language)
+            phrases = try set.flatMap(dictation.store.recordedSetPhrases) ?? []
+            setID = set
+        } else if let supplied { phrases = supplied }
+        else { phrases = try Self.bundled(training ? "training-set" : "test-set") }
         // A set made with other phrases (an older bundled test set) is kept; a new one starts. Order doesn't count.
-        if !training, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet), try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
+        if !training, language == Language.english, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet),
+           try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
         reload()
         rankingObservation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         observation = dictation.$history.sink { [weak self] _ in DispatchQueue.main.async { training ? self?.reload() : self?.refreshResults() } }
+    }
+
+    static func bundled(_ name: String) throws -> [TestPhrase] {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json") else { throw FennecError("The \(name == "training-set" ? "training sentences" : "voice test phrases") are missing. Rebuild Fennec.") }
+        return try TestPhrase.read(Data(contentsOf: url))
+    }
+
+    // MARK: Another language's phrases (spec › Languages › Phrases)
+
+    /// The prompt that writes another language's phrases.
+    static let phrasesPrompt = "voice-test-phrases"
+    /// Another language's phrases, written once by the combining LLM from the bundled prompt, the language's name and
+    /// English's set, and kept in its test set with the LLM and prompt that wrote them. Nothing of the speaker's is sent.
+    func writePhrases() {
+        guard language != Language.english, phrases.isEmpty, !writing else { return }
+        writing = true; notWritten = false
+        Task {
+            defer { writing = false }
+            do {
+                let example = try Self.bundled("test-set")
+                let input = try JSONSerialization.data(withJSONObject: ["language": Language.name(language, in: Locale(identifier: "en")),
+                                                                        "example": JSONSerialization.jsonObject(with: JSONEncoder().encode(example))], options: [.sortedKeys])
+                let (answer, llm) = try await dictation.ask(instructions: Prompts.load(Self.phrasesPrompt, root: dictation.store.root), input: String(decoding: input, as: UTF8.self))
+                guard let written = TestPhrase.written(answer.text, example: example) else { notWritten = true; return }
+                setID = try dictation.store.createRecordedSet(name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: written,
+                                                             language: language, writtenBy: ["llm": llm, "prompt": Self.phrasesPrompt])
+                phrases = written; dictation.refreshHistory(); reload()
+            } catch { notWritten = true }
+        }
     }
 
     // MARK: Takes
@@ -102,14 +149,31 @@ final class VoiceTest: ObservableObject {
     var phrase: TestPhrase { phrases[index] }
 
     func startVoiceTest() {
+        guard !phrases.isEmpty else { return }
         do {
-            if setID == nil && !training {
+            if setID == nil && !training && language == Language.english {
                 let id = try dictation.store.createRecordedSet(name: "Voice test · \(Date().formatted(date: .abbreviated, time: .omitted))", phrases: phrases)
                 setID = id; defaults.set(id, forKey: DefaultsKey.onboardingTestSet); dictation.refreshHistory()
             }
             reload(); session = true; showingResults = false; message = ""
             if take == .idle { index = nextPending(after: -1) ?? 0 }
             evaluate()
+        } catch { message = error.localizedDescription }
+    }
+    /// Start over…: a new set with the same phrases becomes the current one (English's pointer moves to it), so the
+    /// ranking starts again, and the old set is deleted with its takes, their audio and answers.
+    func startOver() {
+        guard !training, let old = setID, !recording else { return }
+        do {
+            // The new set becomes current only once the old one is gone; if deleting fails, the old one stays current.
+            let id = try dictation.store.copyRecordedSet(old, name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))")
+            do { try dictation.store.deleteRecordedSet(old) } catch { try? dictation.store.deleteRecordedSet(id); throw error }
+            if language == Language.english { defaults.set(id, forKey: DefaultsKey.onboardingTestSet) }
+            setID = id
+            leaveReview(); current = nil; prior = nil; undoable = nil; message = ""; index = 0; finished = false
+            levels = [Double](repeating: -60, count: 129); elapsed = 0
+            audio = [:]; audioError = nil; timeouts = [:]; dropped = []; selectionEdited = false; selected = []
+            dictation.refreshHistory(); reload()
         } catch { message = error.localizedDescription }
     }
     func pause() {
@@ -124,12 +188,16 @@ final class VoiceTest: ObservableObject {
     }
     func record() {
         guard training || setID != nil, dictation.phase == .idle else { message = "Finish your dictation before recording \(training ? "training speech" : "the voice test")."; return }
+        // One take holds the microphone at a time, whichever window it is in.
+        guard dictation.captureOwner == nil || dictation.captureOwner === self else { message = "Finish the recording in the other window first."; return }
         if case .review = take {
             // Recording again keeps the take under review until the new one is done, so Cancel brings it back.
             prior = current.map { ($0, info) }
         } else { guard take == .idle else { return }; prior = nil }
         undoable = nil; note = nil; stopPlaying()
         let phrase = phrase
+        // Claimed before the permission is asked, so no other window starts a take meanwhile.
+        dictation.captureOwner = self
         current = nil; take = .starting; info = nil; message = ""; elapsed = 0; levels = [Double](repeating: -60, count: 129)
         let token = UUID(); self.token = token
         Task {
@@ -158,7 +226,7 @@ final class VoiceTest: ObservableObject {
         guard let id = current?.id else { token = UUID(); restorePrior(); return }
         token = UUID()
         do {
-            guard let info = try recorder.stop() else { try dictation.store.markCancelled(id); restorePrior(); return }
+            guard let info = try stopCapture() else { try dictation.store.markCancelled(id); restorePrior(); return }
             try dictation.store.finishRecording(id, info: info)
             // The new take replaces the one recorded again, which is rejected; its audio is kept.
             if let prior { try dictation.store.markCancelled(prior.take.id); self.prior = nil }
@@ -172,7 +240,7 @@ final class VoiceTest: ObservableObject {
         token = UUID()
         if let id = current?.id {
             do {
-                if let info = try recorder.stop() { try dictation.store.finishRecording(id, info: info, status: .cancelled) }
+                if let info = try stopCapture() { try dictation.store.finishRecording(id, info: info, status: .cancelled) }
                 try dictation.store.markCancelled(id)
             } catch { message = "\(error.localizedDescription) The audio is kept." }
         }
@@ -184,9 +252,11 @@ final class VoiceTest: ObservableObject {
     }
     private func captureFailed(_ reason: String) {
         token = UUID()
-        if let id = current?.id, let info = try? recorder.stop() { try? dictation.store.finishRecording(id, info: info, status: .cancelled, error: reason) }
+        if let id = current?.id, let info = try? stopCapture() { try? dictation.store.finishRecording(id, info: info, status: .cancelled, error: reason) }
         restorePrior(); message = reason
     }
+    /// Only the take that holds the microphone stops it.
+    private func stopCapture() throws -> WAVInfo? { dictation.captureOwner === self ? try recorder.stop() : nil }
     func keep() {
         guard case .review(let id) = take, !revisiting else { return }
         do {
@@ -379,13 +449,16 @@ final class VoiceTest: ObservableObject {
         do {
             let input = try await prepared(take)
             // Undo, Discard, a drop or a halt before a request goes: not sent.
-            if try await dictation.transcribe(models, input: input, deadline: deadline, wanted: { @MainActor [weak self] model in self.map { !$0.halted && $0.wanted(take, model) } ?? false },
+            if try await dictation.transcribe(models, input: input, deadline: deadline, language: language, wanted: { @MainActor [weak self] model in self.map { !$0.halted && $0.wanted(take, model) } ?? false },
                                               each: { transcript, _ in inFlight.remove("\(take.id) \(transcript.model)"); refreshResults() }) { halted = true }
-        } catch { audioError = error.localizedDescription; return }
+        } catch { if kept.values.contains(take.id) { audioError = error.localizedDescription }; return }
         countTimeouts(take)
         refreshResults()
     }
-    private func wanted(_ take: Recording, _ model: Model) -> Bool { kept.values.contains(take.id) && !dropped.contains(model.id) }
+    /// Still worth sending: its take kept, its model not dropped and one the current key can use.
+    private func wanted(_ take: Recording, _ model: Model) -> Bool {
+        kept.values.contains(take.id) && !dropped.contains(model.id) && rankingModels.contains { $0.id == model.id }
+    }
     /// A take's audio, prepared once for all its requests; a failure is forgotten, so Try again prepares it again.
     private func prepared(_ take: Recording) async throws -> Dictation.BatchInput {
         let task = audio[take.id] ?? Task { try await dictation.prepare(take) }
@@ -413,8 +486,9 @@ final class VoiceTest: ObservableObject {
     var unscored: Int { ranking.unscored }
     /// Kept phrases not in the ranking yet, oldest first: how much of each has every model's answer.
     var queue: [LiveRanking.Pending] { ranking.queue }
+    /// The cloud models the key can use that hear the test's language.
     var rankingModels: [Model] {
-        speechModels().filter { dictation.models.isReady($0) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        speechModels().filter { dictation.models.isReady($0) && $0.hears(language) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     func refreshResults() {
         spent = (setID.flatMap { try? dictation.store.cost(set: $0) }) ?? 0
@@ -452,11 +526,13 @@ final class VoiceTest: ObservableObject {
         selectionEdited = true
         if on { selected.insert(id) } else { selected.remove(id) }
     }
-    /// Turns on exactly the selected cloud models; local and fine-tuned choices are unchanged.
+    /// Turns on exactly the selected cloud models; local and fine-tuned choices are unchanged. Another language's are
+    /// that language's cloud models.
     /// False, with the reason in `message`, when a selected model could not come on.
     @discardableResult func applySelection() -> Bool {
         selectionEdited = true
         selected.subtract(dropped)
+        guard language == Language.english else { dictation.models.useCloud(selected, for: language); return true }
         let off = dictation.models.useCloud(selected)
         message = off.isEmpty ? "" : "Not turned on, because a working key is missing in Cloud: \(ListFormatter.localizedString(byJoining: off))."
         return off.isEmpty
