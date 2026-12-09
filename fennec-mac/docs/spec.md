@@ -237,8 +237,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      top 4 so far replace the points. **Start over…** beside Continue asks
      "Start the voice test over?" in a sheet whose default is **Cancel**;
      **Start over** begins a new test set with the same phrases, which becomes
-     the current one, and opens the introduction afresh. The earlier set keeps
-     its takes and answers; an open take is set aside as cancelled.
+     the current one, and opens the introduction afresh. The earlier set is
+     deleted with its takes, their audio and the models' answers.
    - **Recording:** the title is "Phrase N" and the aside "N kept · 50 at
      most". On the left, the phrase card, Ruby (72 pt) beside the waveform, a
      state line, the buttons and the microphone pop-up. The buttons keep their

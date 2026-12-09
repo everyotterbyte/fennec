@@ -160,16 +160,16 @@ final class VoiceTest: ObservableObject {
         } catch { message = error.localizedDescription }
     }
     /// Start over…: a new set with the same phrases becomes the current one (English's pointer moves to it), so the
-    /// ranking starts again. The old set keeps its takes and answers; an open take is set aside as cancelled.
+    /// ranking starts again, and the old set is deleted with its takes, their audio and answers.
     func startOver() {
         guard !training, let old = setID, !recording else { return }
         do {
-            if case .review(let id) = take { try dictation.store.markCancelled(id) }
             let id = try dictation.store.copyRecordedSet(old, name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))")
             if language == Language.english { defaults.set(id, forKey: DefaultsKey.onboardingTestSet) }
             setID = id
             leaveReview(); current = nil; prior = nil; undoable = nil; message = ""; index = 0; finished = false
             queued = []; audio = [:]; audioError = nil; timeouts = [:]; dropped = []; selectionEdited = false; selected = []
+            try dictation.store.deleteRecordedSet(old)
             dictation.refreshHistory(); reload()
         } catch { message = error.localizedDescription }
     }
@@ -451,7 +451,7 @@ final class VoiceTest: ObservableObject {
                 // Undo, Discard or a drop while the audio was prepared: not sent.
                 guard wanted(take, model) else { continue }
                 _ = try await dictation.transcribe(model, input: input, deadline: deadline, language: language)
-            } catch { audioError = error.localizedDescription; continue }
+            } catch { if wanted(take, model) { audioError = error.localizedDescription }; continue }
             countTimeouts(take)
             refreshResults()
         }

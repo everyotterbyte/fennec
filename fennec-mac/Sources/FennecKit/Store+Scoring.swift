@@ -57,7 +57,7 @@ extension Store {
     }
 
     /// Start over: a new set with the same manifest (phrases, language, writtenBy) but its own ID, name and date, so it is
-    /// the newest of its language. The old set keeps its takes.
+    /// the newest of its language.
     public func copyRecordedSet(_ set: String, name: String) throws -> String {
         guard let manifest = try query("SELECT manifest FROM accuracy_sets WHERE id = ?", [.text(set)], row: { Self.string($0, 0) }).first,
               var object = try JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any],
@@ -67,6 +67,12 @@ extension Store {
         try run("INSERT INTO accuracy_sets VALUES (?, ?, ?)", [.text(id), .text(name),
                 .text(String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self))])
         return id
+    }
+
+    /// Start over: a recorded set, its takes, their audio and their answers are deleted.
+    public func deleteRecordedSet(_ set: String) throws {
+        try deleteConfirmed(Set(query("SELECT recording_id FROM accuracy_items WHERE set_id = ?", [.text(set)]) { Self.string($0, 0) }))
+        try run("DELETE FROM accuracy_sets WHERE id = ?", [.text(set)])
     }
 
     public func beginTestTake(set: String, phrase: TestPhrase, microphone: Microphone) throws -> Recording {

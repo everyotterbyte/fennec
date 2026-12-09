@@ -200,7 +200,7 @@ private struct VoiceIntroduction: View {
         .sheet(isPresented: $startingOver) {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 Text("Start the voice test over?").font(.cardTitle).accessibilityAddTraits(.isHeader)
-                Text("The \(voiceTest.keptCount == 1 ? "phrase" : "\(voiceTest.keptCount) phrases") you kept will no longer count.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+                Text("The \(voiceTest.keptCount == 1 ? "phrase" : "\(voiceTest.keptCount) phrases") you kept will be deleted.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Spacing.s) {
                     Spacer()
                     Button("Start over") { startingOver = false; voiceTest.startOver() }.buttonStyle(FennecButtonStyle())

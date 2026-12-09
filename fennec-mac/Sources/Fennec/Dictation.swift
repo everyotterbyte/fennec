@@ -360,7 +360,9 @@ final class Dictation: ObservableObject {
         let path = String(take.path.dropLast(4)) + ".processed.\(UUID().uuidString).wav"
         let raw = try store.url(for: take.path), destination = try store.url(for: path)
         let audio = try await Task.detached(priority: live ? .userInitiated : .utility) { try AudioProcessor.process(raw: raw, destination: destination) }.value
-        let id = try store.addProcessed(recordingID: take.id, path: path, result: audio)
+        // A take deleted while its audio was processed leaves no file behind.
+        let id: Int64
+        do { id = try store.addProcessed(recordingID: take.id, path: path, result: audio) } catch { try? FileManager.default.removeItem(at: destination); throw error }
         return BatchInput(take: take, models: models, audio: destination, processedID: id, duration: audio.duration)
     }
     private func backfillModelQueue(_ model: Model, inputs: [BatchInput]) async throws {
