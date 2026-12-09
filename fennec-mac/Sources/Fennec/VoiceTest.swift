@@ -164,12 +164,14 @@ final class VoiceTest: ObservableObject {
     func startOver() {
         guard !training, let old = setID, !recording else { return }
         do {
+            // The new set becomes current only once the old one is gone; if deleting fails, the old one stays current.
             let id = try dictation.store.copyRecordedSet(old, name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))")
+            do { try dictation.store.deleteRecordedSet(old) } catch { try? dictation.store.deleteRecordedSet(id); throw error }
             if language == Language.english { defaults.set(id, forKey: DefaultsKey.onboardingTestSet) }
             setID = id
             leaveReview(); current = nil; prior = nil; undoable = nil; message = ""; index = 0; finished = false
+            levels = [Double](repeating: -60, count: 129); elapsed = 0
             queued = []; audio = [:]; audioError = nil; timeouts = [:]; dropped = []; selectionEdited = false; selected = []
-            try dictation.store.deleteRecordedSet(old)
             dictation.refreshHistory(); reload()
         } catch { message = error.localizedDescription }
     }

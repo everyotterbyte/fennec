@@ -1379,7 +1379,8 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   manifest. Another language's manifest names its `language`; one without
   is English's. English's current set is the one its pointer names, as
   before; another language's is its newest set, whose manifest also keeps
-  the LLM and prompt that wrote its phrases. Earlier sets are kept.
+  the LLM and prompt that wrote its phrases. Earlier sets are kept, except
+  the one Start over replaces, which is deleted with its takes.
 - `accuracy_items`: recording, set, source ID, exact reference and category.
   The set's manifest has `kind: "fennec-recorded-test-set"` and the
   phrases; each take's source ID is `<phrase ID>/<recording ID>` and its

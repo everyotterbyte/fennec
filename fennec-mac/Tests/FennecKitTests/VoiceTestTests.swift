@@ -72,7 +72,7 @@ import Testing
     // Requests still in flight for the old takes leave nothing behind.
     try await wait { !f.voiceTest.evaluating && !f.app.backfilling }
     let folder = f.root.appendingPathComponent("recordings").path
-    #expect(((try? FileManager.default.subpathsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".wav") } == [])
+    #expect(try FileManager.default.subpathsOfDirectory(atPath: folder).filter { $0.hasSuffix(".wav") || $0.hasSuffix(".wav.tmp") } == [])
     // Opening the window again resumes the new set.
     #expect(try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), phrases: phrases).setID == new)
 }
