@@ -8,6 +8,8 @@ final class Models: ObservableObject {
     @Published var states: [String: String] = [:]
     @Published var progress: [String: Double] = [:]
     @Published var enabled: Set<String>
+    /// Each other language's cloud models, as its voice test chose them, by language (spec › Languages).
+    @Published private(set) var chosen: [String: [String]]
     @Published var packages: [(ModelPackage, URL)] = []
     @Published var notice = ""
     /// The OpenRouter IDs of the cloud speech models: what a key must reach.
@@ -37,6 +39,7 @@ final class Models: ObservableObject {
         let entries = try Self.bundled(supplied)
         builtins = entries; catalog = entries; self.defaults = defaults; self.root = root.appendingPathComponent("models")
         enabled = Set(defaults.stringArray(forKey: DefaultsKey.enabledModels) ?? [])
+        chosen = defaults.dictionary(forKey: DefaultsKey.languageModels) as? [String: [String]] ?? [:]
         let previous = enabled
         for (old, current) in ["assemblyai:universal-3-5-pro": "openrouter:assemblyai/universal-3-5-pro", "mistral:voxtral-small": "openrouter:mistralai/voxtral-small-24b-2507-stt", "elevenlabs:scribe-v2": "openrouter:elevenlabs/scribe-v2"] where entries.contains(where: { $0.id == current }) {
             if enabled.remove(old) != nil { enabled.insert(current) }
@@ -55,6 +58,18 @@ final class Models: ObservableObject {
         if prepareAtLaunch { Task { appleInstalled = await apple.assetsInstalled() } }
     }
     var active: [Model] { catalog.filter { enabled.contains($0.id) } }
+    /// A language's models (spec › Languages): the local ones and the speaker's own in use, and its cloud models: English's
+    /// in use, another's as its voice test chose them that are still in the catalog, or English's until then or when none is
+    /// left. Mixed's are every one of the `speaker`'s languages'.
+    func active(_ language: String, speaker: [String]) -> [Model] {
+        if language == Language.mixed {
+            let ids = Set(speaker.flatMap { active($0, speaker: speaker).map(\.id) })
+            return catalog.filter { ids.contains($0.id) }
+        }
+        let cloud = Set(chosen[language] ?? []).intersection(catalog.filter(\.isCloud).map(\.id))
+        guard !cloud.isEmpty else { return active }
+        return catalog.filter { $0.isCloud ? cloud.contains($0.id) : enabled.contains($0.id) }
+    }
     var ready: [Model] { active.filter { states[$0.id] == "Ready" } }
     var memory: Int64 { active.filter { $0.isLocal }.reduce(0) { $0 + ($1.memory ?? 0) } }
     /// The speaker's own models' packages, by catalog ID.
@@ -97,6 +112,11 @@ final class Models: ObservableObject {
     @discardableResult func useCloud(_ selected: Set<String>) -> [String] {
         for model in catalog where model.isCloud && selected.contains(model.id) != enabled.contains(model.id) { setEnabled(model, selected.contains(model.id)) }
         return catalog.filter { selected.contains($0.id) && !enabled.contains($0.id) }.map(\.name)
+    }
+    /// Use these models for Bulgarian: exactly the `selected` cloud models are `language`'s; English's and the rest never change.
+    func useCloud(_ selected: Set<String>, for language: String) {
+        chosen[language] = catalog.filter { $0.isCloud && selected.contains($0.id) }.map(\.id)
+        defaults.set(chosen, forKey: DefaultsKey.languageModels)
     }
     func setEnabled(_ model: Model, _ on: Bool) {
         if on {

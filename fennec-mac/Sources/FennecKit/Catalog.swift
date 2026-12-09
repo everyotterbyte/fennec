@@ -84,17 +84,21 @@ public struct Model: Codable, Identifiable, Sendable, Hashable {
 /// A dictation's language (spec › Languages): an ISO 639-1 code, or Mixed.
 public enum Language {
     public static let english = "en", mixed = "mixed"
+    /// The catalog's languages written without spaces between words, which scoring can't rank: Japanese, Chinese, Thai,
+    /// Lao, Khmer, Burmese and Tibetan. Settings doesn't offer them, and they have no voice test.
+    public static let unspaced: Set<String> = ["ja", "zh", "th", "lo", "km", "my", "bo"]
     /// Its name in the Mac's language, or in `locale`'s.
     public static func name(_ code: String, in locale: Locale = .current) -> String {
         code == mixed ? "Mixed" : locale.localizedString(forLanguageCode: code).map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? code
     }
     /// Its two-letter code as the panel shows it (EN, BG), or Mixed.
     public static func code(_ code: String) -> String { code == mixed ? "Mixed" : code.uppercased() }
-    /// The speaker's languages a model in use hears, then Mixed when a model in use hears them all and can be sent none; with
-    /// English alone, English.
-    public static func choices(_ speaker: [String], models: [Model]) -> [String] {
+    /// The speaker's languages one of its `models` hears, then Mixed when there are two or more and one of Mixed's models
+    /// hears them all and can be sent none; with English alone, English.
+    public static func choices(_ speaker: [String], models: (String) -> [Model]) -> [String] {
         guard speaker.count > 1 else { return [english] }
-        return (speaker + [mixed]).filter { language in models.contains { $0.hears(language, speaker: speaker) } }
+        let heard = speaker.filter { language in models(language).contains { $0.hears(language) } }
+        return heard.count > 1 && models(mixed).contains(where: { $0.hears(mixed, speaker: heard) }) ? heard + [mixed] : heard
     }
     /// What a model is asked for a dictation in `language`: that language, or none for Mixed.
     public static func asked(_ language: String) -> String? { language == mixed ? nil : language }

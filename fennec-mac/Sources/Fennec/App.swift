@@ -71,6 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var training: VoiceTest?
     private var tuneWindow: NSWindow?
     private var tune: Tune?
+    /// The voice test in each other language, its window and session kept for as long as Fennec runs.
+    private var voiceTests: [String: (window: NSWindow, test: VoiceTest)] = [:]
     private var train: Train?
     private var observation: AnyCancellable?
     private var panelFrame: CGRect?
@@ -112,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.button?.toolTip = "Fennec · \(GlobalShortcut.label) to dictate"
         dictation.showPanel = { [weak self] frame in self?.showPanel(frame: frame) }
         dictation.hidePanel = { [weak self] in self?.hidePanel() }
+        dictation.languageRemoved = { [weak self] in self?.voiceTests[$0]?.window.close() }
         observation = dictation.objectWillChange.sink { [weak self] in
             DispatchQueue.main.async { self?.updateStatus(); self?.resizePanel() }
         }
@@ -283,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .setup: openSetup()
         case .setupAgain: openSetup(again: true)
         case .recordTraining: openTraining()
+        case .voiceTest(let language): openVoiceTest(language)
         case .collect: train?.collect(); train?.showCard = true; openLibrary(section: .training)
         case .download:
             if let id = dictation.serverSession.ready?.id, let model = train?.models.first(where: { $0.id == id }) { train?.choose(model) }
@@ -348,6 +352,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         trainingWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
+    /// The voice test in another language, from Settings: it ranks the speech models the key can use that hear it, and
+    /// opens where it was. The shortcut records in it only while its window is focused or a take is recording.
+    private func openVoiceTest(_ language: String) {
+        guard !Language.unspaced.contains(language) else { return }
+        if voiceTests[language] == nil {
+            do {
+                let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language)
+                test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
+                let close: () -> Void = { [weak self] in self?.voiceTests[language]?.window.close() }
+                let window = focusedWindow(title: "Voice test" + test.inLanguage, content: VoiceTestStep(voiceTest: test, dictation: dictation, close: close),
+                                           focused: { [weak test] in test?.active = $0 }, closed: { [weak test] in test?.close() })
+                voiceTests[language] = (window, test)
+            } catch {
+                let alert = NSAlert(); alert.messageText = "The voice test could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
+            }
+        }
+        voiceTests[language]?.test.refreshResults()
+        voiceTests[language]?.window.makeKeyAndOrderFront(nil); NSApp.activate()
     }
     /// Tune, one for as long as Fennec runs: closing its window while it compares pauses it, and it opens where it was.
     private func openTune() {
@@ -458,7 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard dictation != nil else { return .terminateNow }
-        setupVoiceTest?.close(); training?.close(); tune?.pause()
+        setupVoiceTest?.close(); training?.close(); tune?.pause(); voiceTests.values.forEach { $0.test.close() }
         if dictation.approving { return .terminateCancel }
         if dictation.phase != .idle {
             dictation.cancel()
@@ -488,8 +511,8 @@ private final class DictationPanel: NSPanel {
 @MainActor enum Navigate {
     /// A section of the Fennec window (To check is Dictations' filter, Keys a group of Settings), Tune, Setup (`setupAgain`
     /// from its first step), Record training speech, Training after Collect now (`collect`) or after starting the ready
-    /// model's download (`download`), or the explainer, How Fennec works.
-    enum Destination { case home, dictations, toCheck, models, training, service, settings, keys, tune, setup, setupAgain, recordTraining, collect, download, explainer }
+    /// model's download (`download`), the explainer, How Fennec works, or the voice test in another language.
+    enum Destination: Hashable { case home, dictations, toCheck, models, training, service, settings, keys, tune, setup, setupAgain, recordTraining, collect, download, explainer, voiceTest(String) }
     /// Opens the destination's window and brings Fennec forward.
     static func to(_ destination: Destination) { (NSApp?.delegate as? AppDelegate)?.open(destination) }
     /// Shows a section in the Fennec window, if it is there, without opening or raising it.
@@ -516,6 +539,8 @@ enum DefaultsKey {
     static let nightlyUpdates = "nightlyUpdates"
     /// The speaker's languages besides English, in the order added, and the dictation language (spec › Languages).
     static let languages = "languages", dictationLanguage = "dictationLanguage"
+    /// Each other language's cloud models, once its voice test chose them: language code → model IDs.
+    static let languageModels = "languageModels"
 }
 
 /// Sparkle's gentle reminders: Fennec has no Dock icon, so a scheduled update shows at once only in focus, otherwise as Update Fennec… in the menu.

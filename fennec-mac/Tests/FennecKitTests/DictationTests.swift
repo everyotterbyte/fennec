@@ -397,10 +397,10 @@ import Testing
     var saved = "old", older: CheckedContinuation<Void, Never>?, olderAnswered = false
     f.app.readKey = { _ in saved }
     f.app.checkKeyOverride = { key in
-        guard key == "old" else { return .works(left: 5) }
+        guard key == "old" else { return .init(status: .works(left: 5)) }
         await withCheckedContinuation { older = $0 }
         olderAnswered = true
-        return .rejected
+        return .init(status: .rejected)
     }
     f.app.checkKey()
     try await wait { older != nil }

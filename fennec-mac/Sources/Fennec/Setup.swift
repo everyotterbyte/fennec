@@ -86,8 +86,9 @@ final class Setup: ObservableObject {
         return catalog.filter { $0.isCloud && (allowed.isEmpty || allowed.contains($0.model ?? "")) }
     }
     /// The voice test's estimate: the duration prices of those models for 20 phrases of 5 to 10 seconds after pauses are cut.
-    var voiceTestCost: (low: Double, high: Double, tokenPriced: [String]) {
-        let models = speechModels, perMinute = models.reduce(0) { $0 + ($1.pricePerMinute ?? 0) }
+    var voiceTestCost: (low: Double, high: Double, tokenPriced: [String]) { Self.voiceTestCost(speechModels) }
+    static func voiceTestCost(_ models: [Model]) -> (low: Double, high: Double, tokenPriced: [String]) {
+        let perMinute = models.reduce(0) { $0 + ($1.pricePerMinute ?? 0) }
         return (perMinute * 20 * 5 / 60, perMinute * 20 * 10 / 60, models.filter { $0.pricePerMinute == nil }.map(\.name))
     }
 

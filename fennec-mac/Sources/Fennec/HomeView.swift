@@ -153,7 +153,7 @@ struct HomeView: View {
         scores = (try? store.scores(models: active, sets: [TestSet.dictationsID], since: since)) ?? [:]
         phrases = nil
         // A new install: the test set it recorded in Setup.
-        if scores.values.allSatisfy({ $0.count == 0 }), let set = (try? store.testSets())?.first(where: { $0.id != TestSet.dictationsID && $0.count > 0 }) {
+        if scores.values.allSatisfy({ $0.count == 0 }), let set = TestSet.newInstall((try? store.testSets()) ?? []) {
             scores = (try? store.scores(models: active, sets: [set.id])) ?? [:]
             phrases = scores.values.first?.count
         }
