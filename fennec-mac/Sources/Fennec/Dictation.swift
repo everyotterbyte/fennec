@@ -25,6 +25,8 @@ final class Dictation: ObservableObject {
     /// The OpenRouter key as its last check or dictation found it: nil before either; `.rejected` and `.noCredit` are problems.
     @Published var key: OpenRouterKey.Status?
     @Published private(set) var suggestions = Suggestions(recordings: [])
+    /// Every tune (spec › Tuning), the unfinished first, then newest first.
+    @Published private(set) var tunes: [TuneRecord] = []
     /// When Fennec server deletes a session with fixes or models not yet in Fennec, from a day before (Train sets it).
     @Published var serverExpiring: Date?
     /// The active session on Fennec server, for Home's suggestions (Train sets it).
@@ -205,14 +207,18 @@ final class Dictation: ObservableObject {
     /// New requests ask a key problem again; a 402 or 401 among them sets it back.
     func askKeyAgain() { if keyProblem != nil { key = .works(left: nil) } }
     func refreshHistory() { do { try loadHistory() } catch { message = error.localizedDescription } }
-    private func loadHistory() throws { history = try store.recordings(); historicalNames = try store.knownModels(); updateSuggestions() }
+    private func loadHistory() throws { history = try store.recordings(); historicalNames = try store.knownModels(); tunes = try store.tunes(); updateSuggestions() }
+    /// A tune started, compared, finished or was used.
+    func refreshTunes() { do { tunes = try store.tunes(); updateSuggestions() } catch { message = error.localizedDescription } }
     /// Home's next card, the menu's line and the notification. `packages` and `enabled` are passed while they change.
     private func updateSuggestions(_ packages: [(ModelPackage, URL)]? = nil, _ enabled: Set<String>? = nil) {
         let own = (packages ?? models.packages).map { manifest, directory in
             let id = "imported:" + directory.lastPathComponent
             return Suggestions.Own(id: id, name: manifest.name, createdAt: manifest.created_at, on: (enabled ?? models.enabled).contains(id))
         }
-        let tune = [defaults.string(forKey: DefaultsKey.tunedAt), defaults.string(forKey: DefaultsKey.tuneNotNow)].compactMap(\.self).max()
+        // Counted from Setup, Not now or the last finished tune on past dictations, used or not.
+        let tuned = tunes.filter { $0.source == .dictations }.compactMap(\.finishedAt).max()
+        let tune = [defaults.string(forKey: DefaultsKey.tunedAt), defaults.string(forKey: DefaultsKey.tuneNotNow), tuned].compactMap(\.self).max()
         let next = Suggestions(recordings: history, own: own, postponed: .init(tune: tune, train: defaults.string(forKey: DefaultsKey.trainNotNow), turnOn: defaults.string(forKey: DefaultsKey.turnOnNotNow),
                                                                               download: defaults.string(forKey: DefaultsKey.downloadNotNow)), session: serverSession)
         if next != suggestions { suggestions = next }
@@ -229,7 +235,7 @@ final class Dictation: ObservableObject {
         }
         updateSuggestions()
     }
-    /// Tune (or Setup) compared the models: the next Tune is 20 dictations from now.
+    /// Setup compared the models: the next Tune is 20 dictations from now.
     func tuned() { defaults.set(ISO8601DateFormatter().string(from: Date()), forKey: DefaultsKey.tunedAt); updateSuggestions() }
 
     struct BatchPlan: Sendable {

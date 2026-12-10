@@ -50,6 +50,8 @@ final class VoiceTest: ObservableObject {
     @Published private(set) var note: String?
     /// Setup's live ranking of the kept phrases.
     let ranking = LiveRanking()
+    /// The tune this voice test is (spec › Tuning), from its first kept take until Use these models.
+    private(set) var tuneID: String?
     let dictation: Dictation
     /// The phrases; in another language, none until the combining LLM has written them.
     @Published private(set) var phrases: [TestPhrase]
@@ -107,6 +109,7 @@ final class VoiceTest: ObservableObject {
         // A set made with other phrases (an older bundled test set) is kept; a new one starts. Order doesn't count.
         if !training, language == Language.english, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet),
            try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
+        if !training, let setID { tuneID = (try? dictation.store.tunes())?.first { !$0.finished && $0.set == setID }?.id }
         reload()
         rankingObservation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         observation = dictation.$history.sink { [weak self] _ in DispatchQueue.main.async { training ? self?.reload() : self?.refreshResults() } }
@@ -169,6 +172,7 @@ final class VoiceTest: ObservableObject {
             let id = try dictation.store.copyRecordedSet(old, name: "Voice test\(inLanguage) · \(Date().formatted(date: .abbreviated, time: .omitted))")
             do { try dictation.store.deleteRecordedSet(old) } catch { try? dictation.store.deleteRecordedSet(id); throw error }
             if language == Language.english { defaults.set(id, forKey: DefaultsKey.onboardingTestSet) }
+            if let tuneID { try dictation.store.removeTune(tuneID); self.tuneID = nil; dictation.refreshTunes() }
             setID = id
             leaveReview(); current = nil; prior = nil; undoable = nil; message = ""; index = 0; finished = false
             levels = [Double](repeating: -60, count: 129); elapsed = 0
@@ -329,6 +333,7 @@ final class VoiceTest: ObservableObject {
     private func reload() {
         guard training else {
             kept = (setID.flatMap { try? dictation.store.keptTestTakes(set: $0) }) ?? [:]
+            syncTune()
             return refreshResults()
         }
         // A sentence is kept in this round once it has more kept takes than the round's number: the least-read sentence's
@@ -338,6 +343,15 @@ final class VoiceTest: ObservableObject {
         defaults.set(round, forKey: DefaultsKey.trainingRound)
         let current = Dictionary(uniqueKeysWithValues: phrases.filter { (counts[$0.text] ?? 0) > round }.map { ($0.id, newest[$0.text]!) })
         if current != kept { kept = current }
+    }
+    /// The tune's items are the kept takes; the first kept take starts it.
+    private func syncTune() {
+        guard let setID, tuneID != nil || !kept.isEmpty else { return }
+        do {
+            if tuneID == nil { tuneID = try dictation.store.createTune(language: language, source: .voiceTest, set: setID, models: rankingModels.map(\.id)) }
+            if let tuneID { try dictation.store.setTuneItems(tuneID, recordings: Array(kept.values)) }
+            dictation.refreshTunes()
+        } catch { message = error.localizedDescription }
     }
     private func updateShortcut() {
         let wants = recording || active && session && !showingResults
@@ -529,12 +543,30 @@ final class VoiceTest: ObservableObject {
     /// Turns on exactly the selected cloud models; local and fine-tuned choices are unchanged. Another language's are
     /// that language's cloud models.
     /// False, with the reason in `message`, when a selected model could not come on.
+    /// The tune finishes as used, with its Results and the models in use before.
     @discardableResult func applySelection() -> Bool {
         selectionEdited = true
         selected.subtract(dropped)
-        guard language == Language.english else { dictation.models.useCloud(selected, for: language); return true }
-        let off = dictation.models.useCloud(selected)
-        message = off.isEmpty ? "" : "Not turned on, because a working key is missing in Cloud: \(ListFormatter.localizedString(byJoining: off))."
-        return off.isEmpty
+        let before = inUse
+        if language == Language.english {
+            let off = dictation.models.useCloud(selected)
+            message = off.isEmpty ? "" : "Not turned on, because a working key is missing in Cloud: \(ListFormatter.localizedString(byJoining: off))."
+            guard off.isEmpty else { return false }
+        } else { dictation.models.useCloud(selected, for: language) }
+        endTune(before: before, used: true)
+        return true
+    }
+    /// The cloud models in use for the test's language.
+    var inUse: [String] { dictation.models.active(language, speaker: dictation.languages).filter(\.isCloud).map(\.id).sorted() }
+    /// Finishes the tune with the ranking so far, as used or not; before 10 phrases one not used is removed.
+    func endTune(before: [String]? = nil, used: Bool) {
+        guard let tuneID else { return }
+        do {
+            if used || standing.canStop {
+                try dictation.store.finishTune(tuneID, standing: standing, inUse: before ?? inUse)
+                if used { try dictation.store.useTune(tuneID) }
+            } else { try dictation.store.removeTune(tuneID) }
+            self.tuneID = nil; dictation.refreshTunes()
+        } catch { message = error.localizedDescription }
     }
 }

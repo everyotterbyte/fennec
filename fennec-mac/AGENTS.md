@@ -39,6 +39,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     changes (the web's fix wins) and their confirmations, the models
     collected and the ones the speaker chose to download, the sessions'
     cards, and the migration of an earlier build's questions.
+    `Store+Tunes.swift`, the tunes (spec › Tuning): each one's language,
+    source, models, what it compared and, once finished, its Results.
   - `Server.swift`: Fennec server's API client (`ServerClient`), the
     HTTPS-or-this-Mac rule (`ServerAddress`), the session's manifest
     (`SessionManifest`) and resumable, checksummed model downloads

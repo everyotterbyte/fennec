@@ -231,7 +231,7 @@ private struct TuneResults: View {
                      aside: settled ? count.prefix(1).uppercased() + count.dropFirst() : "Compared enough? \(standing.word) · \(count)",
                      back: "Compare more dictations", backDisabled: !tune.canCompareMore, onBack: tune.compareMore,
                      primary: unchanged ? "Done" : "Use these models", primaryDisabled: chosen == 0,
-                     extra: unchanged ? nil : AnyView(keyButton("Cancel", "Esc", shortcut: .cancelAction, action: tune.cancel)),
+                     extra: unchanged ? nil : AnyView(keyButton("Not now", "Esc", shortcut: .cancelAction, action: tune.cancel)),
                      onPrimary: use) {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 ResultsTable(standing: standing, dictation: dictation, selected: $tune.selected, inUse: inUse, topHelp: Tune.topHelp, failed: tune.gaveUp?.models ?? [])

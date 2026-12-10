@@ -66,6 +66,8 @@ import Testing
     #expect(new != old && f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == new)
     #expect(f.voiceTest.keptCount == 0 && f.voiceTest.take == .idle && f.voiceTest.index == 0)
     #expect(try f.store.recordedSetPhrases(new) == phrases)
+    // Its unfinished tune goes with it.
+    #expect(f.app.tunes.isEmpty)
     // The old set is gone with its takes, the open one too, and their audio.
     #expect(try f.store.testSets().allSatisfy { $0.id != old })
     #expect(try f.store.recordings(includeTestSets: true).isEmpty)
@@ -117,9 +119,15 @@ import Testing
     try await wait { !f.voiceTest.evaluating && !f.app.backfilling }
     #expect(f.attempts["flaky"] == 6 && f.attempts["best"] == 3)
 
+    // The voice test is a tune from its first kept take; its items are the kept takes.
+    let tune = try #require(f.app.tunes.first)
+    #expect(f.app.tunes.count == 1 && tune.source == .voiceTest && tune.set == f.voiceTest.setID && !tune.finished && tune.compared == 3)
     f.voiceTest.setSelected("best", true); f.voiceTest.setSelected("twin", true)
     f.voiceTest.applySelection()
     #expect(f.app.models.enabled == ["best", "twin"])
+    // Use these models finishes it as used, against the models in use before.
+    let used = try #require(f.app.tunes.first)
+    #expect(used.finished && used.usedAt != nil && used.inUse.isEmpty && used.standing?.phrases == 3)
     // An empty cloud choice (local models only) is kept as well.
     f.voiceTest.setSelected("best", false); f.voiceTest.setSelected("twin", false)
     f.voiceTest.applySelection()
