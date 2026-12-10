@@ -30,10 +30,19 @@ import Testing
     #expect(compared >= VoiceRanking.minimum && tune.stopped != nil)
     #expect(f.attempts["best"] == compared && f.attempts["flaky"] == compared && f.attempts["bad"] == nil && f.attempts["twin"] == nil)
     #expect(tune.gaveUp?.models == ["flaky"])
-    // Use these models turns on exactly the ticked cloud models and records the Tune.
+    // Results finish the tune: what it compared, the models in use then and its recommendation, for its card.
+    let record = try #require(f.app.tunes.first)
+    #expect(f.app.tunes.count == 1 && record.finished && record.source == .dictations && record.language == Language.english)
+    #expect(record.compared == compared && record.inUse == ["twin"] && record.standing?.top == tune.standing.top && record.usedAt == nil)
+    #expect(Set(record.models) == ["twin", "best", "diverse", "flaky"])
+    // Use these models turns on exactly the ticked cloud models and records the tune as used.
     tune.selected = ["best", "diverse"]
-    #expect(tune.use().isEmpty && f.app.models.enabled == ["best", "diverse"] && f.defaults.string(forKey: DefaultsKey.tunedAt) != nil)
+    #expect(tune.use().isEmpty)
+    #expect(f.app.models.enabled == ["best", "diverse"])
+    #expect(f.app.tunes.first?.usedAt != nil)
     #expect(tune.screen == .start && tune.compared.isEmpty)
+    // Changing the models afterwards leaves the card as it was.
+    #expect(f.app.tunes.first?.inUse == ["twin"] && f.app.tunes.first?.added == record.added)
 
     // A model is never paid for twice on a dictation it has heard; Pause keeps every answer.
     let before = f.attempts
@@ -41,4 +50,31 @@ import Testing
     try await wait { tune.compared.count > 1 }
     tune.pause()
     #expect(tune.screen == .start && tune.resumed && f.attempts == before)
+    // A second tune; unfinished, it carries on after Fennec quits, with its models and what it compared.
+    let paused = try #require(f.app.tunes.first)
+    #expect(f.app.tunes.count == 2 && !paused.finished && paused.compared > 0)
+    let again = Tune(dictation: f.app, defaults: f.defaults)
+    let items = try f.store.tuneItems(paused.id)
+    #expect(again.tuneID == paused.id && again.compared.map(\.id) == items && again.chosen == paused.models)
+}
+
+@Test func aTuneKeepsItsCardWhenItsDictationsAreDeleted() throws {
+    let f = try DataFixture(); defer { f.cleanup() }
+    let takes = try (0..<3).map { _ in try f.store.beginRecording(microphone: Microphone(uid: "m", name: "M"), targetName: "Notes", targetBundleID: "notes") }
+    let finished = try f.store.createTune(language: Language.english, source: .dictations, models: ["a", "b"])
+    let open = try f.store.createTune(language: Language.english, source: .dictations, models: ["a"])
+    for take in takes { try f.store.addTuneItem(finished, recording: take.id); try f.store.addTuneItem(open, recording: take.id) }
+    var standing = VoiceRanking.Standing(models: ["a", "b"]); standing.top = ["b"]; standing.phrases = 3
+    try f.store.finishTune(finished, standing: standing, inUse: ["a"])
+    try f.store.deleteConfirmed([takes[0].id])
+    let tunes = try f.store.tunes()
+    // The unfinished one first; it loses the deleted dictation, the finished one keeps its figures.
+    #expect(tunes.map(\.id) == [open, finished])
+    #expect(tunes[0].compared == 2 && tunes[1].compared == 3 && tunes[1].standing == standing)
+    #expect(tunes[1].added == ["b"] && tunes[1].removed == ["a"])
+    // Compare more unfinishes the same tune; End before 10 removes one.
+    try f.store.unfinishTune(finished)
+    #expect(try f.store.tune(finished)?.finished == false)
+    try f.store.removeTune(open)
+    #expect(try f.store.tunes().map(\.id) == [finished] && (try f.store.tuneItems(open)).isEmpty)
 }
