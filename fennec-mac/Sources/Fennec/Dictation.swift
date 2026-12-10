@@ -210,6 +210,13 @@ final class Dictation: ObservableObject {
     private func loadHistory() throws { history = try store.recordings(); historicalNames = try store.knownModels(); tunes = try store.tunes(); updateSuggestions() }
     /// The cloud models in use for a language, or for the mix of the speaker's languages.
     func cloudInUse(_ language: String) -> [String] { models.active(language, speaker: languages).filter(\.isCloud).map(\.id).sorted() }
+    /// How many takes the current voice test set of a language, or of the mix of the speaker's languages, has kept: New
+    /// tune…'s Use your earlier takes.
+    func earlierTakes(_ language: String) -> Int {
+        let set = language == Language.english ? defaults.string(forKey: DefaultsKey.onboardingTestSet)
+            : (try? store.newestRecordedSet(language: language, languages: language == Language.mixed ? languages : [])) ?? nil
+        return set.flatMap { try? store.keptTestTakes(set: $0).count } ?? 0
+    }
     /// A tune started, compared, finished or was used.
     func refreshTunes() { do { tunes = try store.tunes(); updateSuggestions() } catch { message = error.localizedDescription } }
     /// Home's next card, the menu's line and the notification. `packages` and `enabled` are passed while they change.

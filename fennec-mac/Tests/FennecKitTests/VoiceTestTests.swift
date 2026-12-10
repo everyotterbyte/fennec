@@ -51,11 +51,12 @@ import Testing
     try await wait { !f.voiceTest.evaluating && !resumed.evaluating && !f.app.backfilling }
 }
 
-@Test @MainActor func startOverBeginsANewSetAndDeletesTheOldOne() async throws {
+@Test @MainActor func startOverBeginsANewSetAndKeepsTheOldOne() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     f.voiceTest.startVoiceTest()
     let old = try #require(f.voiceTest.setID)
     try await f.recordAndKeep()
+    let kept = try #require(f.voiceTest.kept["p1"])
     f.voiceTest.record(); try await wait { f.voiceTest.take == .recording }
     f.voiceTest.stop()
     #expect(f.voiceTest.take != .idle)
@@ -66,15 +67,11 @@ import Testing
     #expect(new != old && f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == new)
     #expect(f.voiceTest.keptCount == 0 && f.voiceTest.take == .idle && f.voiceTest.index == 0)
     #expect(try f.store.recordedSetPhrases(new) == phrases)
-    // Its unfinished tune goes with it.
+    // Its unfinished tune goes; the old set stays, with its kept take and its audio.
     #expect(f.app.tunes.isEmpty)
-    // The old set is gone with its takes, the open one too, and their audio.
-    #expect(try f.store.testSets().allSatisfy { $0.id != old })
-    #expect(try f.store.recordings(includeTestSets: true).isEmpty)
-    // Requests still in flight for the old takes leave nothing behind.
-    try await wait { !f.voiceTest.evaluating && !f.app.backfilling }
-    let folder = f.root.appendingPathComponent("recordings").path
-    #expect(try FileManager.default.subpathsOfDirectory(atPath: folder).filter { $0.hasSuffix(".wav") || $0.hasSuffix(".wav.tmp") } == [])
+    #expect(try f.store.keptTestTakes(set: old) == ["p1": kept])
+    let audio = try f.store.recordings(includeTestSets: true).filter { $0.id == kept }.map { try f.store.url(for: $0.path).path }
+    #expect(audio.count == 1 && audio.allSatisfy(FileManager.default.fileExists))
     // Opening the window again resumes the new set.
     #expect(try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), phrases: phrases).setID == new)
 }
@@ -482,4 +479,52 @@ import Testing
     #expect(ranking.queue == [.init(id: "a", fill: 0.5), .init(id: "c", fill: 0.25)] && ranking.standing.phrases == 1)
     ranking.refresh([], models: models)
     #expect(ranking.queue.isEmpty)
+}
+
+@Test @MainActor func aVoiceTestTuneUsesTheEarlierTakesOrRecordsNewOnes() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.voiceTest.startVoiceTest()
+    for _ in phrases { try await f.recordAndKeep() }
+    try await wait { !f.voiceTest.evaluating && !f.app.backfilling && f.voiceTest.standing.phrases == 3 }
+    // Results finish the tune, not used yet; Record more phrases goes on with the same tune.
+    f.voiceTest.showResults()
+    #expect(f.app.tunes.count == 1 && f.app.tunes.first?.finished == true && f.app.tunes.first?.usedAt == nil)
+    f.voiceTest.recordMore()
+    #expect(f.app.tunes.first?.finished == false)
+    f.voiceTest.showResults(); f.voiceTest.setSelected("best", true)
+    #expect(f.voiceTest.applySelection())
+    let setup = try #require(f.app.tunes.first)
+    #expect(setup.usedAt != nil && f.app.earlierTakes(Language.english) == 3)
+
+    // A later tune on the earlier takes: opening it starts nothing; Start makes a new tune with every kept take.
+    let again = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), phrases: phrases)
+    #expect(again.tuneID == nil && f.app.tunes.count == 1)
+    again.startVoiceTest()
+    let second = try #require(f.app.tunes.first)
+    #expect(f.app.tunes.count == 2 && second.id != setup.id && second.compared == 3 && second.set == setup.set && !second.newTakes)
+    // Not now leaves it finished on its card, and the next session is a new tune.
+    try await wait { !again.evaluating && again.standing.phrases == 3 }
+    again.showResults(); again.leaveResults()
+    #expect(again.tuneID == nil && f.app.tunes.first { $0.id == second.id }?.finished == true)
+
+    // Record new takes: a new set with the same phrases, the earlier one kept; its tune starts at its first kept take.
+    again.newTakes()
+    let new = try #require(again.setID)
+    #expect(new != setup.set && f.defaults.string(forKey: DefaultsKey.onboardingTestSet) == new && again.keptCount == 0)
+    #expect(try f.store.keptTestTakes(set: setup.set ?? "").count == 3 && f.app.earlierTakes(Language.english) == 0)
+    again.startVoiceTest()
+    #expect(f.app.tunes.count == 2)
+    again.record(); try await wait { again.take == .recording }
+    again.stop(); again.keep()
+    #expect(f.app.tunes.count == 3 && f.app.tunes.first?.set == new && f.app.tunes.first?.compared == 1)
+}
+
+@Test @MainActor func pickModelsMyselfEndsSetupsTune() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.voiceTest.startVoiceTest()
+    try await f.recordAndKeep()
+    #expect(f.app.tunes.count == 1)
+    // Fewer than 10 phrases: the tune goes.
+    f.voiceTest.endTune(used: false)
+    #expect(f.app.tunes.isEmpty && f.voiceTest.tuneID == nil)
 }

@@ -8,7 +8,7 @@ final class Models: ObservableObject {
     @Published var states: [String: String] = [:]
     @Published var progress: [String: Double] = [:]
     @Published var enabled: Set<String>
-    /// Each other language's cloud models, as its voice test chose them, by language (spec › Languages).
+    /// Each other language's cloud models, and each mix's (`Models.mix`), as their tunes chose them (spec › Languages).
     @Published private(set) var chosen: [String: [String]]
     @Published var packages: [(ModelPackage, URL)] = []
     @Published var notice = ""
@@ -59,14 +59,15 @@ final class Models: ObservableObject {
     }
     var active: [Model] { catalog.filter { enabled.contains($0.id) } }
     /// A language's models (spec › Languages): the local ones and the speaker's own in use, and its cloud models: English's
-    /// in use, another's as its voice test chose them that are still in the catalog, or English's until then or when none is
-    /// left. Mixed's are every one of the `speaker`'s languages'.
+    /// in use, another's as its tune last set them that are still in the catalog, or English's until then or when none is
+    /// left. Mixed's are its mix's, while the `speaker`'s languages are still that mix, or else every one of theirs.
     func active(_ language: String, speaker: [String]) -> [Model] {
-        if language == Language.mixed {
+        let key = language == Language.mixed ? Self.mix(speaker) : language
+        let cloud = Set(chosen[key] ?? []).intersection(catalog.filter(\.isCloud).map(\.id))
+        if language == Language.mixed, cloud.isEmpty {
             let ids = Set(speaker.flatMap { active($0, speaker: speaker).map(\.id) })
             return catalog.filter { ids.contains($0.id) }
         }
-        let cloud = Set(chosen[language] ?? []).intersection(catalog.filter(\.isCloud).map(\.id))
         guard !cloud.isEmpty else { return active }
         return catalog.filter { $0.isCloud ? cloud.contains($0.id) : enabled.contains($0.id) }
     }
@@ -113,7 +114,10 @@ final class Models: ObservableObject {
         for model in catalog where model.isCloud && selected.contains(model.id) != enabled.contains(model.id) { setEnabled(model, selected.contains(model.id)) }
         return catalog.filter { selected.contains($0.id) && !enabled.contains($0.id) }.map(\.name)
     }
-    /// Use these models for Bulgarian: exactly the `selected` cloud models are `language`'s; English's and the rest never change.
+    /// Where a mix's cloud models are kept: by its languages.
+    static func mix(_ languages: [String]) -> String { Language.mixed + ":" + languages.joined(separator: "+") }
+    /// Use these models for Bulgarian, or when mixing (`language` is `Models.mix`): exactly the `selected` cloud models are
+    /// its own; English's and the rest never change.
     func useCloud(_ selected: Set<String>, for language: String) {
         chosen[language] = catalog.filter { $0.isCloud && selected.contains($0.id) }.map(\.id)
         defaults.set(chosen, forKey: DefaultsKey.languageModels)
