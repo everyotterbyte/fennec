@@ -185,7 +185,7 @@ public enum VoiceRanking {
         public let answers: [String: Answer]
         public init(reference: String, answers: [String: Answer]) { self.reference = reference; self.answers = answers }
     }
-    public struct Row: Sendable, Equatable {
+    public struct Row: Sendable, Equatable, Codable {
         /// Words heard right, 0–100.
         public var score: Double
         /// Where the score lands in 90% of resamples, from 10 phrases.
@@ -193,7 +193,7 @@ public enum VoiceRanking {
         public var failures = 0
         public var median: Double?
     }
-    public struct Standing: Sendable, Equatable {
+    public struct Standing: Sendable, Equatable, Codable {
         /// The phrases scored: every model answered or failed for good.
         public var phrases = 0
         /// The top 4 in the order picked, then the rest by score.

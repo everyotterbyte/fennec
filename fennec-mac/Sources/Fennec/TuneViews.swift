@@ -231,7 +231,7 @@ private struct TuneResults: View {
                      aside: settled ? count.prefix(1).uppercased() + count.dropFirst() : "Compared enough? \(standing.word) · \(count)",
                      back: "Compare more dictations", backDisabled: !tune.canCompareMore, onBack: tune.compareMore,
                      primary: unchanged ? "Done" : "Use these models", primaryDisabled: chosen == 0,
-                     extra: unchanged ? nil : AnyView(keyButton("Cancel", "Esc", shortcut: .cancelAction, action: tune.cancel)),
+                     extra: unchanged ? nil : AnyView(keyButton("Not now", "Esc", shortcut: .cancelAction, action: tune.cancel)),
                      onPrimary: use) {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 ResultsTable(standing: standing, dictation: dictation, selected: $tune.selected, inUse: inUse, topHelp: Tune.topHelp, failed: tune.gaveUp?.models ?? [])
@@ -271,5 +271,40 @@ private struct TuneResults: View {
     private func use() {
         let off = tune.use()
         message = off.isEmpty ? "" : "Not turned on, because a working key is missing: \(ListFormatter.localizedString(byJoining: off))."
+    }
+}
+
+// MARK: Results from a card
+
+/// A finished tune's Results as it finished (spec › Tuning): its ranking, its top 4 ticked but for models that can't run,
+/// and the Now column as the models are now. No Back; Use these models takes the recommendation, Not now changes nothing.
+struct StoredResults: View {
+    @ObservedObject var dictation: Dictation
+    let tune: TuneRecord
+    let close: () -> Void
+    @State private var selected = Set<String>()
+    @State private var message = ""
+    var body: some View {
+        let standing = tune.standing ?? .init(), inUse = Set(dictation.cloudInUse(tune.language)), chosen = selected.count, unavailable = unavailable
+        let count = "\(tune.compared) \(tune.source == .dictations ? "dictations" : "phrases")"
+        WizardWindow(steps: Tune.steps, current: 1, title: standing.settled ? "Fennec found your models" : "Your best models so far",
+                     aside: tuneTitle(tune) + " · " + count, back: nil,
+                     primary: tune.language == Language.english ? "Use these models" : tune.language == Language.mixed ? "Use these models when mixing" : "Use these models for \(Language.name(tune.language))",
+                     primaryDisabled: chosen == 0,
+                     extra: AnyView(keyButton("Not now", "Esc", shortcut: .cancelAction, action: close)), onPrimary: use) {
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                ResultsTable(standing: standing, dictation: dictation, selected: $selected, inUse: inUse, topHelp: Tune.topHelp, unavailable: unavailable, prices: tune.prices)
+                Text(chosen == 0 ? "Choose at least one model." : chosen == 1 ? "1 model chosen" : "\(chosen) models chosen").font(.system(size: 15, weight: .semibold))
+                if !message.isEmpty { StatusLine(kind: .warning, text: message) }
+            }
+        }
+        .onAppear { selected = Set(standing.top).subtracting(unavailable) }
+    }
+    private var unavailable: Set<String> { Set((tune.standing?.order ?? []).filter { !dictation.canRun($0) }) }
+    private func use() {
+        let off = dictation.useCloud(selected.subtracting(unavailable), for: tune.language, mix: tune.languages)
+        guard off.isEmpty else { message = "Not turned on, because a working key is missing: \(ListFormatter.localizedString(byJoining: off))."; return }
+        try? dictation.store.useTune(tune.id); dictation.refreshTunes()
+        close()
     }
 }

@@ -35,6 +35,9 @@ What is open, by project. Not in priority order.
   - `ServerTests.aSentDictationDeletedInFennecIsWithdrawn` sometimes fails on
     GitHub's runner: its last check finds a withdrawal still pending. A re-run
     passes.
+  - `ServerTests.aFailedChecksumIsSentOnceMoreAndArrivedTakesAreLeftAlone`
+    sometimes fails on GitHub's runner too, on the order of the requests it
+    records; it passes locally.
 
 ## fennec-server
 

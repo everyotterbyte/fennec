@@ -5,7 +5,9 @@ import FennecKit
 /// Tune (spec › Tune): chooses the cloud speech models by sending past dictations to them, newest first, and ranking
 /// them against the corrected text, as Setup's voice test does with phrases. Each dictation goes to every chosen model
 /// with no result on it, and the next is sent once all have answered; it stops when the top 4 settles, at 50, or when
-/// the dictations run out. One Tune lives as long as Fennec: closing its window keeps it where it was.
+/// the dictations run out. It is kept as a tune (spec › Tuning): what it compared as it goes, and its Results once it
+/// finishes. One Tune lives as long as Fennec: closing its window keeps it where it was, and an unfinished tune goes on
+/// after Fennec quits.
 @MainActor
 final class Tune: ObservableObject {
     enum Screen { case start, models, comparing, results }
@@ -46,6 +48,8 @@ final class Tune: ObservableObject {
     var close: () -> Void = {}
     /// The models compared, fixed once the first dictation is sent.
     private(set) var running: [String]?
+    /// The tune this is, from Start until Results closes.
+    private(set) var tuneID: String?
     /// Compare more dictations started here: the top 4 has to settle again on new dictations.
     private(set) var from = 0
     private var task: Task<Void, Never>?
@@ -57,6 +61,30 @@ final class Tune: ObservableObject {
         self.dictation = dictation; self.defaults = defaults
         observation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         load()
+        if let tune = (try? dictation.store.tunes())?.first(where: { !$0.finished && $0.source == .dictations }) { resume(tune.id) }
+    }
+    /// An unfinished tune on past dictations carries on where it was, with its models and what it compared; another one
+    /// running is paused first.
+    func resume(_ id: String) {
+        guard id != tuneID, let items = try? dictation.store.tuneItems(id), let tune = try? dictation.store.tune(id) else { return }
+        reset()
+        let byID = Dictionary(uniqueKeysWithValues: usable.map { ($0.id, $0) })
+        tuneID = tune.id; running = tune.models; compared = items.compactMap { byID[$0] }; from = min(tune.from, compared.count)
+        load()
+    }
+    /// New tune…: a fresh tune; an unfinished one stays paused on its card.
+    func startNew() { reset() }
+    /// End on its card: from 10 compared it finishes with the ranking so far, not used; before that it is removed.
+    func end(_ id: String) async {
+        if tuneID == id, screen == .comparing { pause() }
+        resume(id)
+        guard tuneID == id else { return }
+        // The ranking of every dictation it compared; a newer refresh replaces an older one.
+        while ranking.pending, tuneID == id { await ranking.task?.value }
+        // Another tune started or continued meanwhile: this End no longer holds it.
+        guard tuneID == id else { return }
+        if standing.canStop { showResults() } else { try? dictation.store.removeTune(id); dictation.refreshTunes() }
+        reset()
     }
 
     /// Every cloud speech model the key can use, the models in use first, then in catalog order.
@@ -102,6 +130,7 @@ final class Tune: ObservableObject {
     /// Start or Continue: sends nothing until pressed.
     func start() {
         if running == nil { running = chosen }
+        if tuneID == nil, let models = running { tuneID = try? dictation.store.createTune(language: Language.english, source: .dictations, models: models); dictation.refreshTunes() }
         screen = .comparing; stopped = nil; trouble = nil
         task?.cancel()
         task = Task { await compare() }
@@ -124,6 +153,8 @@ final class Tune: ObservableObject {
                 continue
             }
             if !ranking.failed.isEmpty { gaveUp = (ranking.failed, compared.count) }
+            // Every chosen model has answered every dictation sent: the newest counts as compared.
+            if let tuneID, let last = compared.last { try? dictation.store.addTuneItem(tuneID, recording: last.id); dictation.refreshTunes() }
             let stop: Stop? = compared.count > from && settled ? .settled : compared.count >= Self.maximum ? .maximum : remaining.isEmpty ? .out : nil
             if let stop {
                 stopped = stop
@@ -170,28 +201,36 @@ final class Tune: ObservableObject {
 
     // MARK: Results
 
+    /// Results: the tune finishes, with its Results and the models in use stored for its card.
     func showResults() {
         task = nil
         selected = settled ? Set(standing.top) : inUse.intersection(chosen)
         screen = .results
+        var stored = standing; stored.settled = settled
+        if let tuneID { try? dictation.store.finishTune(tuneID, standing: stored, inUse: Array(inUse).sorted(), prices: dictation.prices(stored.order)) }
+        dictation.refreshTunes()
     }
     var unchanged: Bool { selected == inUse }
-    /// Use these models turns on exactly the ticked cloud models; Done keeps them. Either records the Tune for Home.
+    /// Use these models turns on exactly the ticked cloud models and records the tune as used; Done keeps them.
     func use() -> [String] {
-        let off = unchanged ? [] : dictation.models.useCloud(selected)
+        let changed = !unchanged, off = changed ? dictation.models.useCloud(selected) : []
         guard off.isEmpty else { return off }
-        dictation.tuned(); reset(); close()
+        if changed, let tuneID { try? dictation.store.useTune(tuneID); dictation.refreshTunes() }
+        reset(); close()
         return []
     }
-    /// Cancel: Tune closes and nothing changes.
+    /// Not now: Tune closes and nothing changes; the recommendation waits on its card.
     func cancel() { reset(); close() }
-    /// Compare more dictations: Continue tuning, the cost first.
-    func compareMore() { from = compared.count; stopped = nil; screen = .start; load() }
+    /// Compare more dictations: Continue tuning, the cost first, unfinishing the same tune.
+    func compareMore() {
+        if let tuneID { try? dictation.store.unfinishTune(tuneID, from: compared.count); dictation.refreshTunes() }
+        from = compared.count; stopped = nil; screen = .start; load()
+    }
     /// Compare more is off once every usable dictation, or 50, is compared.
     var canCompareMore: Bool { !remaining.isEmpty }
     private func reset() {
         halt()
-        compared = []; running = nil; from = 0; stopped = nil; trouble = nil; gaveUp = nil; spent = 0; screen = .start
+        compared = []; running = nil; tuneID = nil; from = 0; stopped = nil; trouble = nil; gaveUp = nil; spent = 0; screen = .start
         load()
     }
 }
