@@ -194,8 +194,21 @@ enum Gallery {
         func screen(_ tune: Tune, _ prepare: @escaping () -> Void = {}) -> () -> AnyView {
             { prepare(); return AnyView(TuneView(tune: tune, dictation: tune.dictation).frame(width: 880, height: 720)) }
         }
+        // Tuning: the finished tune above, replaced by a newer one that was used, and a paused one on top.
+        let app = results.dictation, store = app.store, takes = try store.testRecordings(sets: [TestSet.dictationsID])
+        guard let finished = app.tunes.first, let standing = finished.standing else { throw FennecError("The gallery's tune didn't finish.") }
+        let newer = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
+        for take in takes.suffix(18) { try store.addTuneItem(newer, recording: take.id) }
+        try store.finishTune(newer, standing: standing, inUse: inUse, prices: finished.prices); try store.useTune(newer)
+        let paused = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
+        for take in takes.prefix(6) { try store.addTuneItem(paused, recording: take.id) }
+        app.refreshTunes()
+        let tuning = { AnyView(LibraryView(dictation: app, section: .tuning, detail: AnyView(TuningView(dictation: app, newTune: .constant(nil)))).frame(width: 1_000, height: 680)) }
         return [("tune-1-start", screen(start) { start.screen = .start }), ("tune-2-models", screen(start) { start.screen = .models }),
-                ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results))]
+                ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results)),
+                ("tune-5-results-from-card", { AnyView(StoredResults(dictation: app, tune: finished, close: {}).frame(width: 880, height: 720)) }),
+                ("window-tuning", tuning), ("tuning-2-new-tune", { AnyView(NewTuneSheet(dictation: app, choice: NewTune()).modifier(FennecTheme())) }),
+                ("tuning-3-new-voice-test", { AnyView(NewTuneSheet(dictation: app, choice: NewTune(source: .voiceTest)).modifier(FennecTheme())) })]
     }
     /// The dictation panel in each of the Design 2.0 prototype's states, with its example models and
     /// dictation. The marks are computed from the example transcripts, as after a real dictation; nothing is recorded or sent.

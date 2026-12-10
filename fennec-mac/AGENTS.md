@@ -39,6 +39,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     changes (the web's fix wins) and their confirmations, the models
     collected and the ones the speaker chose to download, the sessions'
     cards, and the migration of an earlier build's questions.
+    `Store+Tunes.swift`, the tunes (spec › Tuning): each one's language,
+    source, models, what it compared and, once finished, its Results.
   - `Server.swift`: Fennec server's API client (`ServerClient`), the
     HTTPS-or-this-Mac rule (`ServerAddress`), the session's manifest
     (`SessionManifest`) and resumable, checksummed model downloads
@@ -88,7 +90,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     screen is built from and the number formats; colours come from
     `Palette` or the system, never literals.
   - `Gallery.swift` (debug builds only): `--gallery <dir>` renders every
-    component and Setup's, the voice test in another language's, Tune's, the panel's and the window's (the session
+    component and Setup's, the voice test in another language's, Tune's and Tuning's, the panel's and the window's (the session
     card in each state among them)
     screens to PNGs in light, dark and Increase Contrast: `sh build.sh debug`, then
     `.build/debug/Fennec --gallery <dir>`.
@@ -99,27 +101,30 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `Models.swift`: enabled models, each language's (another's cloud models
     as its voice test chose them), and the local queue (a dictation first).
   - `Setup.swift`, `SetupViews.swift`: Setup's steps, the voice test's
-    introduction, session and Results (`VoiceTestStep`, also the voice test
-    in another language's window), and the key check.
+    introduction, session and Results (`VoiceTestStep`, also the window of a
+    tune with a voice test), and the key check.
     `ExplainerView.swift`: the explainer's locked-down web view.
   - `Explainer/`: the explainer web page, bundled as a folder.
-  - `VoiceTest.swift`: the voice test and training speech engine, in English
-    or another language, whose phrases it has the combining LLM write once.
+  - `VoiceTest.swift`: the voice test and training speech engine, in English,
+    another language or a mix, whose phrases it has the combining LLM write
+    once; a voice test is a tune, on earlier takes or new ones.
   - `Ranking.swift`: what Setup and Tune share: `LiveRanking`, the live
     ranking, its panel and rows, Recorded enough?, `ResultsTable` and
     `ModelPicker`.
   - `RecordTrainingViews.swift`: Record training speech: introduction,
     session, Finished and the speech card.
   - `Tune.swift`, `TuneViews.swift`: Tune: Start, Models to compare,
-    Comparing and Results, and `KeyStatus`, the key's lines it shares with the
-    voice test in another language.
+    Comparing and Results, a finished tune's Results opened from its card
+    (`StoredResults`), and `KeyStatus`, the key's lines it shares with a tune
+    with a voice test.
   - `PanelView.swift`: the dictation panel: `PanelView` in every state, the
     language control (Listening's segmented control, Review's pop-up button),
     `ModelChip` and the waveform. `SuggestionEditor.swift`: the review's
     text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
     for the marks' underlines and `LineClipView` for whole-line scrolling.
   - `LibraryView.swift`: the Fennec window: its sidebar and routing.
-    `HomeView.swift`: Home. `TrainingView.swift`: Training: the speech card,
+    `HomeView.swift`: Home. `TuningView.swift`: Tuning: the tunes' cards and
+    New tune…. `TrainingView.swift`: Training: the speech card,
     the server's card and the command line's, the active session's card with
     its model rows, and the past sessions' lines. `ServiceView.swift`: Fennec Service,
     connecting to a Fennec server and disconnecting.
@@ -142,7 +147,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     as native paths and animated.
   - `Prompts.swift`: the bundled and saved combining prompts.
   - `Resources/`: the catalog, the combining prompt and the one that writes
-    another language's voice test phrases (`prompts/`), the test and training
+    another language's or a mix's voice test phrases (`prompts/`), the test and training
     sets, Ruby's rig and artwork, and the runtimes' and Whisper normalizer's licences.
 - `Scenarios/`: end-to-end visual runs of the debug app with XCUITest
   (an Xcode project with only a UI test target, `run.sh` and the

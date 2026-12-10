@@ -91,6 +91,8 @@ public enum Language {
     public static func name(_ code: String, in locale: Locale = .current) -> String {
         code == mixed ? "Mixed" : locale.localizedString(forLanguageCode: code).map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? code
     }
+    /// A language's name, or a mix's: "English + Bulgarian".
+    public static func name(_ code: String, mix: [String]) -> String { code == mixed ? mix.map { name($0) }.joined(separator: " + ") : name(code) }
     /// Its two-letter code as the panel shows it (EN, BG), or Mixed.
     public static func code(_ code: String) -> String { code == mixed ? "Mixed" : code.uppercased() }
     /// The speaker's languages one of its `models` hears, then Mixed when there are two or more and one of Mixed's models

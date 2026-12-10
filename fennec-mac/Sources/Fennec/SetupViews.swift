@@ -15,7 +15,7 @@ struct SetupView: View {
         case .key: KeyStep(setup: setup)
         case .voiceTest where setup.picking:
             ModelPicker(steps: Setup.steps, current: 1, title: "Pick your models", models: setup.speechModels.filter { dictation.models.isReady($0) }, chosen: $setup.picked,
-                        primary: "Use these models", back: { setup.picking = false }, message: setup.pickMessage, done: setup.usePicked)
+                        primary: "Use these models", back: { setup.picking = false }, message: setup.pickMessage, done: pick)
         case .voiceTest: VoiceTestStep(setup: setup, voiceTest: voiceTest, dictation: dictation)
         case .yourModel where setup.recording:
             // Until Train exists, recording goes on to Done.
@@ -23,6 +23,11 @@ struct SetupView: View {
         case .yourModel: YourModelStep(setup: setup)
         case .done: DoneStep(setup: setup)
         }
+    }
+    /// Pick your models' Use these models: the voice test's tune ends, finished from 10 phrases or else removed.
+    private func pick() {
+        setup.usePicked()
+        if !setup.picking { voiceTest.endTune(used: false) }
     }
 }
 
@@ -112,8 +117,8 @@ private struct KeyStep: View {
 
 // MARK: 2 Voice test
 
-/// The introduction, the recording session with the live ranking, and Results: Setup's step, or without `setup` the voice
-/// test in another language, with no step bar, which `close` closes.
+/// The introduction, the recording session with the live ranking, and Results: Setup's step, or without `setup` a tune
+/// with a voice test, with no step bar, which `close` closes.
 struct VoiceTestStep: View {
     var setup: Setup?
     @ObservedObject var voiceTest: VoiceTest
@@ -147,7 +152,7 @@ private struct VoiceIntroduction: View {
     private var canWrite: Bool { other && keyWorks && !noModel }
     /// Start over… once there is something to start over; Setup's Pick models myself… stays beside it.
     private var extra: AnyView? {
-        let startOver = resumed && voiceTest.setID != nil && keyWorks && !noModel
+        let startOver = !other && resumed && voiceTest.setID != nil && keyWorks && !noModel
         guard startOver || !other else { return nil }
         return AnyView(HStack(spacing: Spacing.s) {
             if !other { Button("Pick models myself…") { asking = true }.buttonStyle(FennecButtonStyle()) }
@@ -161,7 +166,8 @@ private struct VoiceIntroduction: View {
         return !microphone.allowed ? "Allow microphone…" : resumed ? "Continue" : "Start"
     }
     var body: some View {
-        WizardWindow(steps: steps, current: 1, title: (resumed ? "Continue the voice test" : "Take the voice test") + voiceTest.inLanguage,
+        let again = other && voiceTest.language == Language.english && !resumed
+        WizardWindow(steps: steps, current: 1, title: again ? "Take the voice test again" : (resumed ? "Continue the voice test" : "Take the voice test") + voiceTest.inLanguage,
                      aside: resumed ? "\(voiceTest.keptCount) kept" : nil, back: other ? "Cancel" : "Back", onBack: setup?.back ?? close, primary: primary,
                      primaryDisabled: canWrite && voiceTest.writing || !keyWorks && status == nil && !dictation.noKey,
                      extra: extra, ruby: true, onPrimary: next) {
@@ -217,7 +223,7 @@ private struct VoiceIntroduction: View {
     @ViewBuilder private var lines: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             if !keyWorks { KeyStatus(key: status, missing: dictation.noKey) }
-            else if noModel { StatusLine(kind: .warning, text: "No model your key can use hears \(Language.name(voiceTest.language))") }
+            else if noModel { StatusLine(kind: .warning, text: "No model your key can use hears \(voiceTest.languageName)" + (voiceTest.language == Language.mixed ? " together" : "")) }
             else {
                 let cost = Setup.voiceTestCost(voiceTest.rankingModels)
                 HStack(spacing: Spacing.s) {
@@ -370,9 +376,11 @@ private struct VoiceResults: View {
     let close: () -> Void
     var body: some View {
         let standing = voiceTest.standing, chosen = voiceTest.selected.count
+        let primary = setup != nil || voiceTest.language == Language.english ? "Use these models"
+            : voiceTest.language == Language.mixed ? "Use these models when mixing" : "Use these models for \(voiceTest.languageName)"
         WizardWindow(steps: steps, current: 1, title: standing.settled ? "Fennec found your models" : "Your best models so far", aside: "\(standing.phrases) phrases",
-                     back: "Record more phrases", onBack: recordMore, primary: setup == nil ? "Use these models for \(Language.name(voiceTest.language))" : "Use these models",
-                     primaryDisabled: chosen == 0, onPrimary: use) {
+                     back: "Record more phrases", backDisabled: voiceTest.done, onBack: recordMore, primary: primary,
+                     primaryDisabled: chosen == 0, extra: setup == nil ? AnyView(keyButton("Not now", "Esc", shortcut: .cancelAction, action: notNow)) : nil, onPrimary: use) {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 ResultsTable(standing: standing, dictation: dictation, selected: Binding(get: { voiceTest.selected }, set: { new in
                     for id in new.symmetricDifference(voiceTest.selected) { voiceTest.setSelected(id, new.contains(id)) }
@@ -391,7 +399,9 @@ private struct VoiceResults: View {
             }
         }
     }
-    private func recordMore() { voiceTest.showingResults = false }
+    private func recordMore() { voiceTest.recordMore() }
+    /// Not now: the recommendation waits on its card.
+    private func notNow() { voiceTest.leaveResults(); close() }
     /// Turns on exactly the ticked cloud models, or makes them another language's, which closes.
     private func use() {
         guard voiceTest.applySelection() else { return }
