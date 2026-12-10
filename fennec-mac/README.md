@@ -81,7 +81,8 @@ swiftlint lint --strict
 ```
 
 The tests need no keys, downloads or microphone. CI runs them, the lint and
-the app build on GitHub's macOS runner. `sh Scenarios/run.sh voice-test` (or
+the app build on GitHub's macOS runner, or, for the owner's own pull requests
+and pushes to main, on the owner's self-hosted Mac while it is online. `sh Scenarios/run.sh voice-test` (or
 `dictation`, `training-speech`) drives a debug build end to end for a video
 and screenshots; it takes over the screen. To point a debug build
 (`sh build.sh debug`) at a Fennec server, launch it with

@@ -21,8 +21,22 @@ jobs:
       mac: ${{ steps.filter.outputs.mac }}
       trainer: ${{ steps.filter.outputs.trainer }}
       server: ${{ steps.filter.outputs.server }}
+      mac-runner: ${{ steps.runner.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
+      # The owner's own pull requests and pushes to main build on the owner's Mac while it is online, waiting for it
+      # when it is busy; anyone else's, or any build while it is offline, on GitHub's. A missing token or a failed
+      # check means GitHub's too.
+      - id: runner
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          OWN: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner }}
+        run: |
+          online=0
+          if [ "$OWN" = true ] && [ -n "$GH_TOKEN" ]; then
+            online=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" --jq '[.runners[] | select(.status == "online")] | length' || echo 0)
+          fi
+          if [ "$online" -gt 0 ]; then echo 'mac=["self-hosted","macOS","ARM64"]'; else echo 'mac="macos-26"'; fi >> "$GITHUB_OUTPUT"
       - id: filter
         uses: dorny/paths-filter@v3
         with:
@@ -34,7 +48,7 @@ jobs:
   fennec:
     name: Fennec macOS app
     needs: changes
-    runs-on: macos-26
+    runs-on: ${{ fromJSON(needs.changes.outputs.mac-runner) }}
     if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
     defaults:
