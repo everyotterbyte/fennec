@@ -34,10 +34,11 @@ jobs:
   fennec:
     name: Fennec macOS app
     needs: changes
-    # Routing only: the owner's own pull requests and pushes to main build on the paid runner the MAC_RUNNER variable
-    # names (WarpBuild's), everyone else's and any build while it is empty on GitHub's free one. A pull request can edit
-    # this line, so the fork approval setting and WarpBuild's spending cap are what guard the owner's credit.
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) && vars.MAC_RUNNER || 'macos-26' }}
+    # Routing only: pull requests from a branch here by a member of the organization, and pushes to main, build on the
+    # paid runner the MAC_RUNNER variable names (WarpBuild's), everyone else's and any build while it is empty on GitHub's
+    # free one. A pull request can edit this line, so the fork approval setting and WarpBuild's spending cap are what
+    # guard the owner's credit.
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER"]'), github.event.pull_request.author_association)) && vars.MAC_RUNNER || 'macos-26' }}
     if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
     defaults:
