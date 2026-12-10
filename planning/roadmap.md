@@ -21,7 +21,8 @@ What is open, by project. Not in priority order.
   session that expires or is deleted on its page mid-send.
 - The Tuning page and tunes as kept records (spec: Fennec window › Tuning,
   Wizards › Tune): the `tunes` table, the page and its cards, New tune…,
-  English's voice test as a tune, and Settings' Voice test… folded into it.
+  English's voice test as a tune, and Settings' Voice test… folded into it;
+  the README, AGENTS.md and gallery follow the code.
 - Scenario videos end after the app quits, so their last frames can show
   what was behind Fennec's window; crop the end too.
 - Known issues:
