@@ -37,8 +37,7 @@ struct TuningView: View {
 
 /// A tune's language or mix and source, as its card and the sheet name them.
 func tuneTitle(_ tune: TuneRecord) -> String {
-    let language = tune.language == Language.mixed ? tune.languages.map { Language.name($0) }.joined(separator: " + ") : Language.name(tune.language)
-    return language + " · " + (tune.source == .dictations ? "Past dictations" : "Voice test")
+    Language.name(tune.language, mix: tune.languages) + " · " + (tune.source == .dictations ? "Past dictations" : "Voice test")
 }
 
 /// One tune (spec › Tuning): what it is, how far it got, the models it compared, its recommendation and its state.
@@ -122,7 +121,7 @@ private struct TuneCard: View {
             return text + (item.offset == 0 ? name : Text(", ") + name)
         }
     }
-    private func unavailable(_ id: String) -> Bool { !dictation.models.catalog.contains { $0.id == id && dictation.models.isReady($0) } }
+    private func unavailable(_ id: String) -> Bool { !dictation.canRun(id) }
     /// Used or Not used, then Replaced by once a newer tune of its language or mix has finished.
     private var state: String {
         let used = tune.usedAt.map { "Used on \(day($0))" } ?? "Not used"
@@ -133,9 +132,9 @@ private struct TuneCard: View {
     private var newer: [TuneRecord] {
         tunes.filter { $0.finished && $0.language == tune.language && $0.languages == tune.languages && $0.startedAt > tune.startedAt }
     }
-    /// The newest finished tune of its language or mix whose top 4 differs from the models in use now.
+    /// The newest finished tune of its language or mix, still the speaker's, whose top 4 differs from the models in use now.
     private var offersUse: Bool {
-        guard newer.isEmpty, let top = tune.standing?.top else { return false }
+        guard newer.isEmpty, !gone, let top = tune.standing?.top else { return false }
         return Set(top) != Set(dictation.cloudInUse(tune.language))
     }
     private func day(_ iso: String) -> String { (ISO8601DateFormatter().date(from: iso) ?? Date()).formatted(.dateTime.day().month(.abbreviated)) }
@@ -155,7 +154,7 @@ struct NewTuneSheet: View {
             Picker("Language", selection: $choice.language) {
                 ForEach(dictation.languages.filter { !Language.unspaced.contains($0) }, id: \.self) { Text(Language.name($0)).tag($0) }
                 if dictation.languageChoices.contains(Language.mixed) {
-                    Text(dictation.languages.map { Language.name($0) }.joined(separator: " + ")).tag(Language.mixed)
+                    Text(Language.name(Language.mixed, mix: dictation.languages)).tag(Language.mixed)
                 }
             }.fixedSize()
             VStack(alignment: .leading, spacing: Spacing.s) {

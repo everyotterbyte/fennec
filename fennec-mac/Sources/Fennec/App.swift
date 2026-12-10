@@ -288,20 +288,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch destination {
         case .startTune(let language, let source, let newTakes):
             pauseTunes()
-            if source == .dictations { tuneEngine.startNew(); openTune() } else { openVoiceTest(language, newTakes: newTakes) }
+            if source == .dictations { tuneEngine.startNew(); openTune() } else { openVoiceTest(language, newTakes: newTakes, fresh: true) }
         case .continueTune(let id):
             guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
             pauseTunes(except: id)
             if record.source == .dictations { tuneEngine.resume(id); openTune() }
             // Setup's voice test continues in Setup until Setup is finished.
             else if record.language == Language.english && !UserDefaults.standard.bool(forKey: DefaultsKey.onboardingCompleted) { openSetup() }
-            else { openVoiceTest(record.language) }
+            else { openVoiceTest(record.language, tune: record) }
         case .endTune(let id):
             guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
             Task {
-                if record.source == .dictations { await tuneEngine.end(id); return }
-                let open = record.language == Language.english ? setupVoiceTest : voiceTests[record.language]?.test
-                if let test = open ?? (try? VoiceTest(dictation: dictation, language: record.language)), test.tuneID == id { await test.end() }
+                // The engine that holds it, or one of its own, so the tune running elsewhere is left alone.
+                if record.source == .dictations { await (tune?.tuneID == id ? tuneEngine : Tune(dictation: dictation)).end(id); return }
+                let open = (voiceTests.values.map(\.test) + [setupVoiceTest].compactMap(\.self)).first { $0.tuneID == id }
+                guard let test = open ?? (try? voiceTestEngine(tune: record)), test.tuneID == id else { return }
+                await test.end()
             }
         case .tuneResults(let id): openTuneResults(id)
         case .setup: openSetup()
@@ -320,6 +322,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSetup(again: Bool = false) {
         if again { UserDefaults.standard.set(Setup.Step.explainer.rawValue, forKey: DefaultsKey.setupStep); setup?.step = .explainer }
         if setupWindow == nil {
+            // One engine on English's set at a time: Setup's.
+            voiceTests[Language.english]?.window.close(); voiceTests[Language.english] = nil
             let setup = Setup(dictation: dictation), voiceTest: VoiceTest, training: VoiceTest
             do { voiceTest = try VoiceTest(dictation: dictation); training = try trainingSpeech() } catch {
                 let alert = NSAlert(); alert.messageText = "Setup could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
@@ -376,14 +380,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The voice test in another language, from Settings: it ranks the speech models the key can use that hear it, and
     /// opens where it was. The shortcut records in it only while its window is focused or a take is recording.
     /// A tune with a voice test in a language or the mix of the speaker's languages, on earlier takes or `newTakes`.
-    private func openVoiceTest(_ language: String, newTakes: Bool = false) {
+    /// A voice test ranking the speech models the key can use: a given tune's, or the language's current set.
+    private func voiceTestEngine(language: String = Language.english, tune: TuneRecord? = nil) throws -> VoiceTest {
+        let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language, tune: tune)
+        test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
+        test.refreshResults()
+        return test
+    }
+    /// A tune with a voice test: a given one (`tune`), or New tune…'s (`fresh`), on earlier takes or `newTakes`. While
+    /// Setup is open, English's is Setup's.
+    private func openVoiceTest(_ language: String, newTakes: Bool = false, fresh: Bool = false, tune record: TuneRecord? = nil) {
         guard !Language.unspaced.contains(language) else { return }
-        // A mix's window is for the languages it opened with.
-        if let open = voiceTests[language], open.test.languages != (language == Language.mixed ? dictation.languages : []) { open.window.close(); voiceTests[language] = nil }
+        if language == Language.english, setupWindow != nil { return openSetup() }
+        // A window is for one set, and a mix's for the languages it opened with.
+        let mix = record?.languages ?? (language == Language.mixed ? dictation.languages : [])
+        let set = record?.set ?? dictation.currentSet(language, languages: mix)
+        if let open = voiceTests[language], open.test.languages != mix || set != nil && open.test.setID != set { open.window.close(); voiceTests[language] = nil }
         if voiceTests[language] == nil {
             do {
-                let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language)
-                test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
+                let test = try voiceTestEngine(language: language, tune: record)
                 let close: () -> Void = { [weak self] in self?.voiceTests[language]?.window.close() }
                 let window = focusedWindow(title: "Voice test" + test.inLanguage, content: VoiceTestStep(voiceTest: test, dictation: dictation, close: close),
                                            focused: { [weak test] in test?.active = $0 }, closed: { [weak test] in test?.close() })
@@ -392,6 +407,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let alert = NSAlert(); alert.messageText = "The voice test could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
             }
         }
+        // New tune… makes a new tune: one paused on this set stays on its card.
+        if fresh { voiceTests[language]?.test.leaveResults() }
         if newTakes { voiceTests[language]?.test.newTakes() }
         voiceTests[language]?.test.refreshResults()
         voiceTests[language]?.window.makeKeyAndOrderFront(nil); NSApp.activate()

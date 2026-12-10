@@ -435,6 +435,9 @@ import Testing
     test.setSelected("both", true)
     #expect(test.applySelection())
     #expect(f.app.models.chosen[Models.mix(["en", "bg"])] == ["both"] && f.app.cloudInUse(Language.mixed) == ["both"] && f.app.models.enabled == ["english", "both"])
+    // Use these models from the mix's card stores them as the mix's too.
+    #expect(f.app.useCloud([], for: Language.mixed, mix: ["en", "bg"]).isEmpty && f.app.cloudInUse(Language.mixed) == ["both", "english"])
+    #expect(f.app.useCloud(["both"], for: Language.mixed, mix: ["en", "bg"]).isEmpty && f.app.cloudInUse(Language.mixed) == ["both"])
     f.defaults.set(["bg", "de"], forKey: DefaultsKey.languages)
     #expect(f.app.cloudInUse(Language.mixed) == ["both", "english"])
 }

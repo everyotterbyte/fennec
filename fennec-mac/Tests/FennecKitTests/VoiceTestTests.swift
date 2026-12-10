@@ -500,8 +500,9 @@ import Testing
     let again = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), phrases: phrases)
     #expect(again.tuneID == nil && f.app.tunes.count == 1)
     again.startVoiceTest()
+    try await wait { f.app.tunes.first?.compared == 3 }
     let second = try #require(f.app.tunes.first)
-    #expect(f.app.tunes.count == 2 && second.id != setup.id && second.compared == 3 && second.set == setup.set && !second.newTakes)
+    #expect(f.app.tunes.count == 2 && second.id != setup.id && second.set == setup.set && !second.newTakes)
     // Not now leaves it finished on its card, and the next session is a new tune.
     try await wait { !again.evaluating && again.standing.phrases == 3 }
     again.showResults(); again.leaveResults()
@@ -516,7 +517,8 @@ import Testing
     #expect(f.app.tunes.count == 2)
     again.record(); try await wait { again.take == .recording }
     again.stop(); again.keep()
-    #expect(f.app.tunes.count == 3 && f.app.tunes.first?.set == new && f.app.tunes.first?.compared == 1)
+    try await wait { f.app.tunes.first?.compared == 1 }
+    #expect(f.app.tunes.count == 3 && f.app.tunes.first?.set == new && f.app.tunes.first?.newTakes == true)
 }
 
 @Test @MainActor func pickModelsMyselfEndsSetupsTune() async throws {
@@ -527,4 +529,27 @@ import Testing
     // Fewer than 10 phrases: the tune goes.
     f.voiceTest.endTune(used: false)
     #expect(f.app.tunes.isEmpty && f.voiceTest.tuneID == nil)
+}
+
+@Test @MainActor func aVoiceTestTuneKeepsItsIdentityAcrossSetsAndClosing() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.voiceTest.startVoiceTest()
+    try await f.recordAndKeep()
+    // Compared once every model has answered: the item joins with the ranking, not before.
+    try await wait { !f.voiceTest.evaluating && !f.app.backfilling && f.voiceTest.standing.phrases == 1 && f.app.tunes.first?.compared == 1 }
+    let paused = try #require(f.app.tunes.first)
+    f.voiceTest.pause()
+    // Record new takes moves the current set on; the paused tune still opens on its own set, by its identity.
+    f.voiceTest.newTakes()
+    #expect(f.voiceTest.setID != paused.set && f.voiceTest.tuneID == nil)
+    let again = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), tune: paused)
+    #expect(again.setID == paused.set && again.tuneID == paused.id && again.keptCount == 1)
+    // Results finish it with its prices; closing on Results leaves it on its card, and the next session is a new tune.
+    again.startVoiceTest()
+    try await wait { !again.evaluating && again.standing.phrases == 1 }
+    again.showResults(); again.close()
+    let finished = try #require(f.app.tunes.first { $0.id == paused.id })
+    #expect(finished.finished && again.tuneID == nil && finished.prices["best"] == f.model("best").pricePerMinute)
+    again.startVoiceTest()
+    #expect(again.tuneID != nil && again.tuneID != paused.id && f.app.tunes.first { $0.id == paused.id }?.compared == 1)
 }

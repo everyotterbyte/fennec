@@ -199,7 +199,7 @@ enum Gallery {
         guard let finished = app.tunes.first, let standing = finished.standing else { throw FennecError("The gallery's tune didn't finish.") }
         let newer = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
         for take in takes.suffix(18) { try store.addTuneItem(newer, recording: take.id) }
-        try store.finishTune(newer, standing: standing, inUse: inUse); try store.useTune(newer)
+        try store.finishTune(newer, standing: standing, inUse: inUse, prices: finished.prices); try store.useTune(newer)
         let paused = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
         for take in takes.prefix(6) { try store.addTuneItem(paused, recording: take.id) }
         app.refreshTunes()
