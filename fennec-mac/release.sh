@@ -60,7 +60,7 @@ if [ -n "$current" ] && ! newer "$build" "$current"; then
     echo "The feed already has build $current; it stays." >&2
     printf '%s\n' "$out"; exit 0
 fi
-releases=https://github.com/everyotterbyte/fennec/releases
+releases=https://github.com/fennec-voice/fennec/releases
 if [ -n "$nightly" ]; then tag=mac-nightly channel="
       <sparkle:channel>nightly</sparkle:channel>"; else tag=mac-v$version channel=; fi
 other=$(item 0; echo .); other=${other%.} # with its last newline

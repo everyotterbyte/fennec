@@ -83,7 +83,7 @@ jobs:
           # --clobber deletes the old asset before uploading, so a failed upload would leave no feed: try again.
           upload() { for wait in 5 15 45; do gh release upload "$@" --clobber && return; sleep "$wait"; done; gh release upload "$@" --clobber; }
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            gh release create "$GITHUB_REF_NAME" .build/release/* --latest=false --title "Fennec $version (preview)" --notes "A preview for testers. Fennec isn't notarized by Apple yet, so macOS asks you to allow it once: see [Install](https://github.com/everyotterbyte/fennec/tree/main/fennec-mac#install)."
+            gh release create "$GITHUB_REF_NAME" .build/release/* --latest=false --title "Fennec $version (preview)" --notes "A preview for testers. Fennec isn't notarized by Apple yet, so macOS asks you to allow it once: see [Install](https://github.com/fennec-voice/fennec/tree/main/fennec-mac#install)."
             gh release view mac-updates >/dev/null 2>&1 || gh release create mac-updates --prerelease --latest=false --target main --title "Fennec updates" --notes "The newest Fennec for the Mac, and the feed that updates it. Each version has its own mac-v release."
             [ -f .build/release/appcast.xml ] || exit 0
             cp ".build/release/Fennec-$version.dmg" .build/release/Fennec.dmg

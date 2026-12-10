@@ -81,11 +81,11 @@ passwords, in a password manager:
    `main` and without a reviewer:
 
    ```sh
-   gh api -X PUT repos/everyotterbyte/fennec/environments/release
-   gh api -X PUT repos/everyotterbyte/fennec/environments/nightly --input - <<'EOF'
+   gh api -X PUT repos/fennec-voice/fennec/environments/release
+   gh api -X PUT repos/fennec-voice/fennec/environments/nightly --input - <<'EOF'
    {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
    EOF
-   gh api -X POST repos/everyotterbyte/fennec/environments/nightly/deployment-branch-policies -f name=main -f type=branch
+   gh api -X POST repos/fennec-voice/fennec/environments/nightly/deployment-branch-policies -f name=main -f type=branch
    ```
 
    Steps 2 and 3 set the secrets of `release`. Set the same ones in
@@ -105,8 +105,8 @@ passwords, in a password manager:
        -addext "basicConstraints=critical,CA:FALSE" \
        -keyout fennec.key -out fennec.crt
      /usr/bin/openssl pkcs12 -export -inkey fennec.key -in fennec.crt -name Fennec -out fennec.p12
-     base64 -i fennec.p12 | gh secret set FENNEC_SIGNING_P12 -R everyotterbyte/fennec --env release
-     gh secret set FENNEC_SIGNING_P12_PASSWORD -R everyotterbyte/fennec --env release
+     base64 -i fennec.p12 | gh secret set FENNEC_SIGNING_P12 -R fennec-voice/fennec --env release
+     gh secret set FENNEC_SIGNING_P12_PASSWORD -R fennec-voice/fennec --env release
    ) && open "$dir"
    ```
 
@@ -122,10 +122,10 @@ passwords, in a password manager:
      set -e; swift package resolve
      bin=$PWD/.build/artifacts/sparkle/Sparkle/bin
      "$bin/generate_keys"
-     gh variable set SPARKLE_PUBLIC_KEY -R everyotterbyte/fennec --env release --body "$("$bin/generate_keys" -p)"
+     gh variable set SPARKLE_PUBLIC_KEY -R fennec-voice/fennec --env release --body "$("$bin/generate_keys" -p)"
      key=$(mktemp -d); trap 'rm -rf "$key"' EXIT
      "$bin/generate_keys" -x "$key/sparkle.key"
-     gh secret set SPARKLE_PRIVATE_KEY -R everyotterbyte/fennec --env release < "$key/sparkle.key"
+     gh secret set SPARKLE_PRIVATE_KEY -R fennec-voice/fennec --env release < "$key/sparkle.key"
    )
    ```
 

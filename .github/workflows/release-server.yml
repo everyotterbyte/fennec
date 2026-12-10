@@ -108,4 +108,4 @@ jobs:
         run: |
           newest=$({ gh release list --limit 200 --json tagName -q '.[].tagName' | sed -n 's/^server-v//p'; echo "$VERSION"; } | sort -V | tail -1)
           latest=$([ "$newest" = "$VERSION" ] && echo --latest || echo --latest=false)
-          gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag "$latest" --title "Fennec server $VERSION" --notes "Run it with Docker: see [Run it](https://github.com/everyotterbyte/fennec/tree/main/fennec-server#run-it)."
+          gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag "$latest" --title "Fennec server $VERSION" --notes "Run it with Docker: see [Run it](https://github.com/fennec-voice/fennec/tree/main/fennec-server#run-it)."

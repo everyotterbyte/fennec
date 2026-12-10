@@ -25,7 +25,7 @@ the spec's [Acceptance criteria](docs/spec.md#acceptance-criteria).
 
 Fennec needs macOS 26 on a Mac with Apple silicon.
 
-1. [Download Fennec](https://github.com/everyotterbyte/fennec/releases/download/mac-updates/Fennec.dmg),
+1. [Download Fennec](https://github.com/fennec-voice/fennec/releases/download/mac-updates/Fennec.dmg),
    open the DMG and drag Fennec into Applications.
 2. Open Fennec. macOS says it can't check Fennec for malware, because Fennec
    isn't notarized by Apple yet. Click **Done**.
@@ -37,7 +37,7 @@ updates keep your permissions. To test what's coming, turn on Settings ›
 Fennec › **Get nightly builds for testing**.
 
 To check that a download was built from this repository by its release
-workflow: `gh attestation verify Fennec.dmg --repo everyotterbyte/fennec --signer-workflow everyotterbyte/fennec/.github/workflows/release.yml`.
+workflow: `gh attestation verify Fennec.dmg --repo fennec-voice/fennec --signer-workflow fennec-voice/fennec/.github/workflows/release.yml`.
 [Releasing](docs/releasing.md) says how releases are made.
 
 ## Build

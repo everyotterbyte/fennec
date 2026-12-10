@@ -15,7 +15,7 @@ import Testing
         #expect(text.contains("Microphone allowed: yes"))
         #expect(!text.contains("sk-or-secret") && !text.contains(f.root.path) && !text.contains(NSUserName()) && !text.contains("/"))
         let url = Feedback.url(.problem, diagnostics: text).absoluteString
-        #expect(url.hasPrefix("https://github.com/everyotterbyte/fennec/issues/new?template=problem.yml&part=Mac%20app&diagnostics="))
+        #expect(url.hasPrefix("https://github.com/fennec-voice/fennec/issues/new?template=problem.yml&part=Mac%20app&diagnostics="))
         #expect(url.utf8.count < 8000)
     }
 
@@ -33,6 +33,6 @@ import Testing
     }
 
     @Test func anIdeaCarriesNoDiagnostics() {
-        #expect(Feedback.url(.idea, diagnostics: nil).absoluteString == "https://github.com/everyotterbyte/fennec/issues/new?template=idea.yml&part=Mac%20app")
+        #expect(Feedback.url(.idea, diagnostics: nil).absoluteString == "https://github.com/fennec-voice/fennec/issues/new?template=idea.yml&part=Mac%20app")
     }
 }
