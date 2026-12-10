@@ -19,10 +19,6 @@ What is open, by project. Not in priority order.
   browser (the scenario hands the link to Playwright), leaving Training
   mid-send, the expiry warning on Home, the menu and the badge, and a
   session that expires or is deleted on its page mid-send.
-- The Tuning page and tunes as kept records (spec: Fennec window › Tuning,
-  Wizards › Tune): the `tunes` table, the page and its cards, New tune…,
-  English's voice test as a tune, and Settings' Voice test… folded into it;
-  the README, AGENTS.md and gallery follow the code.
 - Scenario videos end after the app quits, so their last frames can show
   what was behind Fennec's window; crop the end too.
 - Known issues:
@@ -39,6 +35,9 @@ What is open, by project. Not in priority order.
   - `ServerTests.aSentDictationDeletedInFennecIsWithdrawn` sometimes fails on
     GitHub's runner: its last check finds a withdrawal still pending. A re-run
     passes.
+  - `ServerTests.aFailedChecksumIsSentOnceMoreAndArrivedTakesAreLeftAlone`
+    sometimes fails on GitHub's runner too, on the order of the requests it
+    records; it passes locally.
 
 ## fennec-server
 

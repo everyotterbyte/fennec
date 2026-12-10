@@ -65,8 +65,8 @@ address and key on Fennec Service and Connect.
 
 Press **⌃R** to start and again to stop, fix the suggestion, then press
 **Return** to paste. To dictate in another language too, add it in Settings ›
-Dictating › Languages, where its **Voice test…** picks the models that hear
-you best in it, on phrases the combining LLM writes for that language; then
+Dictating › Languages, which opens a voice test on **Tuning** to pick the models
+that hear you best in it, on phrases the combining LLM writes for that language; then
 choose what you dictate in from the menu's
 **Dictate In** or in the panel while listening, and press **⌘L** in the
 review to hear a dictation again as another. For now only English
