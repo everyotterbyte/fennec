@@ -21,24 +21,8 @@ jobs:
       mac: ${{ steps.filter.outputs.mac }}
       trainer: ${{ steps.filter.outputs.trainer }}
       server: ${{ steps.filter.outputs.server }}
-      mac-runner: ${{ steps.runner.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
-      # Routing only: the owner's own pull requests build on the owner's Mac while it is online, waiting for it when it
-      # is busy; everything else, any build while it is offline, and a missing token or a failed check on GitHub's.
-      # A pull request can change this file, so the Mac itself refuses every other job (.github/runner-guard.sh).
-      - id: runner
-        env:
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-          OWN: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner }}
-        run: |
-          online=0
-          if [ "$OWN" = true ] && [ -n "$GH_TOKEN" ]; then
-            online=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" 2>/dev/null --jq \
-              '[.runners[] | select(.status == "online" and ([.labels[].name] | contains(["self-hosted", "macOS", "ARM64"])))] | length') || online=0
-          fi
-          case $online in ''|*[!0-9]*) online=0 ;; esac
-          if [ "$online" -gt 0 ]; then echo 'mac=["self-hosted","macOS","ARM64"]'; else echo 'mac="macos-26"'; fi >> "$GITHUB_OUTPUT"
       - id: filter
         uses: dorny/paths-filter@v3
         with:
@@ -50,7 +34,9 @@ jobs:
   fennec:
     name: Fennec macOS app
     needs: changes
-    runs-on: ${{ fromJSON(needs.changes.outputs.mac-runner) }}
+    # The owner's own pull requests and pushes to main build on WarpBuild's Apple silicon, paid by the minute; everyone
+    # else's on GitHub's free runner. Each WarpBuild job is a fresh VM, so no other machine is at stake.
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) && 'warp-macos-26-arm64-6x' || 'macos-26' }}
     if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
     defaults:
@@ -58,8 +44,7 @@ jobs:
         working-directory: fennec-mac
     steps:
       - uses: actions/checkout@v7
-      # The owner's Mac has its own: never update its Homebrew.
-      - run: command -v swiftlint || brew install swiftlint
+      - run: brew install swiftlint
       - run: swiftlint lint --strict --quiet
       - run: swift test
       - run: FENNEC_SIGN_IDENTITY=- sh build.sh
