@@ -19,6 +19,9 @@ What is open, by project. Not in priority order.
   browser (the scenario hands the link to Playwright), leaving Training
   mid-send, the expiry warning on Home, the menu and the badge, and a
   session that expires or is deleted on its page mid-send.
+- The Tuning page and tunes as kept records (spec: Fennec window › Tuning,
+  Wizards › Tune): the `tunes` table, the page and its cards, New tune…,
+  English's voice test as a tune, and Settings' Voice test… folded into it.
 - Scenario videos end after the app quits, so their last frames can show
   what was behind Fennec's window; crop the end too.
 - Known issues:
