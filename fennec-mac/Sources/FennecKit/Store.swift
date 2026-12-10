@@ -249,7 +249,7 @@ public final class Store {
             id TEXT PRIMARY KEY, language TEXT NOT NULL, languages TEXT NOT NULL DEFAULT '[]',
             source TEXT NOT NULL CHECK(source IN ('dictations','voice_test')), set_id TEXT, new_takes INTEGER NOT NULL DEFAULT 0,
             started_at TEXT NOT NULL, finished_at TEXT, models TEXT NOT NULL DEFAULT '[]', compared INTEGER NOT NULL DEFAULT 0,
-            in_use TEXT NOT NULL DEFAULT '[]', standing TEXT, used_at TEXT
+            in_use TEXT NOT NULL DEFAULT '[]', standing TEXT, prices TEXT NOT NULL DEFAULT '{}', from_count INTEGER NOT NULL DEFAULT 0, used_at TEXT
         );
         CREATE TABLE IF NOT EXISTS tune_items (
             tune_id TEXT NOT NULL REFERENCES tunes(id), recording_id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (tune_id, recording_id)

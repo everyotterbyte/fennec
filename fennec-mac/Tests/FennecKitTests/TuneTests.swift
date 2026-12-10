@@ -65,16 +65,16 @@ import Testing
     let open = try f.store.createTune(language: Language.english, source: .dictations, models: ["a"])
     for take in takes { try f.store.addTuneItem(finished, recording: take.id); try f.store.addTuneItem(open, recording: take.id) }
     var standing = VoiceRanking.Standing(models: ["a", "b"]); standing.top = ["b"]; standing.phrases = 3
-    try f.store.finishTune(finished, standing: standing, inUse: ["a"])
+    try f.store.finishTune(finished, standing: standing, inUse: ["a"], prices: ["a": 0.006])
     try f.store.deleteConfirmed([takes[0].id])
     let tunes = try f.store.tunes()
     // The unfinished one first; it loses the deleted dictation, the finished one keeps its figures.
     #expect(tunes.map(\.id) == [open, finished])
     #expect(tunes[0].compared == 2 && tunes[1].compared == 3 && tunes[1].standing == standing)
-    #expect(tunes[1].added == ["b"] && tunes[1].removed == ["a"])
-    // Compare more unfinishes the same tune; End before 10 removes one.
-    try f.store.unfinishTune(finished)
-    #expect(try f.store.tune(finished)?.finished == false)
+    #expect(tunes[1].added == ["b"] && tunes[1].removed == ["a"] && tunes[1].prices == ["a": 0.006])
+    // Compare more unfinishes the same tune, remembering where it started; End before 10 removes one.
+    try f.store.unfinishTune(finished, from: 3)
+    #expect(try f.store.tune(finished)?.finished == false && (try f.store.tune(finished)?.from) == 3)
     try f.store.removeTune(open)
     #expect(try f.store.tunes().map(\.id) == [finished] && (try f.store.tuneItems(open)).isEmpty)
 }

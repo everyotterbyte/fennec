@@ -69,7 +69,7 @@ final class Tune: ObservableObject {
         guard id != tuneID, let items = try? dictation.store.tuneItems(id), let tune = try? dictation.store.tune(id) else { return }
         reset()
         let byID = Dictionary(uniqueKeysWithValues: usable.map { ($0.id, $0) })
-        tuneID = tune.id; running = tune.models; compared = items.compactMap { byID[$0] }
+        tuneID = tune.id; running = tune.models; compared = items.compactMap { byID[$0] }; from = min(tune.from, compared.count)
         load()
     }
     /// New tune…: a fresh tune; an unfinished one stays paused on its card.
@@ -79,7 +79,10 @@ final class Tune: ObservableObject {
         if tuneID == id, screen == .comparing { pause() }
         resume(id)
         guard tuneID == id else { return }
-        await ranking.task?.value
+        // The ranking of every dictation it compared; a newer refresh replaces an older one.
+        while ranking.pending, tuneID == id { await ranking.task?.value }
+        // Another tune started or continued meanwhile: this End no longer holds it.
+        guard tuneID == id else { return }
         if standing.canStop { showResults() } else { try? dictation.store.removeTune(id); dictation.refreshTunes() }
         reset()
     }
@@ -204,7 +207,7 @@ final class Tune: ObservableObject {
         selected = settled ? Set(standing.top) : inUse.intersection(chosen)
         screen = .results
         var stored = standing; stored.settled = settled
-        if let tuneID { try? dictation.store.finishTune(tuneID, standing: stored, inUse: Array(inUse).sorted()) }
+        if let tuneID { try? dictation.store.finishTune(tuneID, standing: stored, inUse: Array(inUse).sorted(), prices: dictation.prices(stored.order)) }
         dictation.refreshTunes()
     }
     var unchanged: Bool { selected == inUse }
@@ -220,7 +223,7 @@ final class Tune: ObservableObject {
     func cancel() { reset(); close() }
     /// Compare more dictations: Continue tuning, the cost first, unfinishing the same tune.
     func compareMore() {
-        if let tuneID { try? dictation.store.unfinishTune(tuneID); dictation.refreshTunes() }
+        if let tuneID { try? dictation.store.unfinishTune(tuneID, from: compared.count); dictation.refreshTunes() }
         from = compared.count; stopped = nil; screen = .start; load()
     }
     /// Compare more is off once every usable dictation, or 50, is compared.

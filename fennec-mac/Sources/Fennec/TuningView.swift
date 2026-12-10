@@ -7,6 +7,8 @@ struct NewTune: Identifiable, Equatable {
     let id = UUID()
     var language = Language.english
     var source = TuneRecord.Source.dictations
+    /// A voice test: Record new takes rather than Use your earlier takes.
+    var newTakes = false
 }
 
 /// Tuning (spec › Tuning): New tune… and every tune as a card, the unfinished first, then newest first.
@@ -35,8 +37,7 @@ struct TuningView: View {
 
 /// A tune's language or mix and source, as its card and the sheet name them.
 func tuneTitle(_ tune: TuneRecord) -> String {
-    let language = tune.language == Language.mixed ? tune.languages.map { Language.name($0) }.joined(separator: " + ") : Language.name(tune.language)
-    return language + " · " + (tune.source == .dictations ? "Past dictations" : "Voice test")
+    Language.name(tune.language, mix: tune.languages) + " · " + (tune.source == .dictations ? "Past dictations" : "Voice test")
 }
 
 /// One tune (spec › Tuning): what it is, how far it got, the models it compared, its recommendation and its state.
@@ -120,7 +121,7 @@ private struct TuneCard: View {
             return text + (item.offset == 0 ? name : Text(", ") + name)
         }
     }
-    private func unavailable(_ id: String) -> Bool { !dictation.models.catalog.contains { $0.id == id && dictation.models.isReady($0) } }
+    private func unavailable(_ id: String) -> Bool { !dictation.canRun(id) }
     /// Used or Not used, then Replaced by once a newer tune of its language or mix has finished.
     private var state: String {
         let used = tune.usedAt.map { "Used on \(day($0))" } ?? "Not used"
@@ -131,59 +132,74 @@ private struct TuneCard: View {
     private var newer: [TuneRecord] {
         tunes.filter { $0.finished && $0.language == tune.language && $0.languages == tune.languages && $0.startedAt > tune.startedAt }
     }
-    /// The newest finished tune of its language or mix whose top 4 differs from the models in use now.
+    /// The newest finished tune of its language or mix, still the speaker's, whose top 4 differs from the models in use now.
     private var offersUse: Bool {
-        guard newer.isEmpty, let top = tune.standing?.top else { return false }
+        guard newer.isEmpty, !gone, let top = tune.standing?.top else { return false }
         return Set(top) != Set(dictation.cloudInUse(tune.language))
     }
     private func day(_ iso: String) -> String { (ISO8601DateFormatter().date(from: iso) ?? Date()).formatted(.dateTime.day().month(.abbreviated)) }
 }
 
-/// New tune…: the language and the source; Start opens the tune.
+/// New tune…: the language or mix, the source and, for a voice test, the takes; Start opens the tune.
 struct NewTuneSheet: View {
     @ObservedObject var dictation: Dictation
     @State var choice: NewTune
     @Environment(\.dismiss) private var dismiss
     @State private var usable = 0
+    @State private var earlier = 0
     var body: some View {
-        let few = usable < VoiceRanking.minimum, dictations = choice.language == Language.english && !few
+        let few = usable < VoiceRanking.minimum, english = choice.language == Language.english
         VStack(alignment: .leading, spacing: Spacing.l) {
             Text("New tune").font(.cardTitle).accessibilityAddTraits(.isHeader)
             Picker("Language", selection: $choice.language) {
-                ForEach(dictation.languages, id: \.self) { Text(Language.name($0)).tag($0) }
+                ForEach(dictation.languages.filter { !Language.unspaced.contains($0) }, id: \.self) { Text(Language.name($0)).tag($0) }
+                if dictation.languageChoices.contains(Language.mixed) {
+                    Text(Language.name(Language.mixed, mix: dictation.languages)).tag(Language.mixed)
+                }
             }.fixedSize()
             VStack(alignment: .leading, spacing: Spacing.s) {
                 Text("Source").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
                 HStack(spacing: Spacing.xs) {
-                    radio("Past dictations", .dictations).disabled(!dictations)
-                    if choice.language != Language.english { InfoButton("Fennec compares on past dictations in English only. Tune other languages with a voice test.") }
+                    radio("Past dictations", on: choice.source == .dictations) { choice.source = .dictations }.disabled(!english || few)
+                    if !english { InfoButton("Fennec compares on past dictations in English only. Tune other languages with a voice test.") }
                     else if few { InfoButton("Dictate \(VoiceRanking.minimum - usable) more first. Tune compares on dictations you pasted or copied and corrected.") }
                 }
-                HStack(spacing: Spacing.xs) {
-                    radio("A voice test", .voiceTest).disabled(choice.language == Language.english)
-                    if choice.language == Language.english { InfoButton("English’s voice test is in Setup. Run setup again from Settings to take it again.") }
+                radio("A voice test", on: choice.source == .voiceTest) { choice.source = .voiceTest }
+            }
+            if choice.source == .voiceTest {
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    Text("Takes").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
+                    HStack(spacing: Spacing.s) {
+                        radio("Use your earlier takes", on: !choice.newTakes) { choice.newTakes = false }.disabled(earlier == 0)
+                        if earlier > 0 { Text("\(earlier) phrases kept").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
+                    }
+                    radio("Record new takes", on: choice.newTakes) { choice.newTakes = true }
                 }
             }
             HStack {
                 Spacer()
                 keyButton("Cancel", "Esc", shortcut: .cancelAction) { dismiss() }
-                keyButton("Start", "↩", .primary, shortcut: .defaultAction, action: start).disabled(!startable)
+                keyButton("Start", "↩", .primary, shortcut: .defaultAction, action: start).disabled(choice.source == .dictations && (!english || few))
             }
         }
         .padding(Spacing.xl).frame(width: 440)
-        // Another language is tuned with a voice test.
-        .onChange(of: choice.language) { _, language in choice.source = language == Language.english ? .dictations : .voiceTest }
-        .onAppear { usable = (try? dictation.store.testRecordings(sets: [TestSet.dictationsID]).count) ?? 0 }
+        .onAppear {
+            usable = (try? dictation.store.testRecordings(sets: [TestSet.dictationsID]).count) ?? 0
+            if usable < VoiceRanking.minimum { choice.source = .voiceTest }
+            update()
+        }
+        // Another language and a mix are tuned with a voice test, on earlier takes when there are some.
+        .onChange(of: choice.language) { _, language in if language != Language.english { choice.source = .voiceTest }; update() }
     }
-    private var startable: Bool {
-        choice.source == .dictations ? choice.language == Language.english && usable >= VoiceRanking.minimum : choice.language != Language.english
+    private func update() {
+        earlier = dictation.earlierTakes(choice.language)
+        choice.newTakes = earlier == 0
     }
-    private func radio(_ title: String, _ source: TuneRecord.Source) -> some View {
-        let on = choice.source == source
-        return Button { choice.source = source } label: {
+    private func radio(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: Spacing.s) { Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Palette.accent : Palette.secondaryLabel); Text(title) }
                 .font(.system(size: 15)).contentShape(.rect)
         }.buttonStyle(.plain).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
-    private func start() { dismiss(); Navigate.to(.startTune(choice.language, choice.source)) }
+    private func start() { dismiss(); Navigate.to(.startTune(choice.language, choice.source, newTakes: choice.source == .voiceTest && choice.newTakes)) }
 }

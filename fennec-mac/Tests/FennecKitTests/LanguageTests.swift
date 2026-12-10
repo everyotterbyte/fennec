@@ -407,6 +407,41 @@ import Testing
     #expect(f.app.models.chosen == ["bg": ["asked"]] && f.app.models.enabled == ["english", "both"])
 }
 
+@Test @MainActor func aMixsVoiceTestRanksTheModelsThatHearTheMixAndChoosesItsOwn() async throws {
+    let b = try BulgarianFixture(); defer { b.t.f.cleanup() }
+    let f = b.t.f
+    f.app.models.enabled = ["english", "both"]
+    let test = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), language: Language.mixed)
+    #expect(test.languages == ["en", "bg"] && test.inLanguage == " in English + Bulgarian")
+    // Its phrases are written once, by the mix's prompt, with every language of the mix named.
+    test.writePhrases(); try await wait { !test.writing }
+    let ask = try #require(b.asks.first)
+    let prompt = try Prompts.load(VoiceTest.mixedPhrasesPrompt, root: f.root)
+    let input = try #require(JSONSerialization.jsonObject(with: Data(ask.input.utf8)) as? [String: Any])
+    #expect(ask.instructions == prompt && input["languages"] as? [String] == ["English", "Bulgarian"] && input["language"] == nil)
+    let set = try #require(test.setID)
+    #expect(try f.store.newestRecordedSet(language: Language.mixed, languages: ["en", "bg"]) == set)
+    #expect(try f.store.newestRecordedSet(language: Language.mixed, languages: ["en", "de"]) == nil)
+    // Only the models that hear every language of the mix and can be sent none rank, asked with none.
+    #expect(test.rankingModels.map(\.id) == ["both"])
+    test.startVoiceTest()
+    test.record(); try await wait { test.take == .recording }
+    test.stop(); test.keep()
+    try await wait { b.heard.count == 1 && !test.evaluating }
+    #expect(b.heard.allSatisfy { $0.model == "both" && $0.language == nil })
+    let tune = try #require(f.app.tunes.first)
+    #expect(tune.language == Language.mixed && tune.languages == ["en", "bg"] && tuneTitle(tune) == "English + Bulgarian · Voice test")
+    // Use these models when mixing: the mix's own, while the speaker's languages are still that mix.
+    test.setSelected("both", true)
+    #expect(test.applySelection())
+    #expect(f.app.models.chosen[Models.mix(["en", "bg"])] == ["both"] && f.app.cloudInUse(Language.mixed) == ["both"] && f.app.models.enabled == ["english", "both"])
+    // Use these models from the mix's card stores them as the mix's too.
+    #expect(f.app.useCloud([], for: Language.mixed, mix: ["en", "bg"]).isEmpty && f.app.cloudInUse(Language.mixed) == ["both", "english"])
+    #expect(f.app.useCloud(["both"], for: Language.mixed, mix: ["en", "bg"]).isEmpty && f.app.cloudInUse(Language.mixed) == ["both"])
+    f.defaults.set(["bg", "de"], forKey: DefaultsKey.languages)
+    #expect(f.app.cloudInUse(Language.mixed) == ["both", "english"])
+}
+
 @Test func homeAndModelsScoreANewInstallOnEnglishsVoiceTestOnly() throws {
     let f = try DataFixture(); defer { f.cleanup() }
     let mic = Microphone(uid: "mic", name: "Mic")

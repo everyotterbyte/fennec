@@ -182,8 +182,10 @@ struct ResultsTable: View {
     var topHelp = RankingPanel.topHelp
     /// Tune: models that didn't answer, with the glyph in their score cell.
     var failed: [String] = []
-    /// A tune's stored Results: models no longer in the catalog or that the key can't use, struck through and never ticked.
+    /// A tune's stored Results: models no longer in the catalog or that the key can't use, struck through and never ticked,
+    /// and the prices it showed.
     var unavailable: Set<String> = []
+    var prices: [String: Double]?
     private static let widths: (use: CGFloat, lab: CGFloat, top: CGFloat, now: CGFloat, words: CGFloat, speed: CGFloat, price: CGFloat) = (28, 96, 76, 52, 200, 52, 72)
     var body: some View {
         VStack(spacing: 0) {
@@ -226,7 +228,7 @@ struct ResultsTable: View {
                 Text(row.map { scorePercent($0.score) } ?? "—").monospacedDigit().frame(width: 54, alignment: .trailing)
             }.frame(width: w.words, alignment: .trailing)
             Text(row?.median.map(seconds) ?? "—").monospacedDigit().frame(width: w.speed, alignment: .trailing)
-            Text(perMinute(model?.pricePerMinute)).monospacedDigit().frame(width: w.price, alignment: .trailing)
+            Text(perMinute(prices.map { $0[id] } ?? model?.pricePerMinute)).monospacedDigit().frame(width: w.price, alignment: .trailing)
         }
         .font(.system(size: 13)).padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs).frame(minHeight: 32)
         // A click anywhere on the row ticks it, not only on the checkbox.
@@ -331,6 +333,8 @@ final class LiveRanking: ObservableObject {
     /// Every take's fill and whether it is scored, and the takes the standings hold, so a pill stays until the ranking has its take.
     private var fills: [(id: String, scored: Bool, fill: Double)] = []
     private var rankedIDs = Set<String>()
+    /// The takes the standings hold: every model answered, timed out or failed for good on them.
+    var scored: Set<String> { rankedIDs }
 
     var standing: VoiceRanking.Standing { standings.last! }
     /// The standing before the newest scored take, for the up and down glyphs.

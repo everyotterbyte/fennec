@@ -45,19 +45,21 @@ extension Store {
     // registered as it starts, so it is never a dictation, and is in the set's language.
     // Its source ID is `<phrase ID>/<recording ID>`. Another language's set names its `language`, and `writtenBy`, the
     // LLM and prompt that wrote its phrases.
-    public func createRecordedSet(name: String, phrases: [TestPhrase], language: String = Language.english, writtenBy: [String: String]? = nil) throws -> String {
+    /// A mix's set is `Language.mixed` and lists its `languages`.
+    public func createRecordedSet(name: String, phrases: [TestPhrase], language: String = Language.english, languages: [String] = [], writtenBy: [String: String]? = nil) throws -> String {
         let id = UUID().uuidString
         var manifest: [String: Any] = ["format": 1, "kind": "fennec-recorded-test-set", "id": id, "name": name, "created_at": now(),
                                        "phrases": try JSONSerialization.jsonObject(with: JSONEncoder().encode(phrases))]
         if language != Language.english { manifest["language"] = language }
+        if language == Language.mixed { manifest["languages"] = languages }
         if let writtenBy { manifest["written_by"] = writtenBy }
         try run("INSERT INTO accuracy_sets VALUES (?, ?, ?)", [.text(id), .text(name),
                 .text(String(decoding: try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys]), as: UTF8.self))])
         return id
     }
 
-    /// Start over: a new set with the same manifest (phrases, language, writtenBy) but its own ID, name and date, so it is
-    /// the newest of its language.
+    /// Start over or Record new takes: a new set with the same manifest (phrases, language, writtenBy) but its own ID, name
+    /// and date, so it is the newest of its language.
     public func copyRecordedSet(_ set: String, name: String) throws -> String {
         guard let manifest = try query("SELECT manifest FROM accuracy_sets WHERE id = ?", [.text(set)], row: { Self.string($0, 0) }).first,
               var object = try JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any],
@@ -67,12 +69,6 @@ extension Store {
         try run("INSERT INTO accuracy_sets VALUES (?, ?, ?)", [.text(id), .text(name),
                 .text(String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self))])
         return id
-    }
-
-    /// Start over: a recorded set, its takes, their audio and their answers are deleted.
-    public func deleteRecordedSet(_ set: String) throws {
-        try deleteConfirmed(Set(query("SELECT recording_id FROM accuracy_items WHERE set_id = ?", [.text(set)]) { Self.string($0, 0) }))
-        try run("DELETE FROM accuracy_sets WHERE id = ?", [.text(set)])
     }
 
     public func beginTestTake(set: String, phrase: TestPhrase, microphone: Microphone) throws -> Recording {
@@ -88,9 +84,10 @@ extension Store {
         }
     }
 
-    /// Another language's current set: its newest (spec › Data); nil before its phrases are written.
-    public func newestRecordedSet(language: String) throws -> String? {
-        try query("SELECT s.id FROM accuracy_sets s WHERE \(Self.setLanguage) = ? ORDER BY s.rowid DESC LIMIT 1", [.text(language)]) { Self.string($0, 0) }.first
+    /// Another language's or a mix's current set: its newest (spec › Data); nil before its phrases are written.
+    public func newestRecordedSet(language: String, languages: [String] = []) throws -> String? {
+        try query("SELECT s.id FROM accuracy_sets s WHERE \(Self.setLanguage) = ? AND (? != '\(Language.mixed)' OR json_extract(s.manifest, '$.languages') = json(?)) ORDER BY s.rowid DESC LIMIT 1",
+                  [.text(language), .text(language), try Self.each(languages)]) { Self.string($0, 0) }.first
     }
 
     /// The phrases a set recorded in Fennec was created with, or nil for a set made before they were stored.

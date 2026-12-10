@@ -199,7 +199,7 @@ enum Gallery {
         guard let finished = app.tunes.first, let standing = finished.standing else { throw FennecError("The gallery's tune didn't finish.") }
         let newer = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
         for take in takes.suffix(18) { try store.addTuneItem(newer, recording: take.id) }
-        try store.finishTune(newer, standing: standing, inUse: inUse); try store.useTune(newer)
+        try store.finishTune(newer, standing: standing, inUse: inUse, prices: finished.prices); try store.useTune(newer)
         let paused = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
         for take in takes.prefix(6) { try store.addTuneItem(paused, recording: take.id) }
         app.refreshTunes()
@@ -207,7 +207,8 @@ enum Gallery {
         return [("tune-1-start", screen(start) { start.screen = .start }), ("tune-2-models", screen(start) { start.screen = .models }),
                 ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results)),
                 ("tune-5-results-from-card", { AnyView(StoredResults(dictation: app, tune: finished, close: {}).frame(width: 880, height: 720)) }),
-                ("window-tuning", tuning), ("tuning-2-new-tune", { AnyView(NewTuneSheet(dictation: app, choice: NewTune()).modifier(FennecTheme())) })]
+                ("window-tuning", tuning), ("tuning-2-new-tune", { AnyView(NewTuneSheet(dictation: app, choice: NewTune()).modifier(FennecTheme())) }),
+                ("tuning-3-new-voice-test", { AnyView(NewTuneSheet(dictation: app, choice: NewTune(source: .voiceTest)).modifier(FennecTheme())) })]
     }
     /// The dictation panel in each of the Design 2.0 prototype's states, with its example models and
     /// dictation. The marks are computed from the example transcripts, as after a real dictation; nothing is recorded or sent.

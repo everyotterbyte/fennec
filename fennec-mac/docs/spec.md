@@ -1531,7 +1531,8 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   (empty while unfinished), the models chosen to compare, and, once
   finished, whether its top 4 was settled, the models in use then, the top
   4, and its Results as shown (each model's words heard right, band, speed
-  and price), and used_at (empty until the speaker used its models). The
+  and price), how many it had compared when Compare more dictations began,
+  and used_at (empty until the speaker used its models). The
   answers themselves are `transcriptions`, like any other.
 - `tune_items`: the dictations or takes a tune has compared: tune,
   recording, when. A card's count is its items.

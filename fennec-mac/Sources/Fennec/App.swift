@@ -115,7 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.button?.toolTip = "Fennec · \(GlobalShortcut.label) to dictate"
         dictation.showPanel = { [weak self] frame in self?.showPanel(frame: frame) }
         dictation.hidePanel = { [weak self] in self?.hidePanel() }
-        dictation.languageRemoved = { [weak self] in self?.voiceTests[$0]?.window.close() }
+        // Its voice test closes, and the mix's, which no longer matches.
+        dictation.languageRemoved = { [weak self] in self?.voiceTests[$0]?.window.close(); self?.voiceTests[Language.mixed]?.window.close() }
         observation = dictation.objectWillChange.sink { [weak self] in
             DispatchQueue.main.async { self?.updateStatus(); self?.resizePanel() }
         }
@@ -285,26 +286,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Where `Navigate.to` goes.
     func open(_ destination: Navigate.Destination) {
         switch destination {
-        case .startTune(let language, let source):
+        case .startTune(let language, let source, let newTakes):
             pauseTunes()
-            if source == .dictations { tuneEngine.startNew(); openTune() } else { openVoiceTest(language) }
+            if source == .dictations { tuneEngine.startNew(); openTune() } else { openVoiceTest(language, newTakes: newTakes, fresh: true) }
         case .continueTune(let id):
             guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
             pauseTunes(except: id)
             if record.source == .dictations { tuneEngine.resume(id); openTune() }
-            else if record.language == Language.english { openSetup() } else { openVoiceTest(record.language) }
+            // Setup's voice test continues in Setup until Setup is finished.
+            else if record.language == Language.english && !UserDefaults.standard.bool(forKey: DefaultsKey.onboardingCompleted) { openSetup() }
+            else { openVoiceTest(record.language, tune: record) }
         case .endTune(let id):
             guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
             Task {
-                if record.source == .dictations { await tuneEngine.end(id); return }
-                let open = record.language == Language.english ? setupVoiceTest : voiceTests[record.language]?.test
-                if let test = open ?? (try? VoiceTest(dictation: dictation, language: record.language)), test.tuneID == id { await test.end() }
+                // The engine that holds it, or one of its own, so the tune running elsewhere is left alone.
+                if record.source == .dictations { await (tune?.tuneID == id ? tuneEngine : Tune(dictation: dictation)).end(id); return }
+                let open = (voiceTests.values.map(\.test) + [setupVoiceTest].compactMap(\.self)).first { $0.tuneID == id }
+                guard let test = open ?? (try? voiceTestEngine(tune: record)), test.tuneID == id else { return }
+                await test.end()
             }
         case .tuneResults(let id): openTuneResults(id)
         case .setup: openSetup()
         case .setupAgain: openSetup(again: true)
         case .recordTraining: openTraining()
-        case .voiceTest(let language): openVoiceTest(language)
         case .collect: train?.collect(); train?.showCard = true; openLibrary(section: .training)
         case .download:
             if let id = dictation.serverSession.ready?.id, let model = train?.models.first(where: { $0.id == id }) { train?.choose(model) }
@@ -318,6 +322,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSetup(again: Bool = false) {
         if again { UserDefaults.standard.set(Setup.Step.explainer.rawValue, forKey: DefaultsKey.setupStep); setup?.step = .explainer }
         if setupWindow == nil {
+            // One engine on English's set at a time: Setup's.
+            voiceTests[Language.english]?.window.close(); voiceTests[Language.english] = nil
             let setup = Setup(dictation: dictation), voiceTest: VoiceTest, training: VoiceTest
             do { voiceTest = try VoiceTest(dictation: dictation); training = try trainingSpeech() } catch {
                 let alert = NSAlert(); alert.messageText = "Setup could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
@@ -373,12 +379,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     /// The voice test in another language, from Settings: it ranks the speech models the key can use that hear it, and
     /// opens where it was. The shortcut records in it only while its window is focused or a take is recording.
-    private func openVoiceTest(_ language: String) {
+    /// A tune with a voice test in a language or the mix of the speaker's languages, on earlier takes or `newTakes`.
+    /// A voice test ranking the speech models the key can use: a given tune's, or the language's current set.
+    private func voiceTestEngine(language: String = Language.english, tune: TuneRecord? = nil) throws -> VoiceTest {
+        let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language, tune: tune)
+        test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
+        test.opensResults = true
+        test.refreshResults()
+        return test
+    }
+    /// A tune with a voice test: a given one (`tune`), or New tune…'s (`fresh`), on earlier takes or `newTakes`. While
+    /// Setup is open, English's is Setup's.
+    private func openVoiceTest(_ language: String, newTakes: Bool = false, fresh: Bool = false, tune record: TuneRecord? = nil) {
         guard !Language.unspaced.contains(language) else { return }
+        if language == Language.english, setupWindow != nil { return openSetup() }
+        // A window is for one set, and a mix's for the languages it opened with.
+        let mix = record?.languages ?? (language == Language.mixed ? dictation.languages : [])
+        let set = record?.set ?? dictation.currentSet(language, languages: mix)
+        if let open = voiceTests[language], open.test.languages != mix || set != nil && open.test.setID != set { open.window.close(); voiceTests[language] = nil }
         if voiceTests[language] == nil {
             do {
-                let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language)
-                test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
+                let test = try voiceTestEngine(language: language, tune: record)
                 let close: () -> Void = { [weak self] in self?.voiceTests[language]?.window.close() }
                 let window = focusedWindow(title: "Voice test" + test.inLanguage, content: VoiceTestStep(voiceTest: test, dictation: dictation, close: close),
                                            focused: { [weak test] in test?.active = $0 }, closed: { [weak test] in test?.close() })
@@ -387,6 +408,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let alert = NSAlert(); alert.messageText = "The voice test could not open"; alert.informativeText = error.localizedDescription; alert.runModal(); return
             }
         }
+        // New tune… makes a new tune: one paused on this set stays on its card.
+        if fresh { voiceTests[language]?.test.leaveResults() }
+        if newTakes { voiceTests[language]?.test.newTakes() }
         voiceTests[language]?.test.refreshResults()
         voiceTests[language]?.window.makeKeyAndOrderFront(nil); NSApp.activate()
     }
@@ -399,6 +423,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// One tune runs at a time: starting or continuing one pauses the one comparing.
     private func pauseTunes(except id: String? = nil) {
         if let tune, tune.screen == .comparing, tune.tuneID != id { tune.pause() }
+        for test in voiceTests.values.map(\.test) + [setupVoiceTest].compactMap(\.self) where test.session && test.tuneID != id { test.pause() }
     }
     /// A finished tune's Results, as it finished: Use these models takes its recommendation.
     private func openTuneResults(_ id: String) {
@@ -548,10 +573,10 @@ private final class DictationPanel: NSPanel {
     /// A section of the Fennec window (To check is Dictations' filter, Keys a group of Settings), Tuning with New tune…
     /// open (`newTune`), a tune started from New tune…, continued, ended or opened at its Results, Setup (`setupAgain`
     /// from its first step), Record training speech, Training after Collect now (`collect`) or after starting the ready
-    /// model's download (`download`), the explainer, How Fennec works, or the voice test in another language.
+    /// model's download (`download`), the explainer, or How Fennec works.
     enum Destination: Hashable {
-        case home, dictations, toCheck, models, tuning, training, service, settings, keys, setup, setupAgain, recordTraining, collect, download, explainer, voiceTest(String)
-        case newTune(String, TuneRecord.Source), startTune(String, TuneRecord.Source), continueTune(String), endTune(String), tuneResults(String)
+        case home, dictations, toCheck, models, tuning, training, service, settings, keys, setup, setupAgain, recordTraining, collect, download, explainer
+        case newTune(String, TuneRecord.Source), startTune(String, TuneRecord.Source, newTakes: Bool), continueTune(String), endTune(String), tuneResults(String)
     }
     /// Opens the destination's window and brings Fennec forward.
     static func to(_ destination: Destination) { (NSApp?.delegate as? AppDelegate)?.open(destination) }
