@@ -553,3 +553,20 @@ import Testing
     again.startVoiceTest()
     #expect(again.tuneID != nil && again.tuneID != paused.id && f.app.tunes.first { $0.id == paused.id }?.compared == 1)
 }
+
+@Test @MainActor func aVoiceTestTuneOpensResultsByItselfWhenNoPhraseIsLeft() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.voiceTest.startVoiceTest()
+    for _ in phrases { try await f.recordAndKeep() }
+    try await wait { !f.voiceTest.evaluating && !f.app.backfilling && f.voiceTest.standing.phrases == 3 }
+    // Setup's waits for That's enough.
+    #expect(!f.voiceTest.showingResults)
+    f.voiceTest.showResults(); f.voiceTest.setSelected("best", true)
+    #expect(f.voiceTest.applySelection())
+    // A tune on the earlier takes, every phrase kept: once they are ranked, Results open and the tune finishes.
+    let again = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), phrases: phrases)
+    again.opensResults = true
+    again.startVoiceTest()
+    try await wait { again.showingResults }
+    #expect(f.app.tunes.first?.finished == true && f.app.tunes.first?.compared == 3 && f.app.tunes.count == 2)
+}

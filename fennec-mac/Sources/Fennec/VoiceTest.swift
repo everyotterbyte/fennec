@@ -55,6 +55,11 @@ final class VoiceTest: ObservableObject {
     private(set) var tuneID: String?
     /// Record new takes made this set: its tune says so.
     private var freshSet = false
+    /// A tune with a voice test (not Setup's): Results open by themselves once the earlier takes settle the top 4, before
+    /// a new phrase is recorded, or once every phrase is kept and ranked.
+    var opensResults = false
+    /// This session has recorded nothing yet: only earlier takes are in the ranking.
+    private var earlierOnly = false
     let dictation: Dictation
     /// The phrases; in another language, none until the combining LLM has written them.
     @Published private(set) var phrases: [TestPhrase]
@@ -176,7 +181,7 @@ final class VoiceTest: ObservableObject {
             }
             // A tune that finished (Results, then the window closed) stays on its card: this is a new one.
             if let tuneID, try dictation.store.tune(tuneID)?.finished != false { self.tuneID = nil }
-            reload(); session = true; showingResults = false; message = ""
+            reload(); session = true; showingResults = false; message = ""; earlierOnly = keptCount > 0
             // Earlier takes are compared first: the tune starts now, with them.
             syncTune(create: true)
             if take == .idle { index = nextPending(after: -1) ?? 0 }
@@ -215,6 +220,7 @@ final class VoiceTest: ObservableObject {
         }
     }
     func record() {
+        earlierOnly = false
         guard training || setID != nil, dictation.phase == .idle else { message = "Finish your dictation before recording \(training ? "training speech" : "the voice test")."; return }
         // One take holds the microphone at a time, whichever window it is in.
         guard dictation.captureOwner == nil || dictation.captureOwner === self else { message = "Finish the recording in the other window first."; return }
@@ -539,10 +545,17 @@ final class VoiceTest: ObservableObject {
         spent = (setID.flatMap { try? dictation.store.cost(set: $0) }) ?? 0
         ranking.refresh(Array(((setID.flatMap { try? dictation.store.testResults(set: $0) }) ?? []).reversed()), models: rankingModels.filter { !dropped.contains($0.id) }) { [weak self] in
             self?.syncTune(create: false)
+            self?.openResultsWhenDone()
             // Results follow the newest top 4 until the ticks are edited.
             guard let self, showingResults, !selectionEdited else { return }
             selected = Set(standing.top)
         }
+    }
+    /// Results open by themselves (`opensResults`): the earlier takes settled the top 4, or no phrase is left to record,
+    /// once every kept take is ranked and nothing is under review.
+    private func openResultsWhenDone() {
+        guard opensResults, session, !showingResults, take == .idle, standing.phrases > 0, ranking.scored.count == keptCount else { return }
+        if earlierOnly && standing.settled || done { showResults() }
     }
     /// The ranking footer's trouble: OpenRouter out of reach, the key rejected or out of credit, a phrase whose audio
     /// couldn't be prepared, or models that failed for good on the newest phrase.

@@ -384,6 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func voiceTestEngine(language: String = Language.english, tune: TuneRecord? = nil) throws -> VoiceTest {
         let dictation: Dictation = dictation, test = try VoiceTest(dictation: dictation, language: language, tune: tune)
         test.speechModels = { [unowned dictation] in Setup.speechModels(dictation.models.catalog) }
+        test.opensResults = true
         test.refreshResults()
         return test
     }
