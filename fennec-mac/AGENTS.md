@@ -113,7 +113,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `RecordTrainingViews.swift`: Record training speech: introduction,
     session, Finished and the speech card.
   - `Tune.swift`, `TuneViews.swift`: Tune: Start, Models to compare,
-    Comparing and Results, and `KeyStatus`, the key's lines it shares with the
+    Comparing and Results, a finished tune's Results opened from its card
+    (`StoredResults`), and `KeyStatus`, the key's lines it shares with the
     voice test in another language.
   - `PanelView.swift`: the dictation panel: `PanelView` in every state, the
     language control (Listening's segmented control, Review's pop-up button),
@@ -121,7 +122,8 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
     text, `SuggestionEditor` with its `ReviewTextView`, `MarkLayoutManager`
     for the marks' underlines and `LineClipView` for whole-line scrolling.
   - `LibraryView.swift`: the Fennec window: its sidebar and routing.
-    `HomeView.swift`: Home. `TrainingView.swift`: Training: the speech card,
+    `HomeView.swift`: Home. `TuningView.swift`: Tuning: the tunes' cards and
+    New tune…. `TrainingView.swift`: Training: the speech card,
     the server's card and the command line's, the active session's card with
     its model rows, and the past sessions' lines. `ServiceView.swift`: Fennec Service,
     connecting to a Fennec server and disconnecting.

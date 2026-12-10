@@ -273,3 +273,43 @@ private struct TuneResults: View {
         message = off.isEmpty ? "" : "Not turned on, because a working key is missing: \(ListFormatter.localizedString(byJoining: off))."
     }
 }
+
+// MARK: Results from a card
+
+/// A finished tune's Results as it finished (spec › Tuning): its ranking, its top 4 ticked but for models that can't run,
+/// and the Now column as the models are now. No Back; Use these models takes the recommendation, Not now changes nothing.
+struct StoredResults: View {
+    @ObservedObject var dictation: Dictation
+    let tune: TuneRecord
+    let close: () -> Void
+    @State private var selected = Set<String>()
+    @State private var message = ""
+    var body: some View {
+        let standing = tune.standing ?? .init(), inUse = Set(dictation.cloudInUse(tune.language)), chosen = selected.count
+        let count = "\(tune.compared) \(tune.source == .dictations ? "dictations" : "phrases")"
+        WizardWindow(steps: Tune.steps, current: 1, title: standing.settled ? "Fennec found your models" : "Your best models so far",
+                     aside: tuneTitle(tune) + " · " + count, back: nil,
+                     primary: tune.language == Language.english ? "Use these models" : tune.language == Language.mixed ? "Use these models when mixing" : "Use these models for \(Language.name(tune.language))",
+                     primaryDisabled: chosen == 0,
+                     extra: AnyView(keyButton("Not now", "Esc", shortcut: .cancelAction, action: close)), onPrimary: use) {
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                ResultsTable(standing: standing, dictation: dictation, selected: $selected, inUse: inUse, topHelp: Tune.topHelp, unavailable: unavailable)
+                Text(chosen == 0 ? "Choose at least one model." : chosen == 1 ? "1 model chosen" : "\(chosen) models chosen").font(.system(size: 15, weight: .semibold))
+                if !message.isEmpty { StatusLine(kind: .warning, text: message) }
+            }
+        }
+        .onAppear { selected = Set(standing.top).subtracting(unavailable) }
+    }
+    private var unavailable: Set<String> {
+        Set((tune.standing?.order ?? []).filter { id in !dictation.models.catalog.contains { $0.id == id && dictation.models.isReady($0) } })
+    }
+    private func use() {
+        let picked = selected.subtracting(unavailable)
+        if tune.language == Language.english {
+            let off = dictation.models.useCloud(picked)
+            guard off.isEmpty else { message = "Not turned on, because a working key is missing: \(ListFormatter.localizedString(byJoining: off))."; return }
+        } else { dictation.models.useCloud(picked, for: tune.language) }
+        try? dictation.store.useTune(tune.id); dictation.refreshTunes()
+        close()
+    }
+}

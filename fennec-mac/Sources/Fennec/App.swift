@@ -71,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var training: VoiceTest?
     private var tuneWindow: NSWindow?
     private var tune: Tune?
+    private var tuneResultsWindow: NSWindow?
     /// The voice test in each other language, its window and session kept for as long as Fennec runs.
     private var voiceTests: [String: (window: NSWindow, test: VoiceTest)] = [:]
     private var train: Train?
@@ -241,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         _ = add("Open Fennec", #selector(openFennec))
         _ = add("Dictations", #selector(openDictations))
+        _ = add("Tuning", #selector(openTuning))
         _ = add("Settings…", #selector(openSettings), key: ",")
         menu.addItem(.separator())
         _ = add("Report a Problem…", #selector(reportProblem))
@@ -276,13 +278,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func openFennec() { openLibrary(section: .home) }
     @objc private func openDictations() { openLibrary(section: .dictations) }
+    @objc private func openTuning() { openLibrary(section: .tuning) }
     @objc private func openSettings() { openLibrary(section: .settings) }
     @objc private func reportProblem() { Feedback.open(.problem, dictation: dictation, serverConnected: train?.client != nil) }
     @objc private func suggestIdea() { Feedback.open(.idea, dictation: dictation, serverConnected: train?.client != nil) }
     /// Where `Navigate.to` goes.
     func open(_ destination: Navigate.Destination) {
         switch destination {
-        case .tune: openTune()
+        case .startTune(let language, let source):
+            pauseTunes()
+            if source == .dictations { tuneEngine.startNew(); openTune() } else { openVoiceTest(language) }
+        case .continueTune(let id):
+            guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
+            pauseTunes(except: id)
+            if record.source == .dictations { tuneEngine.resume(id); openTune() }
+            else if record.language == Language.english { openSetup() } else { openVoiceTest(record.language) }
+        case .endTune(let id):
+            guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
+            Task {
+                if record.source == .dictations { await tuneEngine.end(id); return }
+                let open = record.language == Language.english ? setupVoiceTest : voiceTests[record.language]?.test
+                if let test = open ?? (try? VoiceTest(dictation: dictation, language: record.language)), test.tuneID == id { await test.end() }
+            }
+        case .tuneResults(let id): openTuneResults(id)
         case .setup: openSetup()
         case .setupAgain: openSetup(again: true)
         case .recordTraining: openTraining()
@@ -372,10 +390,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         voiceTests[language]?.test.refreshResults()
         voiceTests[language]?.window.makeKeyAndOrderFront(nil); NSApp.activate()
     }
+    /// Tune's engine, one for as long as Fennec runs.
+    private var tuneEngine: Tune {
+        if let tune { return tune }
+        let tune = Tune(dictation: dictation); self.tune = tune
+        return tune
+    }
+    /// One tune runs at a time: starting or continuing one pauses the one comparing.
+    private func pauseTunes(except id: String? = nil) {
+        if let tune, tune.screen == .comparing, tune.tuneID != id { tune.pause() }
+    }
+    /// A finished tune's Results, as it finished: Use these models takes its recommendation.
+    private func openTuneResults(_ id: String) {
+        guard let record = dictation.tunes.first(where: { $0.id == id }), record.standing != nil else { return }
+        tuneResultsWindow?.close()
+        let close: () -> Void = { [weak self] in self?.tuneResultsWindow?.close() }
+        tuneResultsWindow = focusedWindow(title: "Tune", content: StoredResults(dictation: dictation, tune: record, close: close), focused: { _ in }, closed: {})
+        tuneResultsWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
+    }
     /// Tune, one for as long as Fennec runs: closing its window while it compares pauses it, and it opens where it was.
     private func openTune() {
         if tuneWindow == nil {
-            let tune = self.tune ?? Tune(dictation: dictation)
+            let tune = tuneEngine
             tune.close = { [weak self] in self?.tuneWindow?.close() }
             tuneWindow = focusedWindow(title: "Tune", content: TuneView(tune: tune, dictation: dictation), focused: { _ in },
                                        closed: { [weak tune] in if tune?.screen == .comparing { tune?.pause() } })
@@ -509,10 +545,14 @@ private final class DictationPanel: NSPanel {
 
 /// Where screens send the person.
 @MainActor enum Navigate {
-    /// A section of the Fennec window (To check is Dictations' filter, Keys a group of Settings), Tune, Setup (`setupAgain`
+    /// A section of the Fennec window (To check is Dictations' filter, Keys a group of Settings), Tuning with New tune…
+    /// open (`newTune`), a tune started from New tune…, continued, ended or opened at its Results, Setup (`setupAgain`
     /// from its first step), Record training speech, Training after Collect now (`collect`) or after starting the ready
     /// model's download (`download`), the explainer, How Fennec works, or the voice test in another language.
-    enum Destination: Hashable { case home, dictations, toCheck, models, training, service, settings, keys, tune, setup, setupAgain, recordTraining, collect, download, explainer, voiceTest(String) }
+    enum Destination: Hashable {
+        case home, dictations, toCheck, models, tuning, training, service, settings, keys, setup, setupAgain, recordTraining, collect, download, explainer, voiceTest(String)
+        case newTune(String, TuneRecord.Source), startTune(String, TuneRecord.Source), continueTune(String), endTune(String), tuneResults(String)
+    }
     /// Opens the destination's window and brings Fennec forward.
     static func to(_ destination: Destination) { (NSApp?.delegate as? AppDelegate)?.open(destination) }
     /// Shows a section in the Fennec window, if it is there, without opening or raising it.

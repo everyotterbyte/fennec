@@ -557,7 +557,13 @@ final class VoiceTest: ObservableObject {
         return true
     }
     /// The cloud models in use for the test's language.
-    var inUse: [String] { dictation.models.active(language, speaker: dictation.languages).filter(\.isCloud).map(\.id).sorted() }
+    var inUse: [String] { dictation.cloudInUse(language) }
+    /// End on its card: once the ranking has every kept take, it finishes, not used, or before 10 phrases is removed.
+    func end() async {
+        if session { pause() }
+        refreshResults(); await ranking.task?.value
+        endTune(used: false)
+    }
     /// Finishes the tune with the ranking so far, as used or not; before 10 phrases one not used is removed.
     func endTune(before: [String]? = nil, used: Bool) {
         guard let tuneID else { return }

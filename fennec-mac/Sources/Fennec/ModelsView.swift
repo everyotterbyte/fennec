@@ -48,7 +48,7 @@ struct ModelsView: View {
             HStack(spacing: Spacing.s) {
                 Text("Models").font(.windowTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Tune…") { Navigate.to(.tune) }.buttonStyle(FennecButtonStyle(dictation.history.contains(where: \.scores) ? .primary : .secondary))
+                Button("Tune…") { Navigate.to(.newTune(Language.english, .dictations)) }.buttonStyle(FennecButtonStyle(dictation.history.contains(where: \.scores) ? .primary : .secondary))
             }
             if dictation.key == .rejected {
                 NextCard(kicker: nil, line: "OpenRouter didn’t accept your key", info: "Only models on this Mac can listen. Your choices are kept and come back with a working key.",

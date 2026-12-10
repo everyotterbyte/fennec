@@ -78,3 +78,40 @@ import Testing
     try f.store.removeTune(open)
     #expect(try f.store.tunes().map(\.id) == [finished] && (try f.store.tuneItems(open)).isEmpty)
 }
+
+@Test @MainActor func endFinishesATuneFromTenComparedAndRemovesOneBefore() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.app.models.setEnabled(f.model("twin"), true)
+    for i in 0..<12 {
+        let take = try f.store.beginRecording(microphone: Microphone(uid: "tune", name: "Microphone"), targetName: "Notes", targetBundleID: "notes")
+        try f.store.finishRecording(take.id, info: WAVInfo(sampleRate: 16_000, frames: 160_000, peakDB: -6, rmsDB: -20, clipped: false))
+        let processed = try f.store.addProcessed(recordingID: take.id, path: take.path, result: ProcessedAudio(duration: 30, pausesShortened: 0, noSpeech: false))
+        let input = try f.store.addTranscript(recordingID: take.id, processedID: processed, model: "twin", text: SetupFixture.heard["twin"]![phrases[i % 3].id]!, error: nil, startedAt: "now", latency: 0.2)
+        let guess = try f.store.addConsolidation(recordingID: take.id, inputs: [input], method: "openai", version: "test", result: Inference(text: "guess", latency: 1), error: nil)
+        _ = try f.store.approve(recordingID: take.id, consolidationID: guess, text: phrases[i % 3].text)
+    }
+    f.app.refreshHistory(); f.app.keyChecked(.works(left: nil))
+    let tune = Tune(dictation: f.app, defaults: f.defaults)
+    // A tune paused at 2 compared, then a fresh one that runs to Results: the first stays paused on its card.
+    tune.start()
+    try await wait { (f.app.tunes.first?.compared ?? 0) >= 2 }
+    tune.pause()
+    let short = try #require(f.app.tunes.first?.id)
+    tune.startNew()
+    #expect(tune.tuneID == nil && !tune.resumed)
+    tune.start()
+    try await wait { tune.screen == .results }
+    let long = try #require(tune.tuneID)
+    // Continue opens a given tune where it was; End on it, under 10, removes it and keeps the answers.
+    try f.store.unfinishTune(long); f.app.refreshTunes()
+    tune.resume(short)
+    let items = try f.store.tuneItems(short)
+    #expect(tune.tuneID == short && tune.compared.count == items.count)
+    let answers = f.attempts
+    await tune.end(short)
+    #expect(f.app.tunes.map(\.id) == [long] && f.attempts == answers)
+    // From 10 compared, End finishes it with the ranking so far, not used.
+    await tune.end(long)
+    let ended = try #require(f.app.tunes.first)
+    #expect(ended.finished && ended.usedAt == nil && ended.compared >= VoiceRanking.minimum && tune.tuneID == nil)
+}

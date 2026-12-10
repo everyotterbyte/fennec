@@ -61,14 +61,27 @@ final class Tune: ObservableObject {
         self.dictation = dictation; self.defaults = defaults
         observation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         load()
-        resume()
+        if let tune = (try? dictation.store.tunes())?.first(where: { !$0.finished && $0.source == .dictations }) { resume(tune.id) }
     }
-    /// An unfinished tune on past dictations carries on where it was, with its models and what it compared.
-    private func resume() {
-        guard let tune = (try? dictation.store.tunes())?.first(where: { !$0.finished && $0.source == .dictations }), let items = try? dictation.store.tuneItems(tune.id) else { return }
+    /// An unfinished tune on past dictations carries on where it was, with its models and what it compared; another one
+    /// running is paused first.
+    func resume(_ id: String) {
+        guard id != tuneID, let items = try? dictation.store.tuneItems(id), let tune = try? dictation.store.tune(id) else { return }
+        reset()
         let byID = Dictionary(uniqueKeysWithValues: usable.map { ($0.id, $0) })
         tuneID = tune.id; running = tune.models; compared = items.compactMap { byID[$0] }
         load()
+    }
+    /// New tune…: a fresh tune; an unfinished one stays paused on its card.
+    func startNew() { reset() }
+    /// End on its card: from 10 compared it finishes with the ranking so far, not used; before that it is removed.
+    func end(_ id: String) async {
+        if tuneID == id, screen == .comparing { pause() }
+        resume(id)
+        guard tuneID == id else { return }
+        await ranking.task?.value
+        if standing.canStop { showResults() } else { try? dictation.store.removeTune(id); dictation.refreshTunes() }
+        reset()
     }
 
     /// Every cloud speech model the key can use, the models in use first, then in catalog order.
