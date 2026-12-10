@@ -34,9 +34,10 @@ jobs:
   fennec:
     name: Fennec macOS app
     needs: changes
-    # The owner's own pull requests and pushes to main build on WarpBuild's Apple silicon, paid by the minute; everyone
-    # else's on GitHub's free runner. Each WarpBuild job is a fresh VM, so no other machine is at stake.
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) && 'warp-macos-26-arm64-6x' || 'macos-26' }}
+    # Routing only: the owner's own pull requests and pushes to main build on the paid runner the MAC_RUNNER variable
+    # names (WarpBuild's), everyone else's and any build while it is empty on GitHub's free one. A pull request can edit
+    # this line, so the fork approval setting and WarpBuild's spending cap are what guard the owner's credit.
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) && vars.MAC_RUNNER || 'macos-26' }}
     if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
     defaults:
@@ -45,6 +46,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: brew install swiftlint
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
       - run: swiftlint lint --strict --quiet
       - run: swift test
       - run: FENNEC_SIGN_IDENTITY=- sh build.sh
