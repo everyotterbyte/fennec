@@ -208,7 +208,7 @@ struct ModelsView: View {
         ["Yours · this Mac", "This Mac", paused ? "Cloud · paused" : "Cloud"][model.place]
     }
     @ViewBuilder private func werCell(_ score: Score?) -> some View {
-        if let score, let wer = score.wer { WordsWrongBar(value: wer, count: score.count, early: scoredOn == TestSet.dictationsID, barWidth: 40) }
+        if let score, let wer = score.wer { WordsWrongBar(value: wer, count: score.count, early: scoredOn == TestSet.dictationsID, barWidth: 40, countAtEnd: true) }
         else { Text("Not tried yet").font(.meta).foregroundStyle(Palette.secondaryLabel) }
     }
     @ViewBuilder private func priceCell(_ model: Model) -> some View {
@@ -231,7 +231,7 @@ struct ModelsView: View {
                        lab: Text(llm?.lab ?? "Fennec").font(.meta).foregroundStyle(Palette.secondaryLabel),
                        place: Text(paused ? "Cloud · paused" : llm == nil ? "This Mac" : "Cloud · LLM").font(.meta).foregroundStyle(Palette.secondaryLabel),
                        wer: Group {
-                           if let score, let wer = score.wer { WordsWrongBar(value: wer, count: score.count, combined: true, early: scoredOn == TestSet.dictationsID, barWidth: 40) }
+                           if let score, let wer = score.wer { WordsWrongBar(value: wer, count: score.count, combined: true, early: scoredOn == TestSet.dictationsID, barWidth: 40, countAtEnd: true) }
                            else { Text("—").font(.meta).foregroundStyle(Palette.secondaryLabel) }
                        }.opacity(paused ? 0.45 : 1),
                        speed: Text(score?.median.map { "+" + seconds($0) } ?? "—").font(.system(size: 13)).monospacedDigit().opacity(paused ? 0.45 : 1),

@@ -312,11 +312,14 @@ struct WordsWrongBar: View {
     /// Test-set phrases are never early.
     var early = true
     var barWidth: CGFloat = 96
+    /// In a table, the count sits at the column's end, under its header.
+    var countAtEnd = false
     var body: some View {
         HStack(spacing: Spacing.s) {
             Text(percent(value)).fontWeight(combined ? .semibold : .regular).monospacedDigit()
             Capsule().fill(Color(nsColor: .separatorColor)).frame(width: barWidth, height: 6)
                 .overlay(alignment: .leading) { Capsule().fill(Palette.accent).frame(width: barWidth * clamp(value / 0.3)) }
+            if countAtEnd { Spacer(minLength: 0) }
             if let count { Text("\(count)").font(.meta).foregroundStyle(Palette.secondaryLabel).monospacedDigit() }
             if early, let count, count < Score.trusted {
                 Text("early").font(.meta).padding(.horizontal, 5).overlay(RoundedRectangle(cornerRadius: Radius.keyCap).strokeBorder(Palette.secondaryLabel))
