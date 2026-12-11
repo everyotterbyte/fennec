@@ -685,26 +685,26 @@ running, as its Pause would.
   ("18 phrases kept", the default) or **Record new takes**; with no earlier
   takes for the language or mix, only Record new takes. **Start** opens the
   Tune wizard on its first step; **Cancel** Esc changes nothing.
-- **Cards,** the unfinished tunes on top, then newest first. Each card:
+- **Cards,** two a row (more in a wider window), the unfinished tunes
+  first, then newest first. Each card:
   - **Title:** the language or mix and source ("English · Past
-    dictations") and the date it started.
-  - **How far it got:** "Paused · 12 compared", or, finished, "23
-    dictations · your top 4 is settled" ("23 phrases · …" for a voice test;
-    "not settled" when it ended early).
-  - **Models compared:** "14 models compared", folded; unfolded, the
-    models, each with its words heard right in the tune, in its ranking's
-    order.
-  - **Recommendation:** "Add X, Y · Remove Z", or "Keep your current
-    models" when its top 4 was what was in use. A recommended model no
-    longer in the catalog, or one the key can't use, is struck through,
-    with an ⓘ.
+    dictations").
+  - **When and how far:** the date it started and "Paused · 12 compared",
+    or, finished, "23 dictations · settled" ("23 phrases · …" for a voice
+    test; "not settled" when it ended early).
+  - **Recommendation,** once finished: "Add 2 · Remove 1", with an ⓘ
+    naming them ("Add X, Y", "Remove Z"), or "Keep your current models"
+    when its top 4 was what was in use. A recommended model no longer in
+    the catalog, or one the key can't use, is struck through in the ⓘ,
+    which says why. The models it compared, each with its words heard
+    right, are in its Results.
   - **State and button:** an unfinished tune has **Continue** (it opens
     the wizard where it was; off, with an ⓘ, while its language or mix is
     no longer the speaker's) and **End**, which finishes it with the
     ranking so far from 10 compared, and before that asks "Remove this
     tune?" (the answers stay as scores). A finished tune is **Used on 4
-    Dec** or **Not used**, followed by "· Replaced by the tune of 9 Dec"
-    once a newer tune of the same language or mix has finished. The newest
+    Dec** or **Not used**, followed by "· Replaced" once a newer tune of
+    the same language or mix has finished. The newest
     finished tune of a language or mix whose top 4 differs from the models
     in use now has **Use these models…**, which opens its Results
     as it finished, with its top 4 ticked; nothing changes until **Use
@@ -2147,7 +2147,7 @@ keys or displays they name.
 
 ### Wizards
 
-- [ ] Tuning lists Setup's voice test and every later tune, the unfinished one on top, then newest first, each with its language, source, date, how far it got, the models it compared and its recommendation; the cards survive relaunch and don't change when their dictations or takes are deleted.
+- [ ] Tuning lists Setup's voice test and every later tune, two cards a row in the 1000 pt window, the unfinished one first, then newest first, each with its language, source, date, how far it got and its recommendation in short (the names behind its ⓘ); the cards survive relaunch and don't change when their dictations or takes are deleted.
 - [ ] New tune… offers only English for Past dictations, and that only from 10 usable dictations; starting or continuing a tune pauses the one running; Continue opens it where it was (off while its language or mix is gone), and End finishes it from 10 compared or removes it before.
 - [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add Replaced by the newer one. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
 - [ ] A paused tune on past dictations continues at the dictations it hasn't compared, across relaunch, counting those every chosen model had already answered.
