@@ -15,6 +15,7 @@ struct NewTune: Identifiable, Equatable {
 struct TuningView: View {
     @ObservedObject var dictation: Dictation
     @Binding var newTune: NewTune?
+    @State private var cardHeight: CGFloat = 0
     var body: some View {
         let tunes = dictation.tunes
         ScrollView {
@@ -29,8 +30,8 @@ struct TuningView: View {
                 }
                 // Two cards a row in the 1000 pt window, more when it is wider.
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Spacing.l, alignment: .top)], spacing: Spacing.l) {
-                    ForEach(tunes) { TuneCard(dictation: dictation, tune: $0, tunes: tunes) }
-                }
+                    ForEach(tunes) { TuneCard(dictation: dictation, tune: $0, tunes: tunes, height: cardHeight) }
+                }.evenCards($cardHeight)
             }.padding(Spacing.xl).frame(maxWidth: .infinity, alignment: .leading)
         }
         .sheet(item: $newTune) { NewTuneSheet(dictation: dictation, choice: $0) }
@@ -50,6 +51,8 @@ private struct TuneCard: View {
     let tune: TuneRecord
     /// Every tune, for Replaced and whether this one is the newest of its language or mix.
     let tunes: [TuneRecord]
+    /// The tallest card's, so every card on the page is as tall.
+    let height: CGFloat
     @State private var removing = false
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
@@ -70,7 +73,7 @@ private struct TuneCard: View {
                 }
             }
         }
-        .padding(Spacing.l).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading).cardStyle()
+        .padding(Spacing.l).evenCard(height).cardStyle()
         .accessibilityElement(children: .contain)
         .alert("Remove this tune?", isPresented: $removing) {
             Button("Remove", role: .destructive) { Navigate.to(.endTune(tune.id)) }

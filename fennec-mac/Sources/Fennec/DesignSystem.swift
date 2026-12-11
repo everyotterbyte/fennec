@@ -329,7 +329,19 @@ func clamp(_ value: Double) -> Double { value.isFinite ? max(0, min(1, value)) :
 
 // MARK: Cards and rows
 
+/// The tallest card's height in a grid of cards.
+private struct CardHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
 extension View {
+    /// A card in an `evenCards` grid: it says how tall it is and takes the tallest one's height, so the cards line up.
+    func evenCard(_ height: CGFloat) -> some View {
+        frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+            .background(GeometryReader { Color.clear.preference(key: CardHeight.self, value: $0.size.height) })
+    }
+    /// The grid whose `evenCard`s share the tallest one's height.
+    func evenCards(_ height: Binding<CGFloat>) -> some View { onPreferenceChange(CardHeight.self) { height.wrappedValue = $0 } }
     /// A card: the text background inside a hairline border.
     func cardStyle() -> some View {
         background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: Radius.textField))

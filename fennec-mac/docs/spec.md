@@ -685,8 +685,8 @@ running, as its Pause would.
   ("18 phrases kept", the default) or **Record new takes**; with no earlier
   takes for the language or mix, only Record new takes. **Start** opens the
   Tune wizard on its first step; **Cancel** Esc changes nothing.
-- **Cards,** two a row (more in a wider window), the unfinished tunes
-  first, then newest first. Each card:
+- **Cards,** two a row (more in a wider window), all as tall as the
+  tallest, the unfinished tunes first, then newest first. Each card:
   - **Title:** the language or mix and source ("English · Past
     dictations").
   - **When and how far:** the date it started and "Paused · 12 compared",
@@ -820,7 +820,7 @@ none).
     expires, and offers no action (the server card's **Connect…** is the
     way back); once its `expires_at` passes it says "Your server may have
     deleted this session".
-- **A past session** is a small card, two a row: its dates ("27–28 Nov") as
+- **A past session** is a small card, two a row, all as tall as the tallest: its dates ("27–28 Nov") as
   its title, a line with how it ended, what was sent ("3,214 sent", or
   "1,906 of 3,214 sent") and the fixes from the web, and each model
   imported, with **Turn on** while it is installed and not in use ("In use"

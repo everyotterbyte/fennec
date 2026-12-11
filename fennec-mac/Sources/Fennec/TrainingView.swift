@@ -10,6 +10,7 @@ struct TrainingView: View {
     @ObservedObject var models: Models
     let open: (Navigate.Destination) -> Void
     @State private var error: String?
+    @State private var pastHeight: CGFloat = 0
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
@@ -38,8 +39,8 @@ struct TrainingView: View {
                     if let card = train.card { SessionCard(train: train, card: card, models: models).id("session") }
                     // Past sessions, two a row in the 1000 pt window.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Spacing.l, alignment: .top)], spacing: Spacing.l) {
-                        ForEach(train.cards.filter { $0.ending != nil }) { PastSession(train: train, card: $0, models: models) }
-                    }
+                        ForEach(train.cards.filter { $0.ending != nil }) { PastSession(train: train, card: $0, models: models, height: pastHeight) }
+                    }.evenCards($pastHeight)
                 }
             }.padding(Spacing.xl).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -314,10 +315,13 @@ private struct PastSession: View {
     @ObservedObject var train: Train
     let card: ServerSessionCard
     @ObservedObject var models: Models
+    /// The tallest past session's, so every one is as tall.
+    let height: CGFloat
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Text(dates).font(.cardTitle).accessibilityAddTraits(.isHeader)
             Text(summary).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
+            Spacer(minLength: 0)
             ForEach(card.models, id: \.self) { id in
                 HStack(spacing: Spacing.s) {
                     if let model = models.catalog.first(where: { $0.id == id }) {
@@ -329,7 +333,7 @@ private struct PastSession: View {
                 }
             }
         }
-        .padding(Spacing.l).frame(maxWidth: .infinity, alignment: .topLeading).cardStyle()
+        .padding(Spacing.l).evenCard(height).cardStyle()
         .accessibilityElement(children: .contain)
     }
     /// "Finished · 2,900 sent · 0 fixes".
