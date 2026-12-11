@@ -15,7 +15,7 @@ struct SetupView: View {
         case .key: KeyStep(setup: setup)
         case .voiceTest where setup.picking:
             ModelPicker(steps: Setup.steps, current: 1, title: "Pick your models", models: setup.speechModels.filter { dictation.models.isReady($0) }, chosen: $setup.picked,
-                        primary: "Use these models", back: { setup.picking = false }, message: setup.pickMessage, done: setup.usePicked)
+                        primary: "Use these models", back: { setup.picking = false }, message: setup.pickMessage, done: pick)
         case .voiceTest: VoiceTestStep(setup: setup, voiceTest: voiceTest, dictation: dictation)
         case .yourModel where setup.recording:
             // Until Train exists, recording goes on to Done.
@@ -23,6 +23,11 @@ struct SetupView: View {
         case .yourModel: YourModelStep(setup: setup)
         case .done: DoneStep(setup: setup)
         }
+    }
+    /// Pick your models' Use these models: the voice test's tune ends, finished from 10 phrases or else removed.
+    private func pick() {
+        setup.usePicked()
+        if !setup.picking { voiceTest.endTune(used: false) }
     }
 }
 
@@ -112,29 +117,60 @@ private struct KeyStep: View {
 
 // MARK: 2 Voice test
 
-/// The introduction, the recording session with the live ranking, and Results.
-private struct VoiceTestStep: View {
-    @ObservedObject var setup: Setup
+/// The introduction, the recording session with the live ranking, and Results: Setup's step, or without `setup` a tune
+/// with a voice test, with no step bar, which `close` closes.
+struct VoiceTestStep: View {
+    var setup: Setup?
     @ObservedObject var voiceTest: VoiceTest
     @ObservedObject var dictation: Dictation
+    var close: () -> Void = {}
     var body: some View {
-        if voiceTest.showingResults { VoiceResults(setup: setup, voiceTest: voiceTest, dictation: dictation) }
-        else if voiceTest.session { VoiceRecording(voiceTest: voiceTest, dictation: dictation) }
-        else { VoiceIntroduction(setup: setup, voiceTest: voiceTest, dictation: dictation) }
+        let steps = setup == nil ? [] : Setup.steps
+        if voiceTest.showingResults { VoiceResults(setup: setup, voiceTest: voiceTest, dictation: dictation, steps: steps, close: close) }
+        else if voiceTest.session { VoiceRecording(voiceTest: voiceTest, dictation: dictation, steps: steps) }
+        else { VoiceIntroduction(setup: setup, voiceTest: voiceTest, dictation: dictation, steps: steps, close: close) }
     }
 }
 
 private struct VoiceIntroduction: View {
-    @ObservedObject var setup: Setup
+    let setup: Setup?
     @ObservedObject var voiceTest: VoiceTest
     @ObservedObject var dictation: Dictation
+    let steps: [String]
+    let close: () -> Void
     @StateObject private var microphone = MicrophoneStatus()
     @State private var asking = false
+    @State private var startingOver = false
     private var resumed: Bool { voiceTest.keptCount > 0 || voiceTest.take != .idle }
+    /// Another language: Tune's key and cost lines, the key's trouble first, then no model it can rank, and its phrases
+    /// written before Start.
+    private var other: Bool { setup == nil }
+    /// The key's status for this test: while the phrases are unwritten, a key that can use neither Luna nor Haiku is trouble.
+    private var status: OpenRouterKey.Status? { KeyStatus.works(dictation.key) && voiceTest.phrases.isEmpty && dictation.phraseWriter == nil ? .noCombiner : dictation.key }
+    private var keyWorks: Bool { !other || !dictation.noKey && status != .noCombiner && KeyStatus.works(status) }
+    private var noModel: Bool { other && keyWorks && voiceTest.rankingModels.isEmpty }
+    private var canWrite: Bool { other && keyWorks && !noModel }
+    /// Start over… once there is something to start over; Setup's Pick models myself… stays beside it.
+    private var extra: AnyView? {
+        let startOver = !other && resumed && voiceTest.setID != nil && keyWorks && !noModel
+        guard startOver || !other else { return nil }
+        return AnyView(HStack(spacing: Spacing.s) {
+            if !other { Button("Pick models myself…") { asking = true }.buttonStyle(FennecButtonStyle()) }
+            if startOver { Button("Start over…") { startingOver = true }.buttonStyle(FennecButtonStyle()) }
+        })
+    }
+    private var primary: String {
+        if !keyWorks { return KeyStatus.fixTitle(status, missing: dictation.noKey) }
+        if noModel { return "Done" }
+        if voiceTest.notWritten { return "Try again" }
+        return !microphone.allowed ? "Allow microphone…" : resumed ? "Continue" : "Start"
+    }
     var body: some View {
-        WizardWindow(steps: Setup.steps, current: 1, title: resumed ? "Continue the voice test" : "Take the voice test", aside: resumed ? "\(voiceTest.keptCount) kept" : nil,
-                     onBack: setup.back, primary: !microphone.allowed ? "Allow microphone…" : resumed ? "Continue" : "Start",
-                     extra: AnyView(Button("Pick models myself…") { asking = true }.buttonStyle(FennecButtonStyle())), ruby: true, onPrimary: next) {
+        let again = other && voiceTest.language == Language.english && !resumed
+        WizardWindow(steps: steps, current: 1, title: again ? "Take the voice test again" : (resumed ? "Continue the voice test" : "Take the voice test") + voiceTest.inLanguage,
+                     aside: resumed ? "\(voiceTest.keptCount) kept" : nil, back: other ? "Cancel" : "Back", onBack: setup?.back ?? close, primary: primary,
+                     primaryDisabled: canWrite && voiceTest.writing || !keyWorks && status == nil && !dictation.noKey,
+                     extra: extra, ruby: true, onPrimary: next) {
             VStack(alignment: .leading, spacing: 0) {
                 if resumed, voiceTest.standing.phrases > 0 {
                     RankingSoFar(enough: RecordedEnough(standing: voiceTest.standing), names: voiceTest.standing.top.map(dictation.name))
@@ -152,6 +188,7 @@ private struct VoiceIntroduction: View {
                         }
                     }.padding(.top, Spacing.s).padding(.bottom, Spacing.xl)
                 }
+                if other { lines.padding(.bottom, Spacing.l) }
                 MicrophoneRow(allowed: microphone.allowed, message: voiceTest.message)
             }
         }
@@ -161,26 +198,70 @@ private struct VoiceIntroduction: View {
                 Text("Which models hear you best is often a surprise. You can take the voice test later.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Spacing.s) {
                     Spacer()
-                    Button("Pick models myself") { asking = false; setup.picking = true }.buttonStyle(FennecButtonStyle())
+                    Button("Pick models myself") { asking = false; setup?.picking = true }.buttonStyle(FennecButtonStyle())
                     Button { asking = false } label: { KeyLabel(title: "Take the voice test", key: "↩") }.buttonStyle(FennecButtonStyle(.primary)).keyboardShortcut(.defaultAction)
                 }
             }.padding(20).frame(width: 400).modifier(FennecTheme()).onExitCommand { asking = false }
         }
+        .sheet(isPresented: $startingOver) {
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                Text("Start the voice test over?").font(.cardTitle).accessibilityAddTraits(.isHeader)
+                Text("This voice test’s recordings and the models’ answers will be deleted.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Spacing.s) {
+                    Spacer()
+                    Button("Start over") { startingOver = false; voiceTest.startOver() }.buttonStyle(FennecButtonStyle())
+                    Button { startingOver = false } label: { KeyLabel(title: "Cancel", key: "↩") }.buttonStyle(FennecButtonStyle(.primary)).keyboardShortcut(.defaultAction)
+                }
+            }.padding(20).frame(width: 400).modifier(FennecTheme()).onExitCommand { startingOver = false }
+        }
         .onAppear { microphone.refresh() }
+        // Another language's phrases are written once it can be tested; a failure waits for Try again.
+        .task(id: canWrite) { if canWrite && !voiceTest.notWritten { voiceTest.writePhrases() } }
+        .onChange(of: voiceTest.notWritten) { _, failed in if failed { AccessibilityNotification.Announcement("Fennec couldn’t write the phrases.").post() } }
     }
-    /// The default button is the next thing to do: allow the microphone, then start.
-    private func next() { if microphone.ask() { voiceTest.startVoiceTest() } }
+    /// Another language: the key's trouble, no model, or the cost and the phrases being written.
+    @ViewBuilder private var lines: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            if !keyWorks { KeyStatus(key: status, missing: dictation.noKey) }
+            else if noModel { StatusLine(kind: .warning, text: "No model your key can use hears \(voiceTest.languageName)" + (voiceTest.language == Language.mixed ? " together" : "")) }
+            else {
+                let cost = Setup.voiceTestCost(voiceTest.rankingModels)
+                HStack(spacing: Spacing.s) {
+                    Text("About ") + Text(dollars(cost.high)).bold().monospacedDigit() + Text(" for 20 phrases · sent through OpenRouter")
+                    InfoButton(label: "About the cost") {
+                        if !cost.tokenPriced.isEmpty { Text("\(ListFormatter.localizedString(byJoining: cost.tokenPriced)) can add a little, billed by tokens.") }
+                        Text("Your audio goes through OpenRouter to each model’s lab.")
+                    }
+                }.font(.system(size: 15))
+                if voiceTest.writing {
+                    HStack(spacing: Spacing.s) { Glyph(kind: .running); Text("Writing your phrases…").font(.system(size: 15)) }.accessibilityElement(children: .combine)
+                } else if voiceTest.notWritten {
+                    StatusLine(kind: .failed, text: "Fennec couldn’t write the phrases")
+                    // Try again on ⌘R too, while it is the default button.
+                    Button("Try again", action: voiceTest.writePhrases).keyboardShortcut("r", modifiers: .command).hidden().frame(width: 0, height: 0)
+                }
+            }
+        }.frame(minHeight: 44, alignment: .topLeading)
+    }
+    /// The default button is the next thing to do: the key's fix, Done with no model, Try again, allow the microphone, then start.
+    private func next() {
+        if !keyWorks { KeyStatus.fix(dictation) }
+        else if noModel { close() }
+        else if voiceTest.notWritten { voiceTest.writePhrases() }
+        else if microphone.ask() { voiceTest.startVoiceTest() }
+    }
 }
 
 private struct VoiceRecording: View {
     @ObservedObject var voiceTest: VoiceTest
     @ObservedObject var dictation: Dictation
+    let steps: [String]
     @State private var asking = false
     /// The ranking's summary waits while a take records, so VoiceOver never talks into the microphone.
     @State private var unsaid: String?
     var body: some View {
         let finished = voiceTest.done, standing = voiceTest.standing
-        WizardWindow(steps: Setup.steps, current: 1, title: finished ? "All \(voiceTest.phrases.count) phrases" : "Phrase \(voiceTest.keptCount + 1)",
+        WizardWindow(steps: steps, current: 1, title: finished ? "All \(voiceTest.phrases.count) phrases" : "Phrase \(voiceTest.keptCount + 1)",
                      aside: "\(voiceTest.keptCount) kept · \(voiceTest.phrases.count) at most", back: "Take a break", backKey: "b", onBack: voiceTest.pause,
                      primary: "That’s enough", primaryDisabled: !standing.canStop || voiceTest.take == .starting, primaryStyle: finished ? .primary : .secondary,
                      primaryShortcut: KeyboardShortcut(.return, modifiers: .command), primaryGlyph: standing.settled && !finished ? .done : nil, onPrimary: enough) {
@@ -286,15 +367,20 @@ private struct VoiceRecording: View {
     }
 }
 
-/// Results: every model in the ranking's order, the top 4 ticked, and Use these models.
+/// Results: every model in the ranking's order, the top 4 ticked, and Use these models (for Bulgarian).
 private struct VoiceResults: View {
-    @ObservedObject var setup: Setup
+    let setup: Setup?
     @ObservedObject var voiceTest: VoiceTest
     @ObservedObject var dictation: Dictation
+    let steps: [String]
+    let close: () -> Void
     var body: some View {
         let standing = voiceTest.standing, chosen = voiceTest.selected.count
-        WizardWindow(steps: Setup.steps, current: 1, title: standing.settled ? "Fennec found your models" : "Your best models so far", aside: "\(standing.phrases) phrases",
-                     back: "Record more phrases", onBack: recordMore, primary: "Use these models", primaryDisabled: chosen == 0, onPrimary: use) {
+        let primary = setup != nil || voiceTest.language == Language.english ? "Use these models"
+            : voiceTest.language == Language.mixed ? "Use these models when mixing" : "Use these models for \(voiceTest.languageName)"
+        WizardWindow(steps: steps, current: 1, title: standing.settled ? "Fennec found your models" : "Your best models so far", aside: "\(standing.phrases) phrases",
+                     back: "Record more phrases", backDisabled: voiceTest.done, onBack: recordMore, primary: primary,
+                     primaryDisabled: chosen == 0, extra: setup == nil ? AnyView(keyButton("Not now", "Esc", shortcut: .cancelAction, action: notNow)) : nil, onPrimary: use) {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 ResultsTable(standing: standing, dictation: dictation, selected: Binding(get: { voiceTest.selected }, set: { new in
                     for id in new.symmetricDifference(voiceTest.selected) { voiceTest.setSelected(id, new.contains(id)) }
@@ -313,9 +399,14 @@ private struct VoiceResults: View {
             }
         }
     }
-    private func recordMore() { voiceTest.showingResults = false }
-    /// Turns on exactly the ticked cloud models.
-    private func use() { if voiceTest.applySelection() { setup.step = .yourModel } }
+    private func recordMore() { voiceTest.recordMore() }
+    /// Not now: the recommendation waits on its card.
+    private func notNow() { voiceTest.leaveResults(); close() }
+    /// Turns on exactly the ticked cloud models, or makes them another language's, which closes.
+    private func use() {
+        guard voiceTest.applySelection() else { return }
+        if let setup { setup.step = .yourModel } else { close() }
+    }
 }
 
 // MARK: 3 Your model

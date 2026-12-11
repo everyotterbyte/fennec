@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Какво време е, когато фармация се заклюва сега?\",\"usage\":{\"cost\":0.00029999999999999997,\"seconds\":3}}",
+  "latency" : 2.0561310052871704,
+  "method" : "POST",
+  "model" : "openai\/whisper-1",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

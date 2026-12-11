@@ -1,0 +1,8 @@
+{
+  "body" : "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"Утре сутринта ще ходя на лекар, а после ще мина през аптеката.\"}}],\"usage\":{\"completion_tokens\":26,\"completion_tokens_details\":{\"audio_tokens\":0,\"image_tokens\":0,\"reasoning_tokens\":0},\"cost\":6.41e-05,\"cost_details\":{\"upstream_inference_completions_cost\":1.2999999999999999e-05,\"upstream_inference_cost\":6.41e-05,\"upstream_inference_prompt_cost\":5.1100000000000002e-05},\"is_byok\":false,\"prompt_tokens\":511,\"prompt_tokens_details\":{\"audio_tokens\":0,\"cache_write_tokens\":0,\"cached_tokens\":0,\"video_tokens\":0},\"total_tokens\":537}}",
+  "latency" : 0.74726498126983643,
+  "method" : "POST",
+  "model" : "openai\/gpt-6-luna",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/chat\/completions"
+}

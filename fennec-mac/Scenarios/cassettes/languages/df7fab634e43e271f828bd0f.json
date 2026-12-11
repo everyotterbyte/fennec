@@ -1,0 +1,8 @@
+{
+  "body" : "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"What time does the pharmacy close today?\"}}],\"usage\":{\"completion_tokens\":21,\"completion_tokens_details\":{\"audio_tokens\":0,\"image_tokens\":0,\"reasoning_tokens\":7},\"cost\":5.8e-05,\"cost_details\":{\"upstream_inference_completions_cost\":1.0499999999999999e-05,\"upstream_inference_cost\":5.8e-05,\"upstream_inference_prompt_cost\":4.7500000000000003e-05},\"is_byok\":false,\"prompt_tokens\":475,\"prompt_tokens_details\":{\"audio_tokens\":0,\"cache_write_tokens\":0,\"cached_tokens\":0,\"video_tokens\":0},\"total_tokens\":496}}",
+  "latency" : 1.0461219549179077,
+  "method" : "POST",
+  "model" : "openai\/gpt-6-luna",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/chat\/completions"
+}

@@ -70,14 +70,8 @@ final class Setup: ObservableObject {
             defaults.set(result.models.sorted(), forKey: DefaultsKey.openRouterKeyModels)
             do { try writeKey("openrouter", value) } catch { keyStatus = .offline; dictation.message = error.localizedDescription; return }
             dictation.models.refreshKeys(); dictation.keyChecked(result.status)
-            if case .works = result.status { chooseCombining(result.models) }
+            if case .works = result.status { dictation.keepCombining(result.models) }
         }
-    }
-    /// Keeps a combining choice the key can use (or Consensus), otherwise Luna if the key allows it, else Haiku.
-    private func chooseCombining(_ allowed: Set<String>) {
-        let current = defaults.string(forKey: DefaultsKey.combining) ?? "openai"
-        guard let model = Combiner.models.first(where: { $0.id == current }), !allowed.contains(model.slug) else { return }
-        defaults.set(allowed.contains(Combiner.models[0].slug) ? "openai" : "anthropic", forKey: DefaultsKey.combining)
     }
     /// The cloud speech models the key can use; all of them before its first check.
     var speechModels: [Model] { Self.speechModels(dictation.models.catalog, defaults: defaults) }
@@ -86,8 +80,9 @@ final class Setup: ObservableObject {
         return catalog.filter { $0.isCloud && (allowed.isEmpty || allowed.contains($0.model ?? "")) }
     }
     /// The voice test's estimate: the duration prices of those models for 20 phrases of 5 to 10 seconds after pauses are cut.
-    var voiceTestCost: (low: Double, high: Double, tokenPriced: [String]) {
-        let models = speechModels, perMinute = models.reduce(0) { $0 + ($1.pricePerMinute ?? 0) }
+    var voiceTestCost: (low: Double, high: Double, tokenPriced: [String]) { Self.voiceTestCost(speechModels) }
+    static func voiceTestCost(_ models: [Model]) -> (low: Double, high: Double, tokenPriced: [String]) {
+        let perMinute = models.reduce(0) { $0 + ($1.pricePerMinute ?? 0) }
         return (perMinute * 20 * 5 / 60, perMinute * 20 * 10 / 60, models.filter { $0.pricePerMinute == nil }.map(\.name))
     }
 

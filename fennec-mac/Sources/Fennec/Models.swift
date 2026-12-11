@@ -8,6 +8,8 @@ final class Models: ObservableObject {
     @Published var states: [String: String] = [:]
     @Published var progress: [String: Double] = [:]
     @Published var enabled: Set<String>
+    /// Each other language's cloud models, and each mix's (`Models.mix`), as their tunes chose them (spec › Languages).
+    @Published private(set) var chosen: [String: [String]]
     @Published var packages: [(ModelPackage, URL)] = []
     @Published var notice = ""
     /// The OpenRouter IDs of the cloud speech models: what a key must reach.
@@ -37,6 +39,7 @@ final class Models: ObservableObject {
         let entries = try Self.bundled(supplied)
         builtins = entries; catalog = entries; self.defaults = defaults; self.root = root.appendingPathComponent("models")
         enabled = Set(defaults.stringArray(forKey: DefaultsKey.enabledModels) ?? [])
+        chosen = defaults.dictionary(forKey: DefaultsKey.languageModels) as? [String: [String]] ?? [:]
         let previous = enabled
         for (old, current) in ["assemblyai:universal-3-5-pro": "openrouter:assemblyai/universal-3-5-pro", "mistral:voxtral-small": "openrouter:mistralai/voxtral-small-24b-2507-stt", "elevenlabs:scribe-v2": "openrouter:elevenlabs/scribe-v2"] where entries.contains(where: { $0.id == current }) {
             if enabled.remove(old) != nil { enabled.insert(current) }
@@ -55,6 +58,19 @@ final class Models: ObservableObject {
         if prepareAtLaunch { Task { appleInstalled = await apple.assetsInstalled() } }
     }
     var active: [Model] { catalog.filter { enabled.contains($0.id) } }
+    /// A language's models (spec › Languages): the local ones and the speaker's own in use, and its cloud models: English's
+    /// in use, another's as its tune last set them that are still in the catalog, or English's until then or when none is
+    /// left. Mixed's are its mix's, while the `speaker`'s languages are still that mix, or else every one of theirs.
+    func active(_ language: String, speaker: [String]) -> [Model] {
+        let key = language == Language.mixed ? Self.mix(speaker) : language
+        let cloud = Set(chosen[key] ?? []).intersection(catalog.filter(\.isCloud).map(\.id))
+        if language == Language.mixed, cloud.isEmpty {
+            let ids = Set(speaker.flatMap { active($0, speaker: speaker).map(\.id) })
+            return catalog.filter { ids.contains($0.id) }
+        }
+        guard !cloud.isEmpty else { return active }
+        return catalog.filter { $0.isCloud ? cloud.contains($0.id) : enabled.contains($0.id) }
+    }
     var ready: [Model] { active.filter { states[$0.id] == "Ready" } }
     var memory: Int64 { active.filter { $0.isLocal }.reduce(0) { $0 + ($1.memory ?? 0) } }
     /// The speaker's own models' packages, by catalog ID.
@@ -97,6 +113,14 @@ final class Models: ObservableObject {
     @discardableResult func useCloud(_ selected: Set<String>) -> [String] {
         for model in catalog where model.isCloud && selected.contains(model.id) != enabled.contains(model.id) { setEnabled(model, selected.contains(model.id)) }
         return catalog.filter { selected.contains($0.id) && !enabled.contains($0.id) }.map(\.name)
+    }
+    /// Where a mix's cloud models are kept: by its languages.
+    static func mix(_ languages: [String]) -> String { Language.mixed + ":" + languages.joined(separator: "+") }
+    /// Use these models for Bulgarian, or when mixing (`language` is `Models.mix`): exactly the `selected` cloud models are
+    /// its own; English's and the rest never change.
+    func useCloud(_ selected: Set<String>, for language: String) {
+        chosen[language] = catalog.filter { $0.isCloud && selected.contains($0.id) }.map(\.id)
+        defaults.set(chosen, forKey: DefaultsKey.languageModels)
     }
     func setEnabled(_ model: Model, _ on: Bool) {
         if on {
@@ -200,7 +224,8 @@ final class Models: ObservableObject {
         packages = loaded; catalog = builtins
         for (manifest, directory) in loaded {
             var model = builtins.first { $0.id == manifest.base }!
-            model.id = "imported:" + directory.lastPathComponent; model.name = manifest.name; model.download = nil
+            // The speaker's own models are trained on English only, whatever their base hears.
+            model.id = "imported:" + directory.lastPathComponent; model.name = manifest.name; model.download = nil; model.languages = nil; model.withoutLanguage = nil
             catalog.append(model); states[model.id] = states[model.id] ?? "Downloaded"
         }
     }
@@ -218,9 +243,9 @@ actor LocalQueue {
     private func release() {
         if !live.isEmpty { live.removeFirst().resume() } else if !waiters.isEmpty { waiters.removeFirst().resume() } else { occupied = false }
     }
-    func transcribe(_ model: Model, audio: URL, apple: AppleTranscriber, local: LocalModels, live first: Bool = false) async throws -> Inference {
+    func transcribe(_ model: Model, audio: URL, language: String?, apple: AppleTranscriber, local: LocalModels, live first: Bool = false) async throws -> Inference {
         await acquire(live: first); defer { release() }
         if model.engine == .apple { let result = try await apple.transcribe(audio); return Inference(text: result.text, latency: result.latency) }
-        return try await local.transcribe(model, audio: audio)
+        return try await local.transcribe(model, audio: audio, language: language)
     }
 }

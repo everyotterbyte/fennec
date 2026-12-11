@@ -30,7 +30,7 @@ private func bundledModels() throws -> [Model] {
     #expect(Set(entries.filter { $0.runtime == "sherpa-onnx" }.compactMap(\.model)) == ["cohere", "parakeet", "canary", "moonshine", "sensevoice"])
     #expect(entries.first { $0.id == "openrouter:mai-transcribe-2" }?.lab == "Microsoft")
     let cloud = entries.filter { $0.kind == "cloud" }
-    #expect(cloud.count == 28)
+    #expect(cloud.count == 33)
     #expect(Set(cloud.compactMap(\.model)).count == cloud.count)
     for model in cloud {
         #expect(model.provider == "openrouter")
@@ -158,7 +158,7 @@ func addedSherpaFamiliesTranscribeSyntheticSpeech() async throws {
         let directory = root.appendingPathComponent(model.id)
         if !FileManager.default.fileExists(atPath: directory.path) { _ = try await ModelInstaller.install(model, root: root) { _ in } }
         try await runtime.prepare(model, directory: directory)
-        let result = try await runtime.transcribe(model, audio: audio)
+        let result = try await runtime.transcribe(model, audio: audio, language: "en")
         print("CATALOG RUNTIME \(model.id): \(result.text)")
         #expect(result.text.lowercased().contains("send"))
         #expect(result.text.lowercased().contains("tomorrow"))

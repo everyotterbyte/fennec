@@ -182,6 +182,10 @@ struct ResultsTable: View {
     var topHelp = RankingPanel.topHelp
     /// Tune: models that didn't answer, with the glyph in their score cell.
     var failed: [String] = []
+    /// A tune's stored Results: models no longer in the catalog or that the key can't use, struck through and never ticked,
+    /// and the prices it showed.
+    var unavailable: Set<String> = []
+    var prices: [String: Double]?
     private static let widths: (use: CGFloat, lab: CGFloat, top: CGFloat, now: CGFloat, words: CGFloat, speed: CGFloat, price: CGFloat) = (28, 96, 76, 52, 200, 52, 72)
     var body: some View {
         VStack(spacing: 0) {
@@ -210,11 +214,11 @@ struct ResultsTable: View {
     }
     private func row(_ id: String) -> some View {
         let w = Self.widths, model = dictation.models.catalog.first { $0.id == id }, row = standing.rows[id], top = standing.top.contains(id)
-        let name = dictation.name(id), used = inUse?.contains(id) == true
+        let name = dictation.name(id), used = inUse?.contains(id) == true, gone = unavailable.contains(id)
         return HStack(spacing: Spacing.s) {
             Toggle(name, isOn: Binding(get: { selected.contains(id) }, set: { if $0 { selected.insert(id) } else { selected.remove(id) } })).labelsHidden().toggleStyle(.checkbox).frame(width: w.use, alignment: .leading)
-                .accessibilityLabel("Use \(name)")
-            Text(name).font(.system(size: 15, weight: top ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .disabled(gone).accessibilityLabel("Use \(name)")
+            Text(name).font(.system(size: 15, weight: top ? .semibold : .regular)).strikethrough(gone).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Text(model?.labName ?? "").lineLimit(1).frame(width: w.lab, alignment: .leading)
             Group { if top { HStack(spacing: Spacing.xs) { Image(systemName: "star.fill").foregroundStyle(Palette.accent).accessibilityHidden(true); Text("Top 4") } } else { Text("") } }.frame(width: w.top, alignment: .leading)
             if inUse != nil { Text(used ? "In use" : "").frame(width: w.now, alignment: .leading) }
@@ -224,13 +228,13 @@ struct ResultsTable: View {
                 Text(row.map { scorePercent($0.score) } ?? "—").monospacedDigit().frame(width: 54, alignment: .trailing)
             }.frame(width: w.words, alignment: .trailing)
             Text(row?.median.map(seconds) ?? "—").monospacedDigit().frame(width: w.speed, alignment: .trailing)
-            Text(perMinute(model?.pricePerMinute)).monospacedDigit().frame(width: w.price, alignment: .trailing)
+            Text(perMinute(prices.map { $0[id] } ?? model?.pricePerMinute)).monospacedDigit().frame(width: w.price, alignment: .trailing)
         }
         .font(.system(size: 13)).padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs).frame(minHeight: 32)
         // A click anywhere on the row ticks it, not only on the checkbox.
-        .contentShape(.rect).onTapGesture { if selected.remove(id) == nil { selected.insert(id) } }
+        .contentShape(.rect).onTapGesture { if !gone, selected.remove(id) == nil { selected.insert(id) } }
         .accessibilityElement(children: .combine)
-        .accessibilityValue([top ? "in your top 4" : nil, used ? "in use now" : nil, failed.contains(id) ? "didn’t answer a dictation, counts as hearing nothing on it" : nil,
+        .accessibilityValue([gone ? "can’t be turned on" : nil, top ? "in your top 4" : nil, used ? "in use now" : nil, failed.contains(id) ? "didn’t answer a dictation, counts as hearing nothing on it" : nil,
                              row.map { scorePercent($0.score) + " of words heard right" },
                              row?.low.flatMap { low in row?.high.map { "likely between \(Int(low.rounded()))% and \(Int($0.rounded()))%" } }].compactMap { $0 }.joined(separator: ", "))
     }
@@ -329,6 +333,8 @@ final class LiveRanking: ObservableObject {
     /// Every take's fill and whether it is scored, and the takes the standings hold, so a pill stays until the ranking has its take.
     private var fills: [(id: String, scored: Bool, fill: Double)] = []
     private var rankedIDs = Set<String>()
+    /// The takes the standings hold: every model answered, timed out or failed for good on them.
+    var scored: Set<String> { rankedIDs }
 
     var standing: VoiceRanking.Standing { standings.last! }
     /// The standing before the newest scored take, for the up and down glyphs.

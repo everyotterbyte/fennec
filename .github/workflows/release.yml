@@ -1,10 +1,13 @@
 name: Release
 
-# A mac-v* tag publishes that version of the Mac app; running the workflow on main publishes a
-# nightly build (fennec-mac/docs/releasing.md).
+# A mac-v* tag publishes that version of the Mac app; each merge to main that changes it, or a
+# run of the workflow on main, publishes a nightly build (fennec-mac/docs/releasing.md).
 on:
   push:
     tags: ['mac-v*']
+    branches: [main]
+    # Never checked for a tag. Docs, tests and scenarios change no build.
+    paths: ['fennec-mac/**', '!fennec-mac/docs/**', '!fennec-mac/**/*.md', '!fennec-mac/Tests/**', '!fennec-mac/Scenarios/**']
   workflow_dispatch:
 
 permissions:
@@ -15,10 +18,10 @@ permissions:
 jobs:
   mac:
     name: Fennec macOS app
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/mac-v') || github.ref == 'refs/heads/main'
     runs-on: xcode-27
     # Both hold the signing secrets; only a release waits for the owner's approval.
-    environment: ${{ github.event_name == 'push' && 'release' || 'nightly' }}
+    environment: ${{ github.ref_type == 'tag' && 'release' || 'nightly' }}
     # One release at a time, so an older one never replaces a newer one's update feed. A run waiting
     # here is replaced by a newer one; a replaced release is run again.
     concurrency:
@@ -60,7 +63,7 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           FENNEC_FEED: ${{ runner.temp }}/feed.xml
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
             sh release.sh "${GITHUB_REF_NAME#mac-v}"
           else
             last=$(git describe --tags --match 'mac-v*' --abbrev=0)
@@ -79,7 +82,7 @@ jobs:
           version=$(plutil -extract CFBundleShortVersionString raw .build/Fennec.app/Contents/Info.plist)
           # --clobber deletes the old asset before uploading, so a failed upload would leave no feed: try again.
           upload() { for wait in 5 15 45; do gh release upload "$@" --clobber && return; sleep "$wait"; done; gh release upload "$@" --clobber; }
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
             gh release create "$GITHUB_REF_NAME" .build/release/* --latest=false --title "Fennec $version (preview)" --notes "A preview for testers. Fennec isn't notarized by Apple yet, so macOS asks you to allow it once: see [Install](https://github.com/everyotterbyte/fennec/tree/main/fennec-mac#install)."
             gh release view mac-updates >/dev/null 2>&1 || gh release create mac-updates --prerelease --latest=false --target main --title "Fennec updates" --notes "The newest Fennec for the Mac, and the feed that updates it. Each version has its own mac-v release."
             [ -f .build/release/appcast.xml ] || exit 0

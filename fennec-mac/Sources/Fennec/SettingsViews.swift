@@ -90,6 +90,25 @@ struct SettingsView: View {
                         }
                     }
                     LabeledContent("Sounds") { Toggle("Play a sound when listening starts and stops", isOn: $soundCues).toggleStyle(.checkbox) }
+                    // English can't be removed; a language can be added when a cloud model in the catalog hears it, and adding one
+                    // opens New tune… for its voice test (spec › Languages).
+                    LabeledContent("Languages") {
+                        VStack(alignment: .trailing, spacing: Spacing.s) {
+                            Text(Language.name(Language.english))
+                            ForEach(dictation.languages.dropFirst(), id: \.self) { code in
+                                HStack(spacing: Spacing.m) {
+                                    Text(Language.name(code))
+                                    Button("Remove") { dictation.removeLanguage(code) }.buttonStyle(FennecButtonStyle()).accessibilityLabel("Remove \(Language.name(code))")
+                                }
+                            }
+                            Menu("Add a language…") {
+                                ForEach(dictation.addableLanguages, id: \.self) { code in Button(Language.name(code)) {
+                                    dictation.addLanguage(code)
+                                    if !Language.unspaced.contains(code) { Navigate.to(.newTune(code, .voiceTest)) }
+                                } }
+                            }.fixedSize().disabled(dictation.addableLanguages.isEmpty)
+                        }
+                    }
                 }
                 Section("Microphone") {
                     LabeledContent("Microphone") {
@@ -125,8 +144,9 @@ struct SettingsView: View {
                         InfoButton("Keys are kept in your Mac’s keychain and sent only to their own service. An OpenAI or Anthropic key calls that LLM directly instead of through OpenRouter.")
                     }.id("Keys")
                 }
+                // set: wraps changeLogin in a closure: Swift 6.3 (Xcode 26) crashes converting the method itself.
                 Section("Fennec") {
-                    LabeledContent("Start") { Toggle("Open Fennec when I log in", isOn: Binding(get: { login }, set: changeLogin)).toggleStyle(.checkbox) }
+                    LabeledContent("Start") { Toggle("Open Fennec when I log in", isOn: Binding(get: { login }, set: { changeLogin($0) })).toggleStyle(.checkbox) }
                     if updates {
                         LabeledContent("Updates") {
                             Toggle("Get nightly builds for testing", isOn: Binding(get: { nightly }, set: {
@@ -183,7 +203,7 @@ struct SettingsView: View {
         case .works(let left)?: StatusLine(kind: .done, text: left.map { "Key works · \(dollars($0)) of credit left" } ?? "Key works")
         case .rejected?: StatusLine(kind: .failed, text: "OpenRouter didn’t accept this key")
         case .noCredit?: StatusLine(kind: .failed, text: "No credit left on this key")
-        case .noCombiner?: StatusLine(kind: .warning, text: "This key can’t use GPT-6 Luna or Claude Haiku 4.5")
+        case .noCombiner?: StatusLine(kind: .warning, text: "This key can’t use GPT-6 Luna or Claude Haiku 5.5")
         case .noSpeech?: StatusLine(kind: .warning, text: "This key can’t use any speech model")
         case .offline?: StatusLine(kind: .warning, text: "Couldn’t reach OpenRouter")
         case nil: if keys["openrouter"] == true { StatusLine(kind: .waiting, text: "Saved") } else { StatusLine(kind: .failed, text: "No key") }

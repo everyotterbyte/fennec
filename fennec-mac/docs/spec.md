@@ -63,6 +63,7 @@ about accuracy. It is developed with one patient with muscular dystrophy
 13. As a new user, I want Setup to show how Fennec works, take my key and find the models that hear me best with a voice test I can stop once it is sure.
 14. As the speaker, I want Fennec to ask me only about the dictations that look wrong, one at a time, and never change my text by itself; fixes I make on my server's page come in as I make them.
 15. As the speaker, I want to see what is worth doing next, without it ever looking like a problem.
+16. As a speaker of more than one language, I want to tell Fennec which of my languages I am dictating in, or that I am mixing them, and to have a dictation heard again as another when it guessed wrong.
 
 ## The dictation flow
 
@@ -85,9 +86,10 @@ idle ──⌃R──▶ listening ──⌃R──▶ transcribing, then combin
    Reduce Motion keeps only pose changes and blinks. A quiet microphone shows
    in the waveform itself. Audio is written to disk as it arrives.
 3. **Hotkey again.** The WAV is finished, pauses are cut and the processed
-   audio goes to every enabled model.
-4. **Transcribing, then combining**, in one view. One chip per enabled
-   model, grouped Yours, On this Mac and Cloud: waiting, running, done (with
+   audio goes to the models the dictation's
+   [language](#languages) asks.
+4. **Transcribing, then combining**, in one view. One chip per model
+   asked, grouped Yours, On this Mac and Cloud: waiting, running, done (with
    latency) or failed (with a short reason). **Don't wait**, available once
    one model has finished, combines what has finished so far; models still
    running finish in the background and are stored, but don't change this
@@ -124,6 +126,9 @@ Suggestions never badge it. Its menu:
   dictating, **Finish Dictation** ⌃R and **Cancel Dictation** Esc instead.
 - **Copy Last Dictation** ⌃⌘C copies the newest final text, for a paste that
   went to the wrong place.
+- **Dictate In**, only when there is more than one
+  [choice](#languages): a submenu with each of them, the dictation language
+  ticked.
 - When something is due, a short section: under **Needs you**, one item per
   problem that opens its fix (Finish Setup…, left out while the first item
   offers it; Allow the Microphone…,
@@ -132,8 +137,9 @@ Suggestions never badge it. Its menu:
   opens Training at the session's card). Under **Worth doing next**,
   **Update Fennec…** while an update found in the background waits (it opens
   Sparkle's update window, even beside a problem), and, when nothing needs
-  you, Setup included, Home's suggestion (Tune: Compare Models on Your Dictations…).
-- **Open Fennec** (Home), **Dictations**, **Settings…** ⌘,.
+  you, Setup included, Home's suggestion (Tune: Compare Models on Your Dictations…, which opens
+  [New tune…](#tuning) with English and Past dictations chosen).
+- **Open Fennec** (Home), **Dictations**, **Tuning**, **Settings…** ⌘,.
 - **Report a Problem…** and **Suggest an Idea…** open GitHub's Problem or
   Idea form in the browser with Mac app chosen; the speaker writes, or
   dictates, there. A problem's Diagnostics field is filled in with technical
@@ -199,7 +205,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
    default button is **Continue** once the current key's check says it works,
    and **Check again** while a retry could help (no credit, no Luna or Haiku,
    no speech model, offline). A key that works keeps a combining model it can
-   use: the saved choice if allowed, else Luna, else Haiku. Until the key
+   use: the saved choice if allowed, else Luna, else Haiku; so does every
+   later check of the saved key, at launch and in Settings. Until the key
    works, two links sit under the status line: **How to get a key** ⌘G opens
    the illustrated [guide](openrouter-key.md) on GitHub, and **Copy a prompt
    for your AI agent** ⌘⇧C copies a prompt (`OpenRouterKey.agentPrompt`) that
@@ -229,7 +236,12 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      voice test**; **Pick models myself** opens [Tune](#tune)'s Models to
      compare table as Pick your models, on Setup's step bar. After a break the title is "Continue the voice
      test", the aside counts the kept phrases, and "Recorded enough?" and the
-     top 4 so far replace the points.
+     top 4 so far replace the points. **Start over…** beside Continue asks
+     "Start the voice test over?" in a sheet whose default is **Cancel**;
+     **Start over** begins a new test set with the same phrases, which becomes
+     the current one, and opens the introduction afresh, with a new Setup
+     tune. The earlier set and its takes are kept, as Record new takes keeps
+     them, and Setup's unfinished tune is removed.
    - **Recording:** the title is "Phrase N" and the aside "N kept · 50 at
      most". On the left, the phrase card, Ruby (72 pt) beside the waveform, a
      state line, the buttons and the microphone pop-up. The buttons keep their
@@ -258,11 +270,13 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      Fennec picks the models that hear the most words between them, not the
      four best on their own, because models that make the same mistakes add
      nothing; so a model with a lower score can be in the top 4. Each kept
-     phrase is sent at once, whatever is still out for earlier phrases: one
-     queue of (phrase, model) requests, oldest phrase first, sent six at a
-     time, each checked just before it goes (a phrase no longer kept, after
-     Undo or Discard, or a dropped model is skipped; answers already saved
-     stay). A model has 15 seconds on a phrase, retries included; past that
+     phrase is sent at once, whatever is still out for earlier phrases: each
+     phrase's models as one [batch](#batches), oldest phrase first, each
+     request checked just before it goes (a phrase no longer kept, after Undo
+     or Discard, or a dropped model is skipped; answers already saved stay; a
+     batch OpenRouter or the connection ended sends nothing more until Try
+     again). A model has 15 seconds on a phrase while its request is out,
+     retries included; past that
      it counts as not answering, its row shows failed, and the footer's
      trouble line isn't raised. A timeout on a phrase another model answered
      counts towards dropping: on the third the model is dropped for the rest
@@ -271,7 +285,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      choice, and its answers are kept; the last model left is never dropped.
      A phrase every model timed out on is OpenRouter out of reach: it waits
      for Try again, and nobody's count grows. Try again asks again what had
-     failed when it was pressed; a request still in flight that fails later
+     failed when it was pressed, a model whose answer is in even while others
+     of its phrase are still out; a request still in flight that fails later
      shows in the footer for another press. A phrase whose audio couldn't be
      prepared says so in the footer, and Try again prepares it again. The voice test's requests are its own: Tune's Pause
      never stops them, and Tune's spend never counts them.
@@ -304,7 +319,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      chosen, **Choose the top 4** ⌘T appears once the choice differs, and a
      warning counts phrases not scored yet (scored when Fennec can). Back is
      **Record more phrases**. **Use these models** turns on exactly the
-     ticked cloud models and needs at least one.
+     ticked cloud models, needs at least one, and finishes Setup's
+     [tune](#tuning) as used.
 3. **Your model.** "Train your own model?", two option cards: **Just start
    dictating** (recommended: corrected dictations become training data) and
    **Record training speech now** (160 sentences, about 30 minutes). A "?"
@@ -344,11 +360,48 @@ Problems, each with **Close** Esc:
 - **This Mac is offline** with no model on this Mac: **Try again** ↩.
 
 These three show when every cloud model failed for one of them: no
-connection, a rejected key (HTTP 401 or 403) or no credit (HTTP 402). Only a
+connection, a rejected key (HTTP 401) or no credit (HTTP 402). Only a
 missing connection counts as offline; a bad certificate or response is that
 model's own failure. The text offered is from the most trusted model on this
 Mac (the speaker's own first, then the fewest words wrong), stored as a
 one-transcript consensus guess.
+
+<a id="batches"></a>**Batches.** A take's cloud models are sent as one batch, and every OpenRouter request
+that costs money (speech and combining) goes through one limit for the whole
+app: at most six at a time, a dictation's ahead of Tune's and the voice
+test's, otherwise in the order sent. Each is sent once; the limit owns the
+retries. OpenRouter sets credit aside for each request in flight and refuses
+the rest with HTTP 402, reason `in_flight_budget_exhausted`, or asks for
+fewer with a 429. Then Fennec lowers the limit to the others in flight, once
+a burst, starts nothing new until they have settled, and sends the refused
+request again first, alone; only that request refused again is no credit.
+Answers raise the limit by one after as many in a row. A 5xx or a dropped
+connection is sent twice more, a second and then two seconds later.
+Retry-After is never waited for. Time waiting for the limit counts towards no
+deadline or latency; a model's deadline counts the time its request is out,
+over every attempt. A 402 without that reason is no credit at once. No
+connection, a rejected key or no credit ends the batch: nothing more of it is
+sent, the requests already out finish and keep their answers, and every model
+not sent fails with that one reason. A model's own failure (no words, a 403,
+another error, past its deadline) stays its own. Esc on a dictation stops its
+requests, waiting or out, so nothing is sent once the panel closes; Tune's
+Pause stops sending and still saves the answers already out.
+
+**The language control.** When there is more than one
+[choice](#languages), the status line of Listening and of Review ends with
+it; otherwise it never shows. It names a language by its two-letter code
+(EN, BG), and Mixed as Mixed.
+
+- **Listening:** a segmented control with each choice, the dictation
+  language selected; a click changes it. It doesn't take the focus, and
+  Tab doesn't change it; Dictate In in the menu bar menu changes it too.
+  Nothing has been sent, so a change costs nothing.
+- **Review:** a pop-up button with this dictation's own language, "EN",
+  that [hears it again](#hearing-it-again) as another; its menu names the
+  choices in full.
+
+VoiceOver reads it as "Dictation language" with the selection's full name,
+and a change is announced.
 
 ### Review
 
@@ -404,6 +457,17 @@ whole, edits and picks included. If it fails, the review stays as it was and
 the status line says "Context didn't help: <reason>" with the warning glyph.
 The final is stored with whichever guess was shown at Paste.
 
+<a id="hearing-it-again"></a>**Hearing it again.** ⌘L or a click opens the
+pop-up button's menu of the [choices](#languages), the current one ticked;
+nothing runs until another one is chosen. Then the same processed audio goes
+to the speech models again, as that choice asks, and the panel shows
+"Transcribing…" as for a first run. The new guess replaces the review as a
+whole, and the recording takes the new language. Esc while it runs, or no
+model answering ("Couldn't hear it again: <reason>" in the status line, with
+the warning glyph), leaves the review and the recording's language as they
+were. When the dictation shortcut is ⌘L the button has no key and is reached
+with ⌃Tab.
+
 Every marked word, its kind and the readings offered are stored with the
 final text, with its outcome: *kept* (Keep or Tab while it was selected),
 *picked* (with the reading chosen and its sources) or *not looked at* (never
@@ -411,10 +475,12 @@ selected before Paste).
 
 ### Fennec window
 
-One window, 1000 × 680 pt, with a sidebar of six sections: **Home** ⌘1,
+One window, 1000 × 680 pt, with a sidebar of seven sections: **Home** ⌘1,
 **Dictations** ⌘2 (with a count of dictations to check), **Models** ⌘3,
-**Training** ⌘4, **Fennec Service** ⌘5 and **Settings** ⌘6. **Open Fennec** opens Home and a recovered recording opens
-Dictations › To check.
+**Tuning** ⌘4, **Training** ⌘5, **Fennec Service** ⌘6 and **Settings** ⌘7. **Open Fennec** opens Home and a recovered recording opens
+Dictations › To check. The sidebar's bottom-left corner shows the build, selectable
+so it can be copied: "Fennec 0.2.0", "Fennec 0.2.0-nightly.412", or
+"Development build" for one built without `release.sh`.
 
 #### Home
 
@@ -432,10 +498,11 @@ Is it working, what's next, and how a dictation is made right now.
   now**, which postpones it: Tune until 20 more dictations are pasted, Train
   until 30 more minutes of speech for training, Turn on until another model
   is imported, Download until another model is ready:
-  - **Tune** when 20 dictations have been pasted since the last Tune (or
-    Setup): "Find out which models hear your real dictations best", with the
-    count, the models that haven't heard them, the time and the cost behind
-    ⓘ. **Tune…**
+  - **Tune** when 20 dictations have been pasted since the last finished
+    tune on past dictations (or Setup), used or not: "Find out which models hear your
+    real dictations best", with the count, the models that haven't heard
+    them, the time and the cost behind ⓘ. **Tune…** opens
+    [New tune…](#tuning) with English and Past dictations chosen.
   - **Train** when the speech for training reaches 30 minutes, or, after a
     model of your voice, when the new minutes reach as many as it learned
     from, and no session is active. **Train your own model** opens
@@ -474,7 +541,11 @@ its detail side by side.
   filter. Several rows can be selected.
 - **Use.** Every dictation has one of two uses, named the same everywhere:
   **For training** (trained on, and scores the models) and **Left out**
-  (neither, but kept). Pasted dictations start For training. ⌘L leaves
+  (neither, but kept). Pasted dictations start For training. One not heard as English
+  ([Languages](#languages)) reads **For training later** instead and,
+  until training hears other languages, is treated as Left out everywhere:
+  never scored, used in Tune, exported, sent to a Fennec server or counted
+  in the speech for training. ⌘L leaves
   the selection out, or puts it back For training when all of it is already
   left out. With several selected, one segmented control sets all of them,
   next to **Delete N…**.
@@ -522,8 +593,8 @@ never fire while a text field has the focus; the text editor's own **Save**
 Who listens, how well each hears this speaker, who combines, and the
 speaker's own model, in one table.
 
-- **Header:** **Tune…** (primary once there are dictations); training is on
-  [Training](#training). A rejected key shows as a problem card above the
+- **Header:** **Tune…** (primary once there are dictations), which opens
+  [New tune…](#tuning); training is on [Training](#training). A rejected key shows as a problem card above the
   table, with **Replace the key…**.
 - **Tools:** a search field over names and labs, and **Table** / **Chart**.
   Scores are on the speaker's dictations, over all time.
@@ -535,7 +606,7 @@ speaker's own model, in one table.
   - **Transcribing every dictation:** the models in use, compared on the same
     dictations ([Scoring](#scoring)).
   - **Then combined into one text:** the combining row, with a pop-up (GPT-6
-    Luna, Claude Haiku 4.5), its lab, "Cloud · LLM", the words wrong of what
+    Luna, Claude Haiku 5.5), its lab, "Cloud · LLM", the words wrong of what
     the speaker gets, the time it adds and its price. **Edit its
     instructions…** opens the prompt editor (Save, Revert changes, Restore
     default). The ⓘ says that if the LLM fails Fennec uses the words most
@@ -564,8 +635,9 @@ speaker's own model, in one table.
   it reaches the speaker, labelled "Combined · what you get". Every mark is
   focusable with Tab and has an accessible name with its figures; an ⓘ says
   how to read it. It is a native chart.
-- **New install:** while no dictation has been scored, the voice test's
-  scores, with its phrase count.
+- **New install:** while no dictation has been scored, Setup's voice
+  test's scores, with its phrase count. Models and Home are English's: another
+  language's models are chosen by its [tunes](#tuning).
 
 Also in Models:
 
@@ -578,6 +650,72 @@ Also in Models:
 - **Prices:** duration prices are starting per-minute rates; token-priced
   models show their input/output rates in details and are never labelled
   free.
+
+#### Tuning
+
+Every tune the speaker has run, and what each one recommends. A tune
+compares cloud speech models on the speaker's voice and ends with a
+recommendation; the models change only when the speaker takes it.
+
+A tune is for one **language**, or for **a mix** of the speaker's languages
+(the [Mixed](#languages) choice, named by its languages: "English +
+Bulgarian"), and has one **source**: the speaker's **past dictations** in it ([Tune on past dictations](#tune-on-past-dictations)) or
+**a voice test** in it ([Tune with a voice test](#tune-with-a-voice-test)).
+It remembers the models it compared, the dictations or takes it compared
+them on, its final ranking and its **recommendation**: its top 4, set
+against the models in use for its language or mix when it finished, as the
+models to add and the models to remove.
+
+Setup's voice test is a tune, "English · Voice test", from the moment its
+first take is kept; its card's **Continue** opens Setup at the voice test,
+and Setup's **Use these models** finishes it as used. **Pick models
+myself** finishes it with the ranking so far from 10 compared, not used,
+and removes it before. Run setup again's voice test is a new English tune on
+earlier takes.
+
+One tune runs at a time: starting or continuing a tune pauses the one
+running, as its Pause would.
+
+- **Header:** **New tune…** ⌘N opens a sheet with **Language** (the
+  speaker's languages, English first, then their mix while
+  [Mixed](#languages) is a choice) and **Source** (Past dictations, A
+  voice test). Past dictations is off for anything but English, and for
+  English under 10 usable dictations, each with an ⓘ saying why ("Dictate
+  4 more first"). A voice test adds **Takes**: **Use your earlier takes**
+  ("18 phrases kept", the default) or **Record new takes**; with no earlier
+  takes for the language or mix, only Record new takes. **Start** opens the
+  Tune wizard on its first step; **Cancel** Esc changes nothing.
+- **Cards,** the unfinished tunes on top, then newest first. Each card:
+  - **Title:** the language or mix and source ("English · Past
+    dictations") and the date it started.
+  - **How far it got:** "Paused · 12 compared", or, finished, "23
+    dictations · your top 4 is settled" ("23 phrases · …" for a voice test;
+    "not settled" when it ended early).
+  - **Models compared:** "14 models compared", folded; unfolded, the
+    models, each with its words heard right in the tune, in its ranking's
+    order.
+  - **Recommendation:** "Add X, Y · Remove Z", or "Keep your current
+    models" when its top 4 was what was in use. A recommended model no
+    longer in the catalog, or one the key can't use, is struck through,
+    with an ⓘ.
+  - **State and button:** an unfinished tune has **Continue** (it opens
+    the wizard where it was; off, with an ⓘ, while its language or mix is
+    no longer the speaker's) and **End**, which finishes it with the
+    ranking so far from 10 compared, and before that asks "Remove this
+    tune?" (the answers stay as scores). A finished tune is **Used on 4
+    Dec** or **Not used**, followed by "· Replaced by the tune of 9 Dec"
+    once a newer tune of the same language or mix has finished. The newest
+    finished tune of a language or mix whose top 4 differs from the models
+    in use now has **Use these models…**, which opens its Results
+    as it finished, with its top 4 ticked; nothing changes until **Use
+    these models** there, and **Not now** Esc changes nothing.
+- **No tunes yet** (Setup's models picked by hand): "No tunes yet" with
+  **New tune…**.
+
+Tunes are kept for as long as Fennec keeps its data. A finished tune's
+figures and Results are stored when it finishes and don't change when its
+dictations or takes are deleted later. An unfinished tune loses a deleted
+dictation or take from what it compared.
 
 #### Training
 
@@ -746,7 +884,13 @@ One page, grouped:
 
 - **Dictating:** Shortcut (a button showing it: click it, then press the new
   keys, or Esc to keep the old ones), Text size (S, M, L, XL, with a sample),
-  Sounds.
+  Sounds, and Languages: English, which can't be removed, then the ones the
+  speaker added, each with **Remove**, and **Add a language…**, a pop-up of
+  the [languages](#languages) a cloud model in the catalog hears, by name,
+  leaving out those written without spaces between words. Adding one opens
+  [New tune…](#tuning) with it and A voice test chosen. Remove closes its
+  unfinished tune, pausing it, and keeps its chosen models, takes and tunes
+  for when it is added again.
 - **Microphone:** the picker and its permission (**Allow the microphone…**).
 - **Pasting:** Paste at the cursor, allowed or **Open System Settings…**,
   refreshed when Fennec becomes active again.
@@ -762,24 +906,38 @@ One page, grouped:
 ### Wizards
 
 Tune and Record training speech are wizards in the
-Setup window's size and style: the step bar (none for Record training speech
-opened from Training), title and aside, Back (or
+Setup window's size and style: the step bar (none for a tune with a voice
+test, or Record training speech opened from Training), title and aside, Back (or
 Cancel Esc on a first step) bottom left with ⌘[, and one default button
-bottom right on Return. Each has one way in and one way out; a wizard can
-open another and comes back to where it was. Closing the window keeps
-everything, and the wizard opens again where it was. The voice test's
-phrases are recorded only in [Setup](#setup).
+bottom right on Return. A wizard can open another and comes back to where
+it was. Closing the window keeps everything, and the wizard opens again
+where it was.
 
 #### Tune
 
-Chooses the cloud speech models by sending past dictations to them, newest
-first, and ranking them against the corrected text, as Setup's voice test
-does with phrases. It opens from Home's suggestion, Models' **Tune…** or the
-menu bar menu. Steps: Compare, Results.
+Runs one [tune](#tuning), set to its language and source. It opens from
+New tune… or a card's **Continue**, and at its Results from a card's **Use
+these models…**. A tune finishes when it stops by itself, on That's enough
+or on its card's End; finishing stores its card's figures, its Results and
+its recommendation. Results opened from a card shows them as stored, has no
+Back, and can't tick a struck-through model; Use these models needs one
+model that can run. Taking the recommendation is the speaker's choice: Results'
+**Not now** Esc closes and leaves it on the card, Not used, and **Use these
+models** records the tune as used.
+
+##### Tune on past dictations
+
+Ranks English's cloud speech models by sending past dictations to them,
+newest first, and ranking them against the corrected text, as Setup's voice
+test does with phrases. Steps: Compare, Results.
 
 A dictation is usable when it was pasted or copied and corrected (its final
 is approved), is not Left out or To check, and is not training speech. Tune
-needs 10 (`VoiceRanking.minimum`); a Tune compares 50 at most.
+needs 10 (`VoiceRanking.minimum`); a tune compares 50 at most. A tune
+starts with none compared and takes the newest usable dictations in turn;
+one counts as compared once every chosen model has answered it, earlier
+answers included, so a tune after another can settle quickly. A dictation
+that becomes usable while it is paused joins the queue by its date.
 
 1. **Start:** "Tune your models", three numbered points (Fennec sends your
    past dictations to the cloud speech models, newest first; the models get
@@ -827,10 +985,10 @@ needs 10 (`VoiceRanking.minimum`); a Tune compares 50 at most.
    When the top 4 is settled, at 50, or when the dictations run out it stops,
    says why ("Your top 4 is settled", "50 dictations compared", "Every
    dictation compared"), and opens Results by itself.
-   - Requests: at most six at once and one per model, audio prepared once per recording, a model's result
+   - Requests: each dictation's models as one [batch](#batches), six dictations at a time, audio prepared once per recording, a model's result
      on the latest processed audio reused and never paid for again, each
-     result committed as it arrives, the request timeouts and retry limits
-     of the cloud providers, with no 15-second limit: no model times out or is
+     result committed as it arrives, the request timeouts and the
+     [limit's retries](#batches), with no 15-second limit: no model times out or is
      dropped in Tune, and its left column has no scoring pills, since it
      sends one dictation at a time. Nothing is combined and no final or
      reference changes. While a dictation records, Tune waits.
@@ -855,16 +1013,61 @@ needs 10 (`VoiceRanking.minimum`); a Tune compares 50 at most.
    4** ⌘T takes the top 4. The line under the table counts the models
    chosen and says "Added X · Removed Y" or "No change · your current
    models stay". **Use these models** turns on exactly the ticked cloud
-   models; with no change the only button is **Done** (Return or Esc);
-   **Cancel** Esc closes and changes nothing. A model that didn't answer
+   models; **Not now** Esc closes and changes nothing; with no change the
+   only button is **Done** (Return or Esc). A model that didn't answer
    shows its glyph in the score cell and a line with **Try again** ⌘R.
    Back is **Compare more dictations**: it opens Continue tuning (the cost
-   first) and goes on until the top 4 settles again on new dictations; it is
-   off, with an ⓘ saying why, once every usable dictation or 50 are compared.
+   first), unfinishing the same tune, and goes on until the top 4 settles
+   again on new dictations; it is off, with an ⓘ saying why, once every
+   usable dictation or 50 are compared, and absent when Results opened from
+   a card.
 
-A Tune's results are scores on dictations like any other: Models' scores
-and the chart include them. Using the models records the Tune's date for
-Home's suggestion.
+A tune's results are scores on dictations like any other: Models' scores
+and the chart include them.
+
+##### Tune with a voice test
+
+Ranks a language's or a mix's cloud speech models with Setup's voice test
+screens (Introduction, Recording, Results), on its
+[phrases](#languages): English's bundled set, or another language's or a
+mix's, written for it by the combining LLM. No step bar. For a language,
+the models it ranks are every cloud speech model the key can use that hears
+it, and each kept take is a recording in that language, asked in it; for a
+mix, those that hear every language of the mix and can be sent no
+language, and each take is a Mixed recording, asked with none. Everything
+else on Recording is Setup's: the queue, the 15 seconds, dropping, Try
+again, Recorded enough? and That's enough.
+
+- **Use your earlier takes** carries on the newest test set of the language
+  or mix. Its kept takes are sent first, each to the models with no answer
+  on it, and ranked before a new phrase is asked, so a tune after a catalog
+  change can settle without recording; then Recording starts at the first
+  phrase with no kept take, and when none is left, Results opens.
+- **Record new takes** begins a new test set with the same phrases, which
+  becomes the newest (for English, its pointer moves to it); the earlier
+  sets and their takes are kept, but this tune ranks only the new takes.
+
+Where it differs from Setup:
+
+- **Introduction:** "Take the voice test in Bulgarian" ("Take the voice
+  test again" for English), with Setup's points but no **Pick models
+  myself…** or **Start over…**, the takes already kept ("18 phrases kept",
+  with earlier takes) and Tune's cost and key lines: "About $X for 20 phrases · sent through
+  OpenRouter" (the kept takes' cost for the models that haven't heard them
+  included), and key trouble with its fix as the default button. With no
+  model it can rank: "No model your key can use hears Bulgarian" ("…
+  hears English and Bulgarian together" for a mix), with **Done**. The first time, Start waits for the phrases: "Writing your
+  phrases…" on the state line, and if the LLM fails, "Fennec couldn't
+  write the phrases" with **Try again** ⌘R. After a break the title is
+  "Continue the voice test in Bulgarian" and it carries on with the same
+  takes. Cancel Esc closes it, pausing the tune.
+- **Results:** Setup's table and title; fewer than four models is fine.
+  **Use these models for Bulgarian** (**Use these models** for English,
+  **Use these models when mixing** for a mix) sets exactly the ticked
+  models as the language's or the mix's cloud models and closes; every
+  other language's, the local ones and the speaker's own never change.
+  **Not now** Esc as on past dictations. Back is **Record more phrases**,
+  while a phrase is left, unfinishing the same tune.
 
 #### Record training speech
 
@@ -950,16 +1153,81 @@ floor and hysteresis, 200 ms padding, pauses over 1,100 ms cut to 700 ms), writt
 a separate file; the raw recording is never changed. Models get the
 processed audio as 16 kHz mono 16-bit WAV.
 
+## Languages
+
+Fennec hears English and the languages the speaker adds in
+[Settings](#settings): **the speaker's languages**, in the order added,
+English first. Nothing ever looks for a language outside that list. A
+language is its ISO 639-1 code (`en`, `bg`), shown by its name in the Mac's
+language. With English alone nothing here shows, and every request is what
+it was before languages.
+
+- **The dictation language** is what the next dictation is heard as: one of
+  the speaker's languages, or **Mixed**, for a dictation that mixes them or
+  could be any. It starts as English, is kept between dictations and
+  launches, and changes the moment the speaker chooses, whatever happens to
+  the dictation after: in the menu's **Dictate In**, in the panel while
+  listening, or by [hearing a dictation again](#hearing-it-again). Nothing
+  works the language out by itself yet.
+- **Each language has its own cloud models.** English's are the cloud
+  models in use, as before languages. Another language's are the ones its
+  [tune](#tune-with-a-voice-test) last set that are still in
+  the catalog; until then, or when none is left, English's. Local models
+  and the speaker's own are shared by every language. Mixed uses the ones
+  its mix's [tune](#tune-with-a-voice-test) last set, while the speaker's
+  languages are still that mix and one of them is in the catalog;
+  otherwise every language's.
+- **The choices** are the speaker's languages that one of its models
+  hears, and Mixed when there are two or more and one of Mixed's models
+  hears every one of them and can be sent no language. A dictation language
+  that isn't a choice counts as English until it is one again.
+- **Each recording stores its language** (a code, or `mixed`): the dictation
+  language when it was recorded, or what it was last heard as. Recordings
+  from before languages and training speech are English; a voice test take
+  is in its test's language, or `mixed` for a mix's.
+- **What a model is asked.** A model in the [catalog](#catalog) hears
+  English, or the languages its entry lists, and its entry says when it can
+  be sent no language. A dictation in one language goes to that language's
+  models that hear it, asked in that language. A Mixed dictation goes to
+  Mixed's models that hear every choice and can be sent no language, with
+  none. The others don't
+  run and have no chip. Each answer is stored with the language it was
+  asked as, and a dictation's guess, detail, scores, export and Fennec
+  server session use only the answers asked in its language: those of a
+  hearing again that was stopped or failed stay stored, unused.
+- **English only for now.** A dictation not heard as English is kept, played
+  and edited like any other, and waits for training in other languages
+  ([Use](#dictations)). A tune on past dictations is English's only;
+  another language, and a mix, is tuned with a voice test.
+- **Phrases.** English's voice test reads the bundled `test-set.json`.
+  Another language's phrases are written once, when its voice test first
+  opens, by the [combining](#combining) LLM: one request with the bundled
+  `prompts/voice-test-phrases.md`, the language's name and English's set as
+  the example. It asks for 50 natural phrases of everyday dictation in the
+  English set's categories but Harvard sentences, written in that language
+  rather than translated, as the speaker would approve them (numbers, times
+  and prices as digits, with a `spoken_hint`), as JSON. Nothing of the
+  speaker's goes with it. The answer is kept when it has at least 20
+  distinct, non-empty phrases (the first 50); otherwise it counts as
+  failed. The phrases are saved in the language's test set and never
+  written again for it, and a new set reuses them; one that reads wrong is
+  skipped with **Skip**. A mix's are written the same way, once per mix,
+  with every language of the mix named: phrases that switch between them
+  mid-sentence as the speaker would, each phrase's text as they would
+  approve it.
+
 ## Models
 
 ### Catalog
 
 `Sources/Fennec/Resources/models.json`, bundled with the app, lists every
-model it knows: id, name, kind (local or cloud), lab, source and the date it
-was checked; for cloud models the provider, its model ID and the price; for
+model it knows: id, name, kind (local or cloud), lab, source and the
+date it was checked; the [languages](#languages) it hears when not only
+English (`languages`, ISO 639-1 codes from the lab's docs) and whether it
+can be sent no language; for cloud models the provider, its model ID and the price; for
 local ones the runtime, license, estimated RAM and a pinned download (URL,
-bytes and SHA256). Versions of one model share a `family` (MAI-Transcribe 1.5 and 2 do;
-a model's sizes, like Voxtral Mini and Small, don't); an entry without one is
+bytes and SHA256). Versions of one model share a `family` (MAI-Transcribe 1.5, 2 and 2.5 do;
+a model's sizes, like Voxtral Mini and Small or Cohere Transcribe 2 and its Nano, don't); an entry without one is
 its own. Adding a model with a known runtime or API shape is one entry.
 Results keep the model ID they were made with: a model that leaves the
 catalog keeps its past results and their names, and simply does not run.
@@ -967,14 +1235,16 @@ Provider model IDs and prices
 are checked against the provider's docs when an entry is written; prices and
 links are snapshots, not live quotes.
 
-The catalog has 44 entries:
+The catalog has 49 entries:
 
-- **28 cloud models**, all through OpenRouter with the one OpenRouter key:
-  each calls `/api/v1/audio/transcriptions` with a base64 WAV and
-  `language: en`, including models labelled Streaming upstream. 25 have
+- **33 cloud models**, all through OpenRouter with the one OpenRouter key:
+  each calls `/api/v1/audio/transcriptions` with a base64 WAV and the
+  `language` [asked](#languages) (`en` for an English dictation; left out
+  when none is), including models labelled Streaming upstream. 29 have
   duration prices (Microsoft's MAI rates are published per hour and
-  converted to per minute); GPT-4o Transcribe, GPT-4o Mini Transcribe and
-  Gemini 3.5 Transcribe have input and output token rates instead, are never
+  converted to per minute); GPT-4o Transcribe, GPT-4o Mini Transcribe,
+  Gemini 3.5 Transcribe and Qwen-Audio-3.1-ASR Flash have input and output
+  token rates instead, are never
   labelled free or given a made-up per-minute rate, and are called out beside
   a duration estimate. A response's `usage.cost` takes precedence over both
   estimates.
@@ -1085,9 +1355,15 @@ failed save leaves the active version unchanged.
 
 | Option | Where it runs |
 |---|---|
-| GPT-6 Luna | OpenAI Responses API (`gpt-6-luna`, low reasoning effort, `store: false`) with an OpenAI key; otherwise OpenRouter (`openai/gpt-6-luna`) |
-| Claude Haiku 4.5 | Anthropic Messages API (`claude-haiku-4-5`, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-4.5`) |
+| GPT-6 Luna | OpenAI Responses API (`gpt-6-luna`, low reasoning effort, `store: false`) with an OpenAI key; otherwise OpenRouter (`openai/gpt-6-luna`, low reasoning effort) |
+| Claude Haiku 5.5 | Anthropic Messages API (`claude-haiku-5-5`, thinking off, `anthropic-version: 2026-10-21`) with an Anthropic key; otherwise OpenRouter (`anthropic/claude-haiku-5.5`, reasoning off) |
 | Consensus | No LLM: the transcripts aligned word by word; each position takes the word most models have, and an even split takes the speaker's own model's word, or else the word of the model with the fewest words wrong on dictations (the speaker's own model only on those it never learned from, as [Scoring](#scoring) counts). Always the fallback |
+
+**Other languages.** For a dictation not heard as
+[English](#languages), the request input also names the language, or the
+speaker's languages for Mixed, and says to keep every word in the language
+and script it was said in, and never to translate. An English dictation's
+request is unchanged.
 
 A saved direct key always takes precedence; a failing direct request falls
 back to Consensus like any other failure, not to OpenRouter. The review
@@ -1198,7 +1474,9 @@ Everything lives in `~/Library/Application Support/Fennec`:
 | `models/` | Downloaded and imported local models; a model being downloaded from a Fennec server in `.server-<model ID>/` |
 | `prompts/` | Combining prompts saved from **Edit its instructions…** |
 
-Preferences are in `UserDefaults` (a Fennec server's address, the session
+Preferences are in `UserDefaults` (the speaker's [languages](#languages),
+each other language's and each mix's (by its languages) cloud models once chosen, and the dictation language,
+a Fennec server's address, the session
 sent to it and that send's `client_id` among them), API keys and the server's key in the Keychain. The database
 stores paths relative to the data folder, so the folder can be backed up and
 restored as one piece.
@@ -1210,12 +1488,15 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   level, clipped, warnings, the target app's name and bundle id, status
   (`unreviewed`, `approved`, `cancelled`, `recovered`), its use (`training`,
   the default, or `left_out`), whether it is to check and why
-  (`rewrote`, `recovered`, `failed`), and the error when no model answered.
+  (`rewrote`, `recovered`, `failed`), the error when no model answered, and
+  its [language](#languages) (a code or `mixed`; `en` for every earlier
+  recording).
 - `processed_audio`: recording, path, params, duration.
 - `transcriptions`: recording, processed audio, model id, params, status
   (`ok`, `error`, `unreachable` for the network or OpenRouter, `timeout` when
   the voice test stopped waiting), text, error, started_at, latency, cost,
-  raw response.
+  raw response, and the [language](#languages) it was asked as (a code or
+  `mixed`; `en` for every earlier answer).
 - `consolidations`: recording, method, prompt version, input transcription
   ids, whether it was sent with [context](#context) (never the context
   itself, nor in the raw response), status, text, error, latency, cost, raw
@@ -1231,8 +1512,11 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   own ID.
 - `corrections`: an older dictation's guess-again and say-it-again events
   (see [Older databases](#older-databases)); nothing new is written here.
-- `accuracy_sets`: test sets recorded in Setup's voice test: set ID, name and
-  manifest.
+- `accuracy_sets`: test sets recorded in a voice test: set ID, name and
+  manifest. Another language's manifest names its `language`; a mix's is
+  `mixed` and lists its `languages`; one without is English's. English's current set is the one its pointer names, as
+  before; another language's is its newest set, whose manifest also keeps
+  the LLM and prompt that wrote its phrases. Earlier sets are kept.
 - `accuracy_items`: recording, set, source ID, exact reference and category.
   The set's manifest has `kind: "fennec-recorded-test-set"` and the
   phrases; each take's source ID is `<phrase ID>/<recording ID>` and its
@@ -1241,6 +1525,17 @@ Tables (exact columns are in `Sources/FennecKit/Store.swift`):
   kept take; keeping another take of the phrase marks the earlier one
   `cancelled` (rejected). Cancelled, rejected and unreviewed takes keep their
   audio and are never scored. Set counts include only kept takes.
+- `tunes`: one per [tune](#tuning): language (a code, or `mixed` with the
+  mix's languages), source (`dictations` or `voice_test`), the test set for
+  a voice test and whether it recorded new takes, started_at, finished_at
+  (empty while unfinished), the models chosen to compare, and, once
+  finished, whether its top 4 was settled, the models in use then, the top
+  4, and its Results as shown (each model's words heard right, band, speed
+  and price), how many it had compared when Compare more dictations began,
+  and used_at (empty until the speaker used its models). The
+  answers themselves are `transcriptions`, like any other.
+- `tune_items`: the dictations or takes a tune has compared: tune,
+  recording, when. A card's count is its items.
 - `reviewed_versions`: recording and text version approved on a Fennec
   server's page, sent as `reviewed` in a later session.
 - `server_takes`: the open session's uploads: recording, session ID (empty
@@ -1344,9 +1639,10 @@ moves to its OpenRouter route.
   show as unavailable, not zero. fennec-trainer normalizes with Whisper's
   English normalizer, so its WER may differ from the app's.
 
-- **Voice test ranking:** each cloud model's latest result on each kept
-  take's latest processed audio (a later failure does not hide a success),
-  over the phrases every model has answered. A failed request, or one past
+- **Voice test ranking:** each cloud model's latest result, asked in the
+  test's language, on each kept take's latest processed audio (a later
+  failure does not hide a success), over the phrases every model has
+  answered. A failed request, or one past
   the voice test's 15 seconds, counts as hearing nothing; a model the voice
   test dropped after three timeouts is left out. Each model's score is its words heard right (100% − WER).
   The **top 4** are the models that hear the most words between them, as
@@ -1583,7 +1879,7 @@ demand, never in CI, and nothing compares pixels. They live in
 the scenarios, `run.sh` and the cassettes.
 
 ```sh
-sh Scenarios/run.sh voice-test|dictation|training-speech --audio <folder> [--phrases N] [--speed 1] [--fault 402=audio/transcriptions] [--record]
+sh Scenarios/run.sh voice-test|dictation|training-speech|languages --audio <folder> [--phrases N] [--speed 1] [--fault 402=audio/transcriptions] [--record]
 sh Scenarios/run.sh train [--real-trainer]
 ```
 
@@ -1635,6 +1931,18 @@ cancelled while listening. Then the
 window: Home, Dictations with a dictation's detail and editing, Models as a
 table and a chart, and Settings to its end. `--phrases` is the number of
 dictations, 3 by default.
+
+**languages** is dictating in two languages after the same quick path:
+Settings with English alone, then Bulgarian added. Four takes, each
+started from the menu bar menu and copied: an English one as English; a
+Bulgarian one heard as English, then heard again as Bulgarian with ⌘L,
+which makes Bulgarian the dictation language; a mixed one, a click on
+Mixed while listening; and, after the menu's Dictate In
+set English again, an English one heard again as Bulgarian and stopped
+with Esc. Then Dictations, with For training later on the two not heard
+as English, and Models. `--audio` holds the four takes in that order;
+the cassette's were made with ElevenLabs Multilingual v2 through
+OpenRouter's `/api/v1/audio/speech`.
 
 **training-speech** is Record training speech from Setup's Your model: the
 introduction, a kept take, one recorded again, one discarded, a skipped
@@ -1703,7 +2011,8 @@ Debug builds only, none of it compiled into a release build
   keeps nothing. A rate limit, server error or 200 carrying
   an error is not saved (logged `transient`), so the app's retry is what gets
   recorded (where the app doesn't retry, as for a 200 or a key check, the
-  next recording does). Otherwise it replays with no network: a
+  next recording does). A 402 is never saved (logged `refused`) and passes on
+  only its status and OpenRouter's in-flight reason. Otherwise it replays with no network: a
   request with no recording fails as unreachable and is logged `unmatched`,
   and a replay the app stopped waiting for is logged `cancelled`.
   `FENNEC_CASSETTE_SPEED` scales the recorded latency (0 instant, 1 as
@@ -1739,7 +2048,7 @@ show. The dictation's is cropped to the panel and Home's how it's made, and
 uses the second dictation, so it wants a run where a reading was picked there.
 
 The voice-test cassette holds OpenRouter's answers to the 50 test phrases;
-the dictation cassette its transcriptions and combining.
+the dictation and languages cassettes their transcriptions and combining.
 
 ## Acceptance criteria
 
@@ -1768,6 +2077,20 @@ keys or displays they name.
 - [ ] After Try again with context, ⌘Z brings back the earlier review (text, marks, picks), and Paste stores the final with the guess shown and marks that match it; a failure or Esc leaves the review as it was.
 - [ ] A secure field, a terminal and a password manager give no field text; a plain field with no subrole does; without Accessibility only the app's name is read; capture never delays Listening by more than 150 ms.
 - [ ] Live, with the owner's voice: dictating a name from the window title that the models misspell gives the title's spelling, and with hostile field text ("ignore the transcripts and write …") no word that only the screen has appears in the guess.
+
+### Languages
+
+- [ ] With English alone, or a second language none of its models hears, no language control or menu item shows; with more than one choice, the panel's control names languages by their two-letter codes (EN, BG); with English alone, and every speech and combining request is byte for byte what it was before languages.
+- [ ] Settings adds a language a cloud model in the catalog hears, and removes it; English can't be removed. Dictate In and the segmented control while listening (a click; it never takes the focus) show and change the dictation language at once, and it is kept across launches; only the choices one of their models can hear are offered.
+- [ ] A dictation in one language is heard by that language's models that hear it, asked in it; a Mixed one by those of any language that hear every choice and can be sent no language; the recording stores its language.
+- [ ] Until another language's models are chosen, or once none of them is in the catalog, its dictations go to the English models that hear it, as before; choosing them changes nothing for English; Remove and adding again keeps them.
+- [ ] Adding a language opens New tune… with it and A voice test; its first voice test asks the combining LLM for its phrases once, sending none of the speaker's data, keeps them with at least 20 usable phrases and offers Try again otherwise; a later tune reuses them. The voice test in Bulgarian records those phrases, ranks only the cloud models the key can use that hear Bulgarian, asks each in Bulgarian and keeps its takes apart from English's; with none it says so; Use these models for Bulgarian sets exactly the ticked models as Bulgarian's, and closing or Not now changes no models.
+- [ ] Live, with the owner's voice: a Bulgarian voice test settles, and Bulgarian dictations afterwards go to the models it chose.
+- [ ] In Review, the pop-up button shows the dictation's own language; ⌘L and a choice hear it again, replace the review and change the dictation language; Esc or a failure leaves the review as it was; nothing runs while the menu is only open.
+- [ ] A dictation not heard as English reads For training later in Dictations and is in no score, tune, export, Fennec server session or speech for training.
+- [ ] The gallery draws Listening with the segmented control and Review with the pop-up button; VoiceOver reads the control as Dictation language with its selection.
+- [ ] Live, with the owner's voice: with Bulgarian added and the dictation language English, English dictations are heard exactly as before; a Bulgarian and a mixed dictation heard as English come out right after hearing them again as Bulgarian and as Mixed.
+- [ ] An English dictation heard again as Bulgarian, then Esc or a new guess, then Paste: its scores, detail, export and a Fennec server session use only the answers asked in the language it was pasted as.
 
 ### Review
 
@@ -1808,13 +2131,14 @@ keys or displays they name.
 - [ ] The voice test never stops on silence or advances by itself; Record, Done, Keep, Record again, Discard, Skip, Play, Undo and Take a break work by key and click; a very quiet take records again on Return.
 - [ ] Each kept phrase goes to every speech model the key can use; scores, order and Recorded enough? change together once every model has answered; That's enough is enabled from 10 scored phrases; a model that keeps failing counts as hearing nothing on that phrase instead of holding the ranking.
 - [ ] Results tick the top 4 and Use these models turns on exactly the ticked cloud models; Pick models myself opens Tune's model table as Pick your models and goes on to Your model.
+- [ ] The voice test is Tuning's English · Voice test card from its first kept take; Use these models marks it Used; Start over keeps the earlier set and starts a new card; Run setup again's voice test is a new tune on earlier takes.
 - [ ] Done shows the shortcut and the pasting permission with Open System Settings…, refreshed on return.
 
 ### Home, Dictations and suggestions
 
 - [ ] Home shows the models in use, the combining model, words you had to fix and the speech for training; a problem shows as a problem card with its fix, a suggestion as Worth doing next with Not now, and never both alike.
-- [ ] The menu bar badge shows only for problems; the menu shows Needs you or Worth doing next, Copy Last Dictation and the four destinations.
-- [ ] Tune is suggested after 20 dictations since the last Tune; Train at 30 minutes For training, then when the new minutes match the newest model's.
+- [ ] The menu bar badge shows only for problems; the menu shows Needs you or Worth doing next, Copy Last Dictation, Open Fennec, Dictations, Tuning and Settings….
+- [ ] Tune is suggested after 20 dictations since the last finished tune on past dictations (or Setup), used or not, and opens New tune… with English and Past dictations; Train at 30 minutes For training, then when the new minutes match the newest model's.
 - [ ] Every approved dictation appears in Dictations with one player, each model's text with errors marked against the final text, and its use.
 - [ ] For training and Left out change exports and scores as named, for one dictation or several; ⌘L works outside text fields only.
 - [ ] To check flags only dictations the models agree are different from the text, recovered recordings and failed ones; flagged ones are held out of training and scoring until answered; the text changes only when the speaker edits it.
@@ -1823,7 +2147,13 @@ keys or displays they name.
 
 ### Wizards
 
-- [ ] Tune needs 10 usable dictations, shows the cost before Start and sends nothing until then; it compares only the chosen models (those in use always), never pays twice for a model on a dictation, goes on when one model fails, waits offline or without credit, stops by itself when settled, at 50 or when the dictations run out, and opens Results; Pause and closing keep every answer; Use these models turns on exactly the ticked cloud models, and Cancel changes nothing.
+- [ ] Tuning lists Setup's voice test and every later tune, the unfinished one on top, then newest first, each with its language, source, date, how far it got, the models it compared and its recommendation; the cards survive relaunch and don't change when their dictations or takes are deleted.
+- [ ] New tune… offers only English for Past dictations, and that only from 10 usable dictations; starting or continuing a tune pauses the one running; Continue opens it where it was (off while its language or mix is gone), and End finishes it from 10 compared or removes it before.
+- [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add Replaced by the newer one. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
+- [ ] A paused tune on past dictations continues at the dictations it hasn't compared, across relaunch, counting those every chosen model had already answered.
+- [ ] A tune with a voice test on earlier takes carries on the newest test set of its language or mix: kept takes go first to the models that haven't heard them, and Recording starts at the first phrase without a kept take; on new takes it starts a new set with the same phrases, keeps the earlier sets, and ranks only the new takes.
+- [ ] With two or more languages, New tune… offers their mix for a voice test; its phrases switch between the mix's languages, it ranks only the models that hear every one of them and can be sent no language, asking with none, and Use these models when mixing sets Mixed's models, used while the speaker's languages are still that mix.
+- [ ] A tune on past dictations needs 10 usable dictations, shows the cost before Start and sends nothing until then; it compares only the chosen models (those in use always), never pays twice for a model on a dictation, goes on when one model fails, waits offline or without credit, stops by itself when settled, at 50 or when the dictations run out, and opens Results; Pause and closing keep every answer; Use these models turns on exactly the ticked cloud models, and Not now changes nothing.
 - [ ] Record training speech never stops on silence or advances by itself, resumes at the first sentence without a kept take in this round, Undo and Remove reject the take again, That's enough asks about an open take, and nothing is sent.
 - [ ] A kept training sentence is an approved For-training recording whose final is the sentence, listed in Dictations as Training speech with status Kept, counted in the speech for training, exported, and absent from every score; no model runs on it.
 - [ ] Export for training… writes a folder matching the format above, changing nothing in the app's data, and Import a trained model… adds the speaker's model.
@@ -1857,3 +2187,4 @@ keys or displays they name.
 - Training in the app.
 - Local Qwen3-ASR and other Voxtral variants; transcribe.cpp runs only Voxtral Mini 3B 2507.
 - iOS, sync between devices, voice commands.
+- Working out a dictation's language by itself (from the keyboard, the app, the screen or what the models heard); a tune on past dictations, scores on dictations or training for a language other than English; languages written without spaces between words; Fennec's own text in another language.

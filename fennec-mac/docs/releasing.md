@@ -33,7 +33,10 @@ so no other project's release can break updates.
 
 ## Publish a nightly build
 
-Run the workflow on `main`, as often as you like:
+Every merge to `main` that changes the app in `fennec-mac/` publishes one
+(not one that changes only its docs, tests or scenarios); merges close
+together publish the newest. To publish `main` by hand, run the workflow on
+it, as often as you like:
 
 ```sh
 gh workflow run release.yml --ref main
@@ -55,8 +58,10 @@ release too. Turning it off never moves a copy back: it stays on its nightly
 until the next release. To install a waiting update at once, choose **Check
 for Updates…** in the menu.
 
-Releases and nightlies run one at a time. A run waiting behind another is
-replaced by a newer one; if a release was replaced, run it again.
+Releases and nightlies run one at a time, because both write the same
+appcast. A run waiting behind another is replaced by a newer one, so a
+release tagged while a nightly builds can be replaced by the next merge's
+nightly: if a release's run shows as cancelled, run it again.
 
 ## One-time setup
 

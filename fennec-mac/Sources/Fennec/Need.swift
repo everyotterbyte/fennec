@@ -85,7 +85,7 @@ extension Suggestions.Next {
     @MainActor func run(_ dictation: Dictation) {
         switch self {
         case .dictate: return
-        case .tune: Navigate.to(.tune)
+        case .tune: Navigate.to(.newTune(Language.english, .dictations))
         case .train: Navigate.to(.training)
         case .download: Navigate.to(.download)
         case .turnOn: if let id = dictation.suggestions.newest?.id, let model = dictation.models.catalog.first(where: { $0.id == id }) { dictation.models.setEnabled(model, true) }

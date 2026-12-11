@@ -281,7 +281,8 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(server.with { $0.arrived } == [take.id])
         server.with { $0.requests = [] }
         try await client().upload(built.uploads[0], file: file, uploads: URLSession(configuration: FakeServer.configuration))
-        #expect(server.with { $0.requests } == ["POST /api/v1/session/takes/\(take.id)/upload"])
+        // Only this take's: a request another test left running can land in the shared server meanwhile.
+        #expect(server.with { $0.requests.filter { $0.contains(take.id) } } == ["POST /api/v1/session/takes/\(take.id)/upload"])
     }
 
     @Test @MainActor func aWebFixAppliesAndWinsOverAnEditInFennecWhichStaysAsAnEarlierText() throws {
@@ -481,7 +482,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         data.defaults.set("ses_1", forKey: DefaultsKey.serverSession)
         data.app.quiet = 0
         var heard: [String] = []
-        data.app.inferenceOverride = { _, audio in heard.append(audio.lastPathComponent); return Inference(text: "send the report", latency: 0.3) }
+        data.app.inferenceOverride = { _, audio, _ in heard.append(audio.lastPathComponent); return Inference(text: "send the report", latency: 0.3) }
         // A server that doesn't know them yet: the model is imported, tried on nothing, and not confirmed.
         server.with {
             $0.session = FakeServer.session(sent: 2, arrived: 2, models: 1)
@@ -526,7 +527,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
                                    "created_at": "2099-01-01T00:00:00Z", "confirmed": false, "package": ["manifest": manifest, "files": manifest["files"]!]]
         data.defaults.set("ses_1", forKey: DefaultsKey.serverSession)
         data.app.quiet = 0
-        data.app.inferenceOverride = { _, _ in Inference(text: "send the report", latency: 0.3) }
+        data.app.inferenceOverride = { _, _, _ in Inference(text: "send the report", latency: 0.3) }
         server.with { $0.session = FakeServer.session(sent: 1, arrived: 1, models: 1); $0.models = [item]; $0.files["/models/mod_2/ggml-model.bin"] = weights }
         await data.train.refresh()
         let listed = try #require(data.train.models.first)
@@ -555,7 +556,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
                                                     "created_at": "2099-01-01T00:00:00+00:00"]).write(to: package.appendingPathComponent("manifest.json"))
         let own = try await data.app.models.add(package)
         data.app.quiet = 0
-        data.app.inferenceOverride = { _, _ in Inference(text: "note number one send the report to ana", latency: 0.2) }
+        data.app.inferenceOverride = { _, _, _ in Inference(text: "note number one send the report to ana", latency: 0.2) }
         data.app.compareHeldout()
         try await wait { (try? data.store.hasResult(held.id, model: own.id, succeeded: true)) == true && data.app.comparing == nil }
         #expect(try !data.store.hasResult(trained.id, model: own.id, succeeded: false))
@@ -594,7 +595,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
             own.append(try await data.app.models.add(package))
         }
         data.app.quiet = 0
-        data.app.inferenceOverride = { _, _ in Inference(text: "note number one send the report to ana", latency: 0.2) }
+        data.app.inferenceOverride = { _, _, _ in Inference(text: "note number one send the report to ana", latency: 0.2) }
         // At launch each gets its catalog ID back by name; the ended one is compared by the rule, the lost one never.
         data.train.start()
         try await wait { (try? data.store.hasResult(held.id, model: own[0].id, succeeded: true)) == true && data.app.comparing == nil }

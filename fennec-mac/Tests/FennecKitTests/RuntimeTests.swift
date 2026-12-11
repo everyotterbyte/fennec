@@ -40,12 +40,12 @@ func voxtralPackageTranscribesAndReleases() async throws {
     let loadSeconds = Date().timeIntervalSince(loadStart), loaded = memory()
     var results: [[String: Any]] = []
     for path in options.audio {
-        let result = try await runtime.transcribe(model, audio: URL(fileURLWithPath: path))
+        let result = try await runtime.transcribe(model, audio: URL(fileURLWithPath: path), language: "en")
         #expect(!result.text.isEmpty)
         results.append(["audio": path, "text": result.text, "latency_seconds": result.latency, "memory": memory()])
     }
     await runtime.unload(model.id)
-    await #expect(throws: (any Error).self) { try await runtime.transcribe(model, audio: URL(fileURLWithPath: options.audio[0])) }
+    await #expect(throws: (any Error).self) { try await runtime.transcribe(model, audio: URL(fileURLWithPath: options.audio[0]), language: "en") }
     let report: [String: Any] = ["before": before, "loaded": loaded, "load_seconds": loadSeconds,
                                "results": results, "unloaded": memory(), "physical_memory_bytes": ProcessInfo.processInfo.physicalMemory]
     try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: options.report), options: .atomic)
@@ -72,7 +72,7 @@ func nativeRuntimesTranscribeSyntheticSpeech() async throws {
         }
         guard FileManager.default.fileExists(atPath: directory.path) else { throw FennecError("Missing runtime QA model: \(model.id)") }
         try await runtime.prepare(model, directory: directory)
-        let result = try await runtime.transcribe(model, audio: audio)
+        let result = try await runtime.transcribe(model, audio: audio, language: "en")
         print("NATIVE RUNTIME \(model.runtime == "whisper.cpp" ? "whisper.cpp (tiny.en test weights)" : model.id): \(result.text) [\(result.latency)s]")
         #expect(result.text.lowercased().contains("report"))
         #expect(result.text.lowercased().contains("tomorrow"))

@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"What time does the pharmacy close today?\",\"usage\":{\"cost\":0.00008333333333333333,\"seconds\":3}}",
+  "latency" : 0.35589504241943359,
+  "method" : "POST",
+  "model" : "microsoft\/mai-transcribe-2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

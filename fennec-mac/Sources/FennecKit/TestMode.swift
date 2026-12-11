@@ -75,7 +75,13 @@ final class Cassette: URLProtocol, @unchecked Sendable {
                 // Recording calls only what the cassette doesn't have yet, so a run that stopped part-way costs nothing to repeat.
                 if Self.recording, !FileManager.default.fileExists(atPath: file.path) {
                     let started = Date(), (data, response) = try await Self.live.data(for: request)
-                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0, saved = Self.sanitize(data, path: url.path)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    // A refusal for credit is never saved, and passes on only its status and OpenRouter's in-flight reason.
+                    if status == 402 {
+                        let inFlight = ProviderStatus.inFlight(data) ? ",\"metadata\":{\"reason\":\"in_flight_budget_exhausted\"}" : ""
+                        note("refused"); return call.respond(url, status: status, body: Data("{\"error\":{\"code\":402\(inFlight)}}".utf8))
+                    }
+                    let saved = Self.sanitize(data, path: url.path)
                     // A provider that is overloaded or rate-limited isn't saved: the app's retry, or the next recording, records it.
                     let failed = ((try? JSONSerialization.jsonObject(with: saved)) as? [String: Any])?["error"] != nil
                     if status == 429 || status >= 500 || failed && status == 200 { note("transient"); return call.respond(url, status: status, body: saved) }

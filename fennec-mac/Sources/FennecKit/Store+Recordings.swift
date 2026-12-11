@@ -2,7 +2,8 @@ import Foundation
 import SQLite3
 
 extension Store {
-    public func beginRecording(microphone: Microphone, targetName: String, targetBundleID: String) throws -> Recording {
+    /// `language`: the dictation language, or a voice test take's set's; training speech is English.
+    public func beginRecording(microphone: Microphone, targetName: String, targetBundleID: String, language: String = Language.english) throws -> Recording {
         let id = UUID().uuidString
         let date = String(now().prefix(10))
         let path = "recordings/\(date)/\(id).wav"
@@ -11,9 +12,9 @@ extension Store {
         try run("INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?)",
                 [.text(microphone.uid), .text(microphone.name), .text(microphone.manufacturer), .text(microphone.transport)])
         try run("""
-            INSERT INTO recordings (id, path, created_at, device_uid, target_name, target_bundle_id, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'unreviewed')
-            """, [.text(id), .text(path), .text(now()), .text(microphone.uid), .text(targetName), .text(targetBundleID)])
+            INSERT INTO recordings (id, path, created_at, device_uid, target_name, target_bundle_id, status, language)
+            VALUES (?, ?, ?, ?, ?, ?, 'unreviewed', ?)
+            """, [.text(id), .text(path), .text(now()), .text(microphone.uid), .text(targetName), .text(targetBundleID), .text(language)])
         return try recordings(where: "r.id = ?", [.text(id)])[0]
     }
 
@@ -24,6 +25,11 @@ extension Store {
             """, [.number(Double(info.sampleRate)), .number(info.duration), .number(info.peakDB), .number(info.rmsDB),
                   .integer(info.clipped ? 1 : 0), .text(info.rmsDB < -40 ? "[\"very_quiet\"]" : "[]"),
                   .text(status.rawValue), .text(now()), error.map(Value.text) ?? .null, .text(id)])
+    }
+
+    /// The recording takes the language it was heard as.
+    public func setLanguage(_ id: String, _ language: String) throws {
+        try run("UPDATE recordings SET language = ? WHERE id = ?", [.text(language), .text(id)])
     }
 
     public func markCancelled(_ id: String) throws {
@@ -53,7 +59,7 @@ extension Store {
                 COALESCE((\(Self.newestFinal("text", of: "r.id"))),
                          (SELECT reference FROM accuracy_items a WHERE a.recording_id = r.id)), r.error,
                 (\(Self.newestFinal("outcome", of: "r.id"))), r.parent_recording_id, r.use, r.target_bundle_id = ?,
-                r.to_check, (SELECT c.text FROM finals f JOIN consolidations c ON c.id = f.consolidation_id WHERE f.recording_id = r.id ORDER BY f.id DESC LIMIT 1)
+                r.to_check, (SELECT c.text FROM finals f JOIN consolidations c ON c.id = f.consolidation_id WHERE f.recording_id = r.id ORDER BY f.id DESC LIMIT 1), r.language
             FROM recordings r JOIN devices d ON d.uid = r.device_uid
             WHERE \(filter)
             ORDER BY r.created_at DESC, r.rowid DESC
@@ -62,7 +68,7 @@ extension Store {
                       microphone: Self.string(row, 3), targetName: Self.string(row, 4), status: Recording.Status(rawValue: Self.string(row, 5)) ?? .unreviewed,
                       duration: sqlite3_column_double(row, 6), finalText: Self.optionalString(row, 7), error: Self.optionalString(row, 8), outcome: Self.optionalString(row, 9), parentID: Self.optionalString(row, 10),
                       use: Use(rawValue: Self.string(row, 11)) ?? .leftOut, toCheck: Self.optionalString(row, 13).flatMap(CheckReason.init),
-                      guess: Self.optionalString(row, 14), isTrainingSpeech: sqlite3_column_int(row, 12) != 0)
+                      guess: Self.optionalString(row, 14), isTrainingSpeech: sqlite3_column_int(row, 12) != 0, language: Self.string(row, 15))
         }
     }
 
@@ -80,20 +86,25 @@ extension Store {
     }
 
     /// `unreachable`: the failure was the network or OpenRouter, not the model; its status is `unreachable`, not `error`.
-    /// `timedOut`: the voice test stopped waiting for the model; its status is `timeout`.
-    public func addTranscript(recordingID: String, processedID: Int64, model: String, text: String?, error: String?, startedAt: String, latency: Double, cost: Double = 0, raw: String? = nil, params: String = "{\"locale\":\"en-US\"}", unreachable: Bool = false, timedOut: Bool = false) throws -> Int64 {
+    /// `timedOut`: the voice test stopped waiting for the model; its status is `timeout`. `language`: what the recording
+    /// was being heard as when the model was asked, a code or Mixed.
+    public func addTranscript(recordingID: String, processedID: Int64, model: String, text: String?, error: String?, startedAt: String, latency: Double, cost: Double = 0, raw: String? = nil, params: String = "{\"locale\":\"en-US\"}", unreachable: Bool = false, timedOut: Bool = false, language: String = Language.english) throws -> Int64 {
         guard (text != nil) != (error != nil) else { throw FennecError("A transcription needs text or an error.") }
         try run("""
-            INSERT INTO transcriptions (recording_id, processed_audio_id, model_id, params, status, text, error, started_at, latency, cost, raw_response)
-            SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM processed_audio WHERE id = ? AND recording_id = ?
+            INSERT INTO transcriptions (recording_id, processed_audio_id, model_id, params, status, text, error, started_at, latency, cost, raw_response, language)
+            SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM processed_audio WHERE id = ? AND recording_id = ?
             """, [.text(recordingID), .text(model), .text(params), .text((error == nil ? Transcript.Status.ok : unreachable ? .unreachable : timedOut ? .timeout : .error).rawValue), text.map(Value.text) ?? .null,
-                  error.map(Value.text) ?? .null, .text(startedAt), .number(latency), .number(cost), raw.map(Value.text) ?? .null, .integer(processedID), .text(recordingID)])
+                  error.map(Value.text) ?? .null, .text(startedAt), .number(latency), .number(cost), raw.map(Value.text) ?? .null, .text(language), .integer(processedID), .text(recordingID)])
         guard sqlite3_changes(db) == 1 else { throw FennecError("The transcript does not match its recording.") }
         return sqlite3_last_insert_rowid(db)
     }
 
+    /// The answers asked in the language the recording was last heard as, newest first; answers asked in another stay stored.
     public func transcripts(_ id: String) throws -> [Transcript] {
-        try query("SELECT id, model_id, text, error, latency, cost FROM transcriptions WHERE recording_id = ? ORDER BY id DESC", [.text(id)]) {
+        try query("""
+            SELECT t.id, t.model_id, t.text, t.error, t.latency, t.cost FROM transcriptions t JOIN recordings r ON r.id = t.recording_id AND r.language = t.language
+            WHERE t.recording_id = ? ORDER BY t.id DESC
+            """, [.text(id)]) {
             Transcript(id: sqlite3_column_int64($0, 0), model: Self.string($0, 1), text: Self.optionalString($0, 2),
                        error: Self.optionalString($0, 3), latency: sqlite3_column_double($0, 4), cost: sqlite3_column_double($0, 5))
         }
@@ -211,7 +222,8 @@ extension Store {
     /// `withContext`: sent by Try again with context; its raw response, which may echo the screen's text, isn't kept.
     public func addConsolidation(recordingID: String, inputs: [Int64], method: String, version: String?, result: Inference?, error: String?, withContext: Bool = false) throws -> Int64 {
         guard !inputs.isEmpty, Set(inputs).count == inputs.count, (result != nil) != (error != nil) else { throw FennecError("A guess needs at least one transcript.") }
-        let valid = Set(try transcripts(recordingID).filter { $0.error == nil && $0.text != nil }.map(\.id))
+        // Any answer of the recording: a guess heard again is stored before the recording takes its language.
+        let valid = Set(try query("SELECT id FROM transcriptions WHERE recording_id = ? AND status = 'ok' AND text IS NOT NULL", [.text(recordingID)]) { sqlite3_column_int64($0, 0) })
         guard inputs.allSatisfy(valid.contains) else { throw FennecError("The guess’s inputs do not match its recording.") }
         let ids = String(data: try JSONEncoder().encode(inputs), encoding: .utf8)!
         try run("INSERT INTO consolidations (recording_id, method, prompt_version, input_transcription_ids, status, text, error, latency, cost, raw_response, with_context) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [.text(recordingID), .text(method), version.map(Value.text) ?? .null, .text(ids), .text((error == nil ? Transcript.Status.ok : .error).rawValue), result.map { .text($0.text) } ?? .null, error.map(Value.text) ?? .null, .number(result?.latency ?? 0), .number(result?.cost ?? 0), withContext ? .null : result?.raw.map(Value.text) ?? .null, .integer(withContext ? 1 : 0)])

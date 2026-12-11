@@ -43,7 +43,7 @@ MacWhisper, Wispr Flow, Raycast, Alfred, Grammarly, macOS 26 Spotlight).
 | 3 | Listening | Dense mirrored bars, flat dots in silence | Superwhisper |
 | 4 | Key hints | Key caps inside the buttons | |
 | 5 | Corrections | Marked words walked with Tab; readings picked with ⇥ (keep) and ⌘1–⌘9; the highlighted reading previews in the text | Alfred, Grammarly |
-| 6 | Windows | One Fennec window: Home, Dictations, Models, Training (with the server sessions' cards), Fennec Service, Settings; wizards for Setup, Tune and Record training speech | Superwhisper, MacWhisper |
+| 6 | Windows | One Fennec window: Home, Dictations, Models, Tuning (each tune a card), Training (with the server sessions' cards), Fennec Service, Settings; wizards for Setup, Tune and Record training speech | Superwhisper, MacWhisper |
 | 7 | Model list | One table: in use on top, the combining row, then folded cloud and local groups; Lab column; search | |
 | 8 | Dictations | List and detail side by side | Raycast, MacWhisper |
 | 9 | Look | Native macOS 26, light and dark | MacWhisper |
@@ -384,8 +384,10 @@ system volume and can be turned off in Settings.
     "Suggestion ready".
   - The voice test speaks one summary per phrase, and nothing while a take
     records.
-- **Keyboard:** every action has a key and a button. Focus rings stay
-  visible.
+- **Keyboard:** an action used often has a key as well as its button;
+  the rest can be a button alone, like the language control while
+  listening. Every control stays reachable with Full Keyboard Access, and
+  focus rings stay visible.
 - **System settings:** Text size covers the suggestion and choices. Reduce
   Motion, Reduce Transparency and Increase Contrast are followed through
   system colours and the accent's high-contrast variant.
@@ -455,7 +457,8 @@ keeps the wizard sizes: 36 px controls and rows of 48 px or more.
 
 ### Focus and keyboard
 
-- Every action has a button and a key, shown as a key cap. Keys that change
+- Every action has a button; one used often also has a key, shown as a
+  key cap, and the rest can do without. Keys that change
   training data need ⌘, and none fires while a text field has the focus,
   except that field's own Save ⌘↩ and Cancel Esc.
 - Keyboard focus shows a 3 px `--focus` ring 2 px outside the control

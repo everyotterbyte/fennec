@@ -141,7 +141,7 @@ let benchmark = "openrouter:mai-transcribe-2"
         // Twin is another version of best: they share a family.
         app.models.catalog[1].family = "best"
         voiceTest = try VoiceTest(dictation: app, defaults: defaults, recorder: FakeCapture(), phrases: phrases)
-        app.inferenceOverride = { [unowned self] model, audio in
+        app.inferenceOverride = { [unowned self] model, audio, _ in
             self.attempts[model.id, default: 0] += 1
             let take = String(audio.lastPathComponent.prefix { $0 != "." })
             let reference = try self.store.recordings(includeTestSets: true).first { $0.id == take }?.finalText

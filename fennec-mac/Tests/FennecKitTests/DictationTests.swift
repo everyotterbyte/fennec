@@ -11,7 +11,7 @@ import Testing
     let f = try AppFixture(cloud: ["fast", "slow"], local: ["here"])
     f.app.models.enabled = ["fast", "slow"]
     f.defaults.set("anthropic", forKey: DefaultsKey.combining)
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         try await Task.sleep(for: model.id == "fast" ? .milliseconds(10) : slow)
         return Inference(text: model.id == "fast" ? "Send the red report tomorrow." : "Send the blue report tomorrow.", latency: model.id == "fast" ? 0.01 : 0.3)
     }
@@ -87,14 +87,16 @@ import Testing
     #expect(try f.store.recordings().first?.finalText == nil)
 }
 
-@Test @MainActor func cancellationKeepsLateModelResultsWithoutAReference() async throws {
+@Test @MainActor func cancellationStopsTheCloudRequestsAndKeepsWhatAnswered() async throws {
     let f = try fixture(slow: .seconds(3)); defer { f.cleanup() }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.canCombine }
     f.app.cancel()
     #expect(f.app.phase == .idle)
     try await wait { !f.app.busy }
-    #expect(try f.store.transcripts(take.id).count == 2)
+    // Fast's answer is kept; slow's request is stopped, so nothing comes back after the panel closed.
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(try f.store.transcripts(take.id).map(\.model) == ["fast"])
     #expect(try f.store.recordings().first?.status == .cancelled)
     #expect(try f.store.recordings().first?.finalText == nil)
     #expect(sql(f.root, "SELECT id FROM consolidations").isEmpty)
@@ -122,13 +124,17 @@ import Testing
 
 @Test @MainActor func tabWalksTheMarksArrowsPreviewAndTheShortcutDoesNothingDuringReview() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _ in Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in
+        // Fast answers first, so the readings come in its order.
+        if model.id == "slow" { try await Task.sleep(for: .milliseconds(50)) }
+        return Inference(text: model.id == "fast" ? "Move the physio to fry up at ten." : "Move the fizzy oh to fry day at ten.", latency: 0.01)
+    }
     f.app.combiningOverride = { _, _, _ in Inference(text: "Move the physio to Friday at ten.", latency: 0.01) }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
     #expect(f.app.marks.map(\.word) == ["physio", "Friday"])
     #expect(f.app.marks.map(\.kind) == [.unsure, .llm])
-    #expect(f.app.marks[1].sources == ["Claude Haiku 4.5"])
+    #expect(f.app.marks[1].sources == ["Claude Haiku 5.5"])
     #expect(f.app.marks[1].readings.map(\.text) == ["fry up", "fry day"])
     let editor = ReviewTextView(); editor.controller = f.app
     func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = [], _ characters: String = "") throws {
@@ -161,7 +167,7 @@ import Testing
 
 @Test @MainActor func aFailedModelDoesNotBlockSuccessfulReview() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _ in if model.id == "fast" { throw FennecError("Provider unavailable") }; return Inference(text: "Send report.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in if model.id == "fast" { throw FennecError("Provider unavailable") }; return Inference(text: "Send report.", latency: 0.01) }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
     #expect(try f.store.transcripts(take.id).count == 2)
@@ -172,7 +178,7 @@ import Testing
 @Test @MainActor func unreadyEnabledModelIsNotSilentlyOmitted() async throws {
     let f = try fixture(); defer { f.cleanup() }
     f.app.models.states["fast"] = "Needs key"
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         if model.id == "fast" { throw FennecError("Needs key") }
         return Inference(text: "Send report.", latency: 0.01)
     }
@@ -207,7 +213,7 @@ import Testing
 @Test @MainActor func offlineOrARejectedKeyOffersTheTextOfAModelOnThisMacUncombined() async throws {
     let f = try fixture(); defer { f.cleanup() }
     f.app.models.states["here"] = "Ready"; f.app.models.enabled.insert("here")
-    f.app.inferenceOverride = { model, _ in
+    f.app.inferenceOverride = { model, _, _ in
         if model.id == "here" { return Inference(text: "Send the red report tomorrow.", latency: 0.01) }
         throw URLError(.notConnectedToInternet)
     }
@@ -223,7 +229,7 @@ import Testing
     f.app.cancel()
 
     f.app.models.enabled.remove("here")
-    f.app.inferenceOverride = { _, _ in throw ProviderStatus(code: 401) }
+    f.app.inferenceOverride = { _, _, _ in throw ProviderStatus(code: 401) }
     f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .error }
     #expect(f.app.problem == .keyRejected && f.app.heardHere == nil)
@@ -291,19 +297,21 @@ import Testing
     #expect(Dictation.cause(URLError(.badServerResponse)) == nil)
     #expect(Dictation.cause(URLError(.timedOut)) == nil)
     #expect(Dictation.cause(ProviderStatus(code: 402)) == .noCredit)
+    // A dropped connection is sent again, and a 403 is the model's own, such as moderation.
+    #expect(Dictation.cause(URLError(.networkConnectionLost)) == nil && Dictation.cause(ProviderStatus(code: 403)) == nil)
 }
 
 @Test @MainActor func aDictationKeepsTheLLMItAskedWhenSettingsChangeMeanwhile() async throws {
     let f = try fixture(); defer { f.cleanup() }
-    f.app.inferenceOverride = { model, _ in Inference(text: model.id == "fast" ? "Move it to fry up." : "Move it to fry day.", latency: 0.01) }
+    f.app.inferenceOverride = { model, _, _ in Inference(text: model.id == "fast" ? "Move it to fry up." : "Move it to fry day.", latency: 0.01) }
     f.app.combiningOverride = { [defaults = f.defaults] _, _, _ in
         defaults.set("consensus", forKey: DefaultsKey.combining)
         return Inference(text: "Move it to Friday.", latency: 0.01)
     }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     try await wait { f.app.phase == .review }
-    #expect(f.app.message == "Combined · Claude Haiku 4.5" && f.app.combiner == "Claude Haiku 4.5" && !f.app.fallback)
-    #expect(f.app.marks.first?.kind == .llm && f.app.marks.first?.sources == ["Claude Haiku 4.5"])
+    #expect(f.app.message == "Combined · Claude Haiku 5.5" && f.app.combiner == "Claude Haiku 5.5" && !f.app.fallback)
+    #expect(f.app.marks.first?.kind == .llm && f.app.marks.first?.sources == ["Claude Haiku 5.5"])
 }
 
 @Test func microphoneMeterKeepsTwentyHertz() throws {
@@ -397,10 +405,10 @@ import Testing
     var saved = "old", older: CheckedContinuation<Void, Never>?, olderAnswered = false
     f.app.readKey = { _ in saved }
     f.app.checkKeyOverride = { key in
-        guard key == "old" else { return .works(left: 5) }
+        guard key == "old" else { return .init(status: .works(left: 5)) }
         await withCheckedContinuation { older = $0 }
         olderAnswered = true
-        return .rejected
+        return .init(status: .rejected)
     }
     f.app.checkKey()
     try await wait { older != nil }
@@ -444,7 +452,7 @@ import Testing
     // Run the models and review has no target app, so nothing is read.
     #expect(f.app.context == nil && !f.app.canTryWithContext)
     f.app.context = ScreenContext(app: "Mail", window: "Re: \(secret)")
-    #expect(f.app.canTryWithContext && f.app.contextRoute == "Claude Haiku 4.5 through OpenRouter")
+    #expect(f.app.canTryWithContext && f.app.contextRoute == "Claude Haiku 5.5 through OpenRouter")
     #expect(requests.count == 1 && !requests[0].input.contains("screen_context") && !requests[0].instructions.contains("screen_context"))
 
     f.app.tryWithContext()

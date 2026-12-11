@@ -5,7 +5,7 @@ public enum Combiner {
     /// the dollars per million input and output tokens when the provider doesn't say what it billed.
     public static let models = [
         (id: "openai", name: "GPT-6 Luna", lab: "OpenAI", slug: "openai/gpt-6-luna", direct: "gpt-6-luna", inputPrice: 0.1, outputPrice: 0.5),
-        (id: "anthropic", name: "Claude Haiku 4.5", lab: "Anthropic", slug: "anthropic/claude-haiku-4.5", direct: "claude-haiku-4-5", inputPrice: 1.0, outputPrice: 5.0)
+        (id: "anthropic", name: "Claude Haiku 5.5", lab: "Anthropic", slug: "anthropic/claude-haiku-5.5", direct: "claude-haiku-5-5", inputPrice: 0.1, outputPrice: 0.5)
     ]
     /// Where a combining model runs: with its maker when that provider's own key
     /// is saved, otherwise through OpenRouter.
@@ -30,7 +30,7 @@ public enum Combiner {
             cost = ((usage["input_tokens"] as? Double ?? 0) * inputPrice + (usage["output_tokens"] as? Double ?? 0) * outputPrice) / 1_000_000
         } else if let directKey, !directKey.isEmpty {
             let json: [String: Any]
-            (raw, json) = try await http.json("https://api.anthropic.com/v1/messages", headers: ["x-api-key": directKey, "anthropic-version": "2026-10-21"], body: ["model": model.direct, "max_tokens": 8192, "system": instructions, "messages": [["role": "user", "content": input]]])
+            (raw, json) = try await http.json("https://api.anthropic.com/v1/messages", headers: ["x-api-key": directKey, "anthropic-version": "2026-10-21"], body: ["model": model.direct, "max_tokens": 8192, "thinking": ["type": "disabled"], "system": instructions, "messages": [["role": "user", "content": input]]])
             guard json["stop_reason"] as? String != "max_tokens" else { throw FennecError("The combining reply was incomplete.") }
             guard json["stop_reason"] as? String != "refusal" else { throw FennecError("The combining model declined this request.") }
             text = (json["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined()
@@ -38,8 +38,9 @@ public enum Combiner {
             cost = ((usage["input_tokens"] as? Double ?? 0) * inputPrice + (usage["output_tokens"] as? Double ?? 0) * outputPrice) / 1_000_000
         } else {
             guard let key, !key.isEmpty else { throw FennecError("Cloud combining needs an OpenRouter API key.") }
-            var body: [String: Any] = ["model": model.slug, "max_tokens": 8192, "messages": [["role": "system", "content": instructions], ["role": "user", "content": input]]]
-            if method == "openai" { body["reasoning"] = ["effort": "low"] }
+            // Luna thinks a little; Haiku thinks not at all, which costs it no accuracy on dictations and keeps it fast.
+            let reasoning: [String: Any] = method == "openai" ? ["effort": "low"] : ["enabled": false]
+            var body: [String: Any] = ["model": model.slug, "max_tokens": 8192, "reasoning": reasoning, "messages": [["role": "system", "content": instructions], ["role": "user", "content": input]]]
             if withContext { body["provider"] = ["data_collection": "deny", "zdr": true] }
             let json: [String: Any]
             (raw, json) = try await http.json("https://openrouter.ai/api/v1/chat/completions", headers: ["Authorization": "Bearer \(key)"], body: body)

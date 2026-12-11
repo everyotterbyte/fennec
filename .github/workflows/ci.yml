@@ -34,7 +34,7 @@ jobs:
   fennec:
     name: Fennec macOS app
     needs: changes
-    runs-on: xcode-27
+    runs-on: macos-26
     if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
     defaults:

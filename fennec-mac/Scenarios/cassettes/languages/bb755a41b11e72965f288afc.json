@@ -1,0 +1,8 @@
+{
+  "body" : "{\"text\":\"Ще пратя репорта до края на деня, but the deadline is on Friday\",\"usage\":{\"cost\":0.000223666666666626,\"seconds\":3.6600000000000001}}",
+  "latency" : 0.60804605484008789,
+  "method" : "POST",
+  "model" : "elevenlabs\/scribe-v2",
+  "status" : 200,
+  "url" : "https:\/\/openrouter.ai\/api\/v1\/audio\/transcriptions"
+}

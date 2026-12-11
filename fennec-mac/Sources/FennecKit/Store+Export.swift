@@ -43,7 +43,7 @@ extension Store {
 
     // The caller presents an irreversible-deletion confirmation with Cancel default.
     public func deleteConfirmed(_ ids: Set<String>) throws {
-        let all = try recordings(includeClips: true)
+        let all = try recordings(includeClips: true, includeTestSets: true)
         let takes = all.filter { ids.contains($0.id) || ($0.parentID.map(ids.contains) ?? false) }
         guard !takes.isEmpty else { return }
         let stage = root.appendingPathComponent(".deletion-\(UUID().uuidString)")
@@ -56,7 +56,7 @@ extension Store {
         do {
             for (index, path) in existing.enumerated() { try FileManager.default.moveItem(at: url(for: path), to: stage.appendingPathComponent(String(index))) }
             try transaction {
-                for table in ["finals", "corrections", "consolidations", "transcriptions", "processed_audio", "reviewed_versions", "server_changes", "heldout_takes"] {
+                for table in ["finals", "corrections", "consolidations", "transcriptions", "processed_audio", "reviewed_versions", "server_changes", "heldout_takes", "accuracy_items", "tune_items"] {
                     for take in takes { try run("DELETE FROM \(table) WHERE recording_id = ?", [.text(take.id)]) }
                 }
                 // A take sent to a server is withdrawn there next (`Store.withdrawals`).

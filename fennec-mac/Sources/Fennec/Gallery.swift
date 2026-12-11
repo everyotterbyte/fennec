@@ -14,7 +14,7 @@ enum Gallery {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { scratches.forEach { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent($0)); UserDefaults.standard.removePersistentDomain(forName: $0) } }
         let models = try Models.bundled()
-        let setup = try setupScreens(models: models) + tuneScreens(models: models), panel = try panelStates(), window = try windowScreens(), modelScreens = try modelsScreens()
+        let setup = try setupScreens(models: models) + languageScreens(models: models) + tuneScreens(models: models), panel = try panelStates(), window = try windowScreens(), modelScreens = try modelsScreens()
         let train = try trainScreens()
         // The window's screens come last: their lists make rows on later run-loop passes, which would move the panel's text.
         for windows in [false, true] { for (name, dark, increased) in [("light", false, false), ("dark", true, false), ("light-increased-contrast", false, true), ("dark-increased-contrast", true, true)] {
@@ -117,6 +117,39 @@ enum Gallery {
             ("setup-4-done", screen(.done))
         ]
     }
+    /// The voice test in Bulgarian, on the catalog's cloud models that hear it: its first Introduction with the phrases
+    /// written, the same with no model the key can use that hears it, with no key saved, and Results after 19 kept phrases whose made-up transcripts each model
+    /// mishears in its own share. The phrases are English's, saved as Bulgarian's: no screen here shows their text.
+    @MainActor private static func languageScreens(models: [Model]) throws -> [(String, () -> AnyView)] {
+        let (root, defaults) = scratch(), entries = offline(models), cloud = entries.filter { $0.isCloud && $0.hears("bg") }
+        let dictation = try Dictation(store: Store(root: root), models: Models(root: root, entries: entries, defaults: defaults, prepareAtLaunch: false), defaults: defaults), store = dictation.store
+        for model in entries where model.isCloud { dictation.models.states[model.id] = "Ready" }
+        let phrases = try testPhrases(), set = try store.createRecordedSet(name: "Voice test in Bulgarian", phrases: phrases, language: "bg")
+        let other = try Dictation(store: Store(root: scratch().root), models: dictation.models, defaults: defaults)
+        let unkeyed = try Dictation(store: Store(root: scratch().root), models: dictation.models, defaults: defaults)
+        // Nothing is ever asked of an LLM; no key is saved for the last.
+        for d in [dictation, other, unkeyed] { d.combiningOverride = { _, _, _ in throw FennecError("The gallery asks no LLM.") }; d.keyChecked(.works(left: nil)) }
+        unkeyed.readKey = { _ in nil }; unkeyed.checkKey()
+        _ = try other.store.createRecordedSet(name: "Voice test in Bulgarian", phrases: phrases, language: "bg")
+        let fresh = try VoiceTest(dictation: other, defaults: defaults, language: "bg"), noKey = try VoiceTest(dictation: unkeyed, defaults: defaults, language: "bg")
+        for (i, phrase) in phrases.prefix(19).enumerated() {
+            let take = try store.beginTestTake(set: set, phrase: phrase, microphone: microphone), processed = try finish(store, take, seconds: 4)
+            for (k, model) in cloud.enumerated() {
+                _ = try store.addTranscript(recordingID: take.id, processedID: processed, model: model.id, text: misheard(phrase.text, seed: k, take: i, percent: 7 + 3 * (k % 8)), error: nil,
+                                            startedAt: "gallery", latency: 0.8 + Double(k % 5) * 0.4, cost: (model.pricePerMinute ?? 0.004) * 4 / 60, language: "bg")
+            }
+            try store.keepTestTake(take.id)
+        }
+        let results = try VoiceTest(dictation: dictation, defaults: defaults, language: "bg"), none = try VoiceTest(dictation: other, defaults: defaults, language: "bg")
+        none.speechModels = { entries.filter { $0.isCloud && !$0.hears("bg") } }
+        for test in [fresh, results, none] { test.refreshResults() }
+        for _ in 0..<600 where results.rankingPending { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        func screen(_ test: VoiceTest, _ prepare: @escaping () -> Void = {}) -> () -> AnyView {
+            { prepare(); return AnyView(VoiceTestStep(voiceTest: test, dictation: test.dictation).frame(width: 880, height: 720)) }
+        }
+        return [("voice-test-bg-1-introduction", screen(fresh)), ("voice-test-bg-1-no-model", screen(none)), ("voice-test-bg-1-no-key", screen(noKey)),
+                ("voice-test-bg-2-results", screen(results) { results.session = true; results.showResults() })]
+    }
     /// Tune on 24 dictations of the test phrases, by four cloud models in use that heard each one as it was dictated.
     /// Start, Models to compare and Comparing share a data folder where the other models heard the 11 Tune sends first and
     /// never answer the 12th; Results has its own, where they heard all 24, once Tune stops by itself. The last of them
@@ -132,7 +165,7 @@ enum Gallery {
             for model in cloud { dictation.models.states[model.id] = "Ready" }
             dictation.keyChecked(.works(left: nil))
             // The models never answer, so Comparing stays on the dictation after the last one they heard.
-            dictation.inferenceOverride = { _, _ in try await Task.sleep(for: .seconds(3_600)); throw CancellationError() }
+            dictation.inferenceOverride = { _, _, _ in try await Task.sleep(for: .seconds(3_600)); throw CancellationError() }
             for i in 0..<24 {
                 let take = try store.beginRecording(microphone: microphone, targetName: "Notes", targetBundleID: "gallery"), text = phrases[i % phrases.count].text
                 let processed = try finish(store, take, seconds: 50)
@@ -161,8 +194,21 @@ enum Gallery {
         func screen(_ tune: Tune, _ prepare: @escaping () -> Void = {}) -> () -> AnyView {
             { prepare(); return AnyView(TuneView(tune: tune, dictation: tune.dictation).frame(width: 880, height: 720)) }
         }
+        // Tuning: the finished tune above, replaced by a newer one that was used, and a paused one on top.
+        let app = results.dictation, store = app.store, takes = try store.testRecordings(sets: [TestSet.dictationsID])
+        guard let finished = app.tunes.first, let standing = finished.standing else { throw FennecError("The gallery's tune didn't finish.") }
+        let newer = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
+        for take in takes.suffix(18) { try store.addTuneItem(newer, recording: take.id) }
+        try store.finishTune(newer, standing: standing, inUse: inUse, prices: finished.prices); try store.useTune(newer)
+        let paused = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
+        for take in takes.prefix(6) { try store.addTuneItem(paused, recording: take.id) }
+        app.refreshTunes()
+        let tuning = { AnyView(LibraryView(dictation: app, section: .tuning, detail: AnyView(TuningView(dictation: app, newTune: .constant(nil)))).frame(width: 1_000, height: 680)) }
         return [("tune-1-start", screen(start) { start.screen = .start }), ("tune-2-models", screen(start) { start.screen = .models }),
-                ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results))]
+                ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results)),
+                ("tune-5-results-from-card", { AnyView(StoredResults(dictation: app, tune: finished, close: {}).frame(width: 880, height: 720)) }),
+                ("window-tuning", tuning), ("tuning-2-new-tune", { AnyView(NewTuneSheet(dictation: app, choice: NewTune()).modifier(FennecTheme())) }),
+                ("tuning-3-new-voice-test", { AnyView(NewTuneSheet(dictation: app, choice: NewTune(source: .voiceTest)).modifier(FennecTheme())) })]
     }
     /// The dictation panel in each of the Design 2.0 prototype's states, with its example models and
     /// dictation. The marks are computed from the example transcripts, as after a real dictation; nothing is recorded or sent.
@@ -174,8 +220,14 @@ enum Gallery {
             ("imported:fennec-v1", "Fennec v1", "local", 0.9), ("scribe", "Scribe v2", "cloud", 1.1), ("universal", "Universal-3.5 Pro", "cloud", 1.4),
             ("mai", "MAI-Transcribe 2", "cloud", 1.9), ("voxtral", "Voxtral Small", "cloud", 2.3), ("gpt", "GPT-6 Transcribe", "cloud", 1.6),
             ("parakeet", "Parakeet TDT 1.1", "local", 0.4), ("nova", "Nova-4", "cloud", 0.8), ("whisper", "Whisper large-v3 turbo", "local", 1.2)]
-        let entries = try JSONDecoder().decode([Model].self, from: JSONSerialization.data(withJSONObject: examples.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "provider": "fennec-gallery"] }))
+        // Two of them hear Bulgarian too, and can be sent no language.
+        let entries = try JSONDecoder().decode([Model].self, from: JSONSerialization.data(withJSONObject: examples.map { example -> [String: Any] in
+            var entry: [String: Any] = ["id": example.id, "name": example.name, "kind": example.kind, "provider": "fennec-gallery"]
+            if ["scribe", "whisper"].contains(example.id) { entry["languages"] = ["en", "bg"]; entry["withoutLanguage"] = true }
+            return entry
+        }))
         let dictation = try Dictation(store: Store(root: root), models: Models(root: root, entries: entries, defaults: defaults, prepareAtLaunch: false), defaults: defaults)
+        dictation.models.enabled = Set(entries.map(\.id))
         let review = "Can we move the physio appointment to Friday at half past ten?"
         let heard = ["Can we move the physio appointment to fry up at half past ten", "Can we move the physio appointment to fry up at half past ten?",
                      "Can we move the fizzy oh appointment to fry day at half past ten?", "Can we move the fizzy oh appointment to fry up at half passed ten?"]
@@ -187,13 +239,16 @@ enum Gallery {
             dictation.phase = phase; dictation.problem = nil; dictation.heardHere = nil; dictation.fallback = false; dictation.uncombined = false; dictation.heardOpen = false
             dictation.review("", marks: []); dictation.highlighted = nil; dictation.message = ""; dictation.combiner = "GPT-6 Luna"
             dictation.context = nil; dictation.asked = nil; dictation.contextRetry = .unused
+            defaults.removeObject(forKey: DefaultsKey.languages)
         }
         /// A dictation into Mail, so Try again with context shows.
         func withContext(_ retry: Dictation.ContextRetry) {
             reviewing(review, heard: heard)
             dictation.context = ScreenContext(app: "Mail", window: "Re: Thursday’s appointment", beforeCursor: "Hello Dr. Okafor,\n\n")
-            dictation.asked = ("openai", false, Prompts.defaultCombiningVersion, dictation.results); dictation.contextRetry = retry
+            dictation.asked = ("openai", false, Prompts.defaultCombiningVersion, dictation.results, Language.english); dictation.contextRetry = retry
         }
+        /// The speaker has added Bulgarian, so the language control shows.
+        func bulgarian() { defaults.set(["bg"], forKey: DefaultsKey.languages) }
         func listening(quiet: Bool) {
             reset(.listening); dictation.elapsed = 12
             dictation.levels = (0..<129).map { (i: Int) -> Double in
@@ -242,8 +297,9 @@ enum Gallery {
             screen("18-offline-no-model-here") { problem(.offline, here: false) }, screen("19-key-rejected") { problem(.keyRejected) },
             screen("20-no-credit") { problem(.noCredit) },
             screen("21-copied") { reset(.copied); dictation.text = review; dictation.message = "Copied. Press ⌘V where you want it." },
-            screen("22-try-again-with-context") { withContext(.unused) }, screen("23-combining-with-context") { withContext(.running) },
-            screen("24-context-didnt-help") { withContext(.failed("This Mac is offline.")) }
+            screen("22-listening-language") { listening(quiet: false); bulgarian() }, screen("23-review-language") { reviewing(review, heard: heard); bulgarian() },
+            screen("24-try-again-with-context") { withContext(.unused) }, screen("25-combining-with-context") { withContext(.running) },
+            screen("26-context-didnt-help") { withContext(.failed("This Mac is offline.")) }
         ]
     }
     /// The Fennec window's screens on the Design 2.0 prototype's example dictations, in an empty

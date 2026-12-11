@@ -48,7 +48,7 @@ struct ModelsView: View {
             HStack(spacing: Spacing.s) {
                 Text("Models").font(.windowTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Tune…") { Navigate.to(.tune) }.buttonStyle(FennecButtonStyle(dictation.history.contains(where: \.scores) ? .primary : .secondary))
+                Button("Tune…") { Navigate.to(.newTune(Language.english, .dictations)) }.buttonStyle(FennecButtonStyle(dictation.history.contains(where: \.scores) ? .primary : .secondary))
             }
             if dictation.key == .rejected {
                 NextCard(kicker: nil, line: "OpenRouter didn’t accept your key", info: "Only models on this Mac can listen. Your choices are kept and come back with a working key.",
@@ -255,8 +255,9 @@ struct ModelsView: View {
 
     private func load() {
         do {
-            // Accuracy sets list the dictations first, so a test set is chosen only while no dictation scores.
-            scoredOn = try dictation.store.testSets().first { $0.count > 0 }?.id ?? TestSet.dictationsID
+            // A test set, Setup's, is chosen only while no dictation scores.
+            let sets = try dictation.store.testSets()
+            scoredOn = sets.contains { $0.id == TestSet.dictationsID && $0.count > 0 } ? TestSet.dictationsID : TestSet.newInstall(sets)?.id ?? TestSet.dictationsID
             fair = try dictation.store.scores(models: inUse.map(\.id) + [Store.guess], sets: [scoredOn], since: since)
             heard = try dictation.store.scores(models: (cloudOff + localOff).map(\.id), fair: false, sets: [scoredOn], since: since)
             against = [:]
