@@ -174,15 +174,20 @@ private struct DictationRow: View {
                 .font(.meta).foregroundStyle(Palette.secondaryLabel)
             Text(take.finalText ?? take.keptLine).font(.system(size: 13)).lineLimit(2)
                 .foregroundStyle(take.finalText == nil ? AnyShapeStyle(Palette.secondaryLabel) : AnyShapeStyle(.primary))
-            HStack(spacing: Spacing.xs) {
-                if take.toCheck != nil { Glyph(kind: .warning).scaleEffect(0.75).frame(width: 12, height: 12); Text("To check") }
-                else {
-                    Text(take.displayStatus + (take.wordsFixed.map { $0 == 0 ? "" : " · \($0) word\($0 == 1 ? "" : "s") fixed" } ?? ""))
-                    Spacer()
-                    if take.isApproved { Text(take.use.name(heardAs: take.language)) }
-                }
-            }.font(.meta).foregroundStyle(Palette.secondaryLabel)
+            // Only what sets a dictation apart: a pasted one for training, with no word fixed, has no status line.
+            if take.toCheck != nil {
+                HStack(spacing: Spacing.xs) { Glyph(kind: .warning).scaleEffect(0.75).frame(width: 12, height: 12); Text("To check") }.font(.meta).foregroundStyle(Palette.secondaryLabel)
+            } else if !exceptions.isEmpty {
+                Text(exceptions.joined(separator: " · ")).font(.meta).foregroundStyle(Palette.secondaryLabel)
+            }
         }.padding(.vertical, Spacing.xs).accessibilityElement(children: .combine)
+    }
+    /// "Copied", "3 words fixed", "Left out": anything but pasted, unfixed and for training.
+    private var exceptions: [String] {
+        let use = take.isApproved ? take.use.name(heardAs: take.language) : nil
+        return [take.displayStatus == "Pasted" ? nil : take.displayStatus,
+                take.wordsFixed.flatMap { $0 == 0 ? nil : "\($0) word\($0 == 1 ? "" : "s") fixed" },
+                take.use == .training && take.language == Language.english ? nil : use].compactMap { $0 }
     }
 }
 
@@ -398,7 +403,8 @@ private struct DictationDetail: View {
                 Spacer()
                 Text("Words wrong").font(.meta).foregroundStyle(Palette.secondaryLabel)
             }
-            if let guess = take.guess { heardRow("Fennec’s guess", tag: nil, text: guess, final: final) }
+            // Fennec's guess only when you changed it: pasted as it was, it is the text above.
+            if let guess = take.guess, guess != final { heardRow("Fennec’s guess", tag: nil, text: guess, final: final) }
             ForEach(heard) { transcript in
                 if let text = transcript.text { heardRow(dictation.name(transcript.model), tag: seconds(transcript.latency), text: text, final: final) }
                 else { heardRow(dictation.name(transcript.model), tag: nil, text: nil, final: final, error: transcript.error) }

@@ -59,7 +59,7 @@ struct ProviderKey: View {
         catch { status = error.localizedDescription }
     }
 }
-/// Settings (spec › Settings): one grouped page. Dictating, Microphone, Pasting, Keys and Fennec.
+/// Settings (spec › Settings): one grouped page. Dictating, Permissions, Keys and Fennec.
 struct SettingsView: View {
     @ObservedObject var dictation: Dictation
     /// The group another screen asked for, scrolled to: "Keys".
@@ -110,7 +110,8 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Section("Microphone") {
+                // What macOS has to allow: listening and pasting, one section of two rows.
+                Section("Permissions") {
                     LabeledContent("Microphone") {
                         HStack(spacing: Spacing.m) {
                             MicrophonePicker()
@@ -123,8 +124,6 @@ struct SettingsView: View {
                             }
                         }
                     }
-                }
-                Section("Pasting") {
                     LabeledContent("Paste at the cursor") {
                         if access.trusted { StatusLine(kind: .done, text: "Allowed") } else {
                             HStack(spacing: Spacing.m) {

@@ -12,6 +12,8 @@ struct HomeView: View {
     @State private var scores: [String: Score] = [:]
     @State private var phrases: Int?
     @State private var fixed: (fixed: Score, best: (model: String, score: Score)?)?
+    /// What combining costs a minute of dictation, as Models shows it.
+    @State private var combineCost: Double?
     @State private var tune: Dictation.BatchPlan?
     private var needs: [Need] { shown ?? Need.all(dictation, microphone: microphone.access) }
     /// Read again whenever Fennec becomes active, as after allowing the microphone in System Settings.
@@ -30,6 +32,7 @@ struct HomeView: View {
         }
         .onAppear(perform: load).onReceive(dictation.$history) { _ in load() }
         .onChange(of: dictation.models.enabled) { _, _ in load() }
+        .onChange(of: combining) { _, _ in load() }
     }
     private var head: some View {
         HStack(spacing: Spacing.l) {
@@ -86,7 +89,7 @@ struct HomeView: View {
         let active = dictation.models.active, listening = paused ? active.filter { $0.isLocal } : active
         let llm = Combiner.models.first { $0.id == combining }?.name
         return HStack(alignment: .top, spacing: Spacing.s) {
-            card(1, paused ? "\(listening.count) of \(active.count) models can listen" : "\(active.count) model\(active.count == 1 ? "" : "s") listen\(active.count == 1 ? "s" : "")",
+            card(paused ? "\(listening.count) of \(active.count) models can listen" : "\(active.count) model\(active.count == 1 ? "" : "s") listen\(active.count == 1 ? "s" : "")",
                  info: phrases.map { "Words wrong on the same \($0) test phrases. The test set is the starting choice; your real dictations confirm it." }
                     ?? "Words wrong on the same \(scores.values.first?.count ?? 0) dictations\(dictation.models.own.keys.contains { dictation.models.enabled.contains($0) } ? ", none of them speech your own model learned from" : "").") {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -102,9 +105,11 @@ struct HomeView: View {
                 Button("Models") { open(.models) }.buttonStyle(.fennecLink).font(.system(size: 13))
             }
             chevron
-            card(2, llm.map { paused ? "\($0) can’t combine" : "\($0) combines" } ?? "Consensus combines", info: nil) { EmptyView() }
+            card(llm.map { paused ? "\($0) can’t combine" : "\($0) combines" } ?? "Consensus combines", info: nil) {
+                if let combineCost, llm != nil { Text("\(dollars(combineCost, places: 4)) a minute").font(.system(size: 13)).monospacedDigit().foregroundStyle(Palette.secondaryLabel) }
+            }
             chevron
-            card(3, "You check, then paste", info: nil) {
+            card("You check, then paste", info: nil) {
                 if let fixed, let wer = fixed.fixed.wer {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(percent(wer)).font(.bigFigure)
@@ -117,9 +122,8 @@ struct HomeView: View {
         }.fixedSize(horizontal: false, vertical: true)
     }
     private var chevron: some View { Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryLabel).frame(maxHeight: .infinity).accessibilityHidden(true) }
-    private func card(_ number: Int, _ title: String, info: String?, @ViewBuilder content: () -> some View) -> some View {
+    private func card(_ title: String, info: String?, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            Text("\(number)").font(.meta.weight(.semibold)).foregroundStyle(Palette.secondaryLabel)
             HStack(spacing: 6) { Text(title).font(.system(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true); if let info { InfoButton(info) } }
                 .accessibilityAddTraits(.isHeader)
             content()
@@ -136,7 +140,7 @@ struct HomeView: View {
         return HStack(spacing: Spacing.xl) {
             Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 22)).foregroundStyle(Palette.accent).accessibilityHidden(true)
             HStack(spacing: 6) {
-                Text(s.newest == nil ? "A model of your voice" : "The next version of your own model").font(.system(size: 15, weight: .semibold))
+                Text(s.newest == nil ? "A model of your voice" : "Your next model").font(.system(size: 15, weight: .semibold))
                 InfoButton("Every dictation you paste starts as For training; you can change any of them. " + (s.newest.map {
                     "\($0.name) was trained on \(Int(s.learnedFrom)) minutes and doesn’t change by itself. At \(Int(s.target)) new minutes it is worth training again; Fennec will tell you."
                 } ?? "At \(Int(Suggestions.trainMinutes)) minutes there is enough for a first model; Fennec will tell you. Training is a step you start."))
@@ -158,6 +162,7 @@ struct HomeView: View {
             phrases = scores.values.first?.count
         }
         fixed = try? store.wordsFixed()
+        combineCost = try? store.combiningCost(method: combining)
         let cloud = Set(dictation.models.catalog.filter { $0.isCloud && dictation.models.isReady($0) }.map(\.id))
         tune = dictation.suggestions.next == .tune ? try? dictation.backfillPlan(set: TestSet.dictationsID, selected: cloud, retry: false) : nil
     }

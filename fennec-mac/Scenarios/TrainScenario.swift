@@ -70,7 +70,13 @@ final class TrainScenario: Scenario {
 
         // The card: the fixes come in as they are pulled, two of them over texts edited in Fennec, and the model.
         openTraining()
-        XCTAssert(text("replaced a text you edited in Fennec").waitForExistence(timeout: 60), "The card doesn't count the fixes that replaced an edit.")
+        // The count of fixes that replaced an edit is behind the sent row's ⓘ.
+        XCTAssert(text("fixes from the web").waitForExistence(timeout: 60), "The card doesn't count the fixes.")
+        let replaced = window.buttons["Fixes that replaced your edits"]
+        XCTAssert(replaced.waitForExistence(timeout: 60), "The card doesn't say a fix replaced an edit.")
+        replaced.click()
+        XCTAssert(text("replaced a text you edited in Fennec").waitForExistence(timeout: 10), "The ⓘ doesn't count the fixes that replaced an edit.")
+        window.typeKey(.escape, modifierFlags: [])
         let download = window.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Download")).firstMatch
         XCTAssert(download.waitForExistence(timeout: 60), "The card lists no model to download.")
         step("on-the-web", of: window)
@@ -92,7 +98,12 @@ final class TrainScenario: Scenario {
 
         // Finish: the server deletes the session once Fennec has everything; the card is a past one.
         openTraining()
-        window.buttons["Finish…"].click()
+        let more = window.menuButtons["More for this session"].exists ? window.menuButtons["More for this session"] : window.popUpButtons["More for this session"]
+        XCTAssert(more.waitForExistence(timeout: 10), "The session's card has no ⋯ menu.")
+        more.click()
+        let finish = app.menuItems.matching(NSPredicate(format: "title == %@", "Finish…")).firstMatch
+        XCTAssert(finish.waitForExistence(timeout: 5), "The ⋯ menu has no Finish….")
+        finish.click()
         let confirm = window.sheets.buttons["Finish"]
         XCTAssert(confirm.waitForExistence(timeout: 10), "Finish… didn't ask.")
         step("finish", of: window)

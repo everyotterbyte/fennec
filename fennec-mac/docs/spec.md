@@ -512,15 +512,17 @@ Is it working, what's next, and how a dictation is made right now.
     starts it and opens Training at its card.
   - **Turn on** an imported model of your voice that isn't on.
   The same suggestion appears in the menu bar menu.
-- **How your dictation is made:** three cards joined by chevrons. 1, "N
-  models listen": the models in use with each one's words wrong (ⓘ: on which
-  dictations) and Yours on the speaker's model, linking to Models. 2, "GPT-6
-  Luna combines". 3, "You check, then paste", with
+- **How your dictation is made:** three cards joined by chevrons, which
+  give their order (no step numbers). "N models listen": the models in use
+  with each one's words wrong (ⓘ: on which dictations) and Yours on the
+  speaker's model, linking to Models. "GPT-6 Luna combines", with what
+  combining costs a minute of dictation once there is a cost, as Models
+  shows it. "You check, then paste", with
   [words you had to fix](#scoring) in the last 30 days in large type (ⓘ: over
   how many dictations, next to the best single model on the same ones),
   linking to Dictations. Paused models and an LLM that can't combine say so.
-- **The loop:** "A model of your voice" (before one exists) or "The next
-  version of your own model", with a bar of speech for training ("0 of 30
+- **The loop:** "A model of your voice" (before one exists) or "Your next
+  model", with a bar of speech for training ("0 of 30
   min", or "New speech since Fennec v1 18 of 32 min") and **Training**,
   which opens [Training](#training). The ⓘ says every pasted dictation starts as For training, a model
   doesn't change by itself, and Fennec says when it is worth training.
@@ -535,8 +537,9 @@ its detail side by side.
   **Left out**. Each row: when and the app it went to, the duration, the
   final text, and the status (Pasted, Copied, Kept for training speech,
   Recovered, Failed when no model succeeded on an unreviewed recording,
-  Cancelled) with the words fixed and its use; a dictation to check says To
-  check instead. Recovered, failed and cancelled rows say what was kept. A
+  Cancelled) with the words fixed and its use, only what sets it apart: a
+  pasted dictation for training with no word fixed has no status line; a
+  dictation to check says To check instead. Recovered, failed and cancelled rows say what was kept. A
   line at the bottom counts all dictations and links the ones left out as a
   filter. Several rows can be selected.
 - **Use.** Every dictation has one of two uses, named the same everywhere:
@@ -553,7 +556,7 @@ its detail side by side.
   player (**Play** Space, a position slider and the time) that plays the
   recording as recorded; **What you said** with **Edit the text** ⌘E;
   **Use this dictation**; **What each model heard**, starting with Fennec's
-  guess, each with its errors marked against the final text and its words
+  guess when the final text differs from it, each with its errors marked against the final text and its words
   wrong; and **What you changed**: the marked words looked at and the readings
   picked. Editing says to play the recording and make the text match it word
   for word, offers **Start from Fennec's guess** ⌘G, and saves with ⌘↩ (a new
@@ -685,26 +688,27 @@ running, as its Pause would.
   ("18 phrases kept", the default) or **Record new takes**; with no earlier
   takes for the language or mix, only Record new takes. **Start** opens the
   Tune wizard on its first step; **Cancel** Esc changes nothing.
-- **Cards,** the unfinished tunes on top, then newest first. Each card:
+- **Cards,** two a row (more in a wider window), all as tall as the
+  tallest, the unfinished tunes first, then newest first. Each card:
   - **Title:** the language or mix and source ("English · Past
-    dictations") and the date it started.
-  - **How far it got:** "Paused · 12 compared", or, finished, "23
-    dictations · your top 4 is settled" ("23 phrases · …" for a voice test;
-    "not settled" when it ended early).
-  - **Models compared:** "14 models compared", folded; unfolded, the
-    models, each with its words heard right in the tune, in its ranking's
-    order.
-  - **Recommendation:** "Add X, Y · Remove Z", or "Keep your current
-    models" when its top 4 was what was in use. A recommended model no
-    longer in the catalog, or one the key can't use, is struck through,
-    with an ⓘ.
+    dictations").
+  - **When and how far:** the date it started and "Paused · 12 compared",
+    or, finished, "23 dictations · settled" ("23 phrases · …" for a voice
+    test; "not settled" when it ended early).
+  - **Recommendation,** once finished: "Add 2 · Remove 1", with an ⓘ
+    naming them ("Add X, Y", "Remove Z"), or "Keep your current models"
+    when its top 4 was what was in use. A recommended model no longer in
+    the catalog, or one the key can't use, is struck through in the ⓘ,
+    which says why. The models it compared, each with its words heard
+    right, are in its Results, which Use these models… opens; a tune that
+    doesn't offer it shows them nowhere else.
   - **State and button:** an unfinished tune has **Continue** (it opens
     the wizard where it was; off, with an ⓘ, while its language or mix is
     no longer the speaker's) and **End**, which finishes it with the
     ranking so far from 10 compared, and before that asks "Remove this
     tune?" (the answers stay as scores). A finished tune is **Used on 4
-    Dec** or **Not used**, followed by "· Replaced by the tune of 9 Dec"
-    once a newer tune of the same language or mix has finished. The newest
+    Dec** or **Not used**, followed by "· Replaced" once a newer tune of
+    the same language or mix has finished. The newest
     finished tune of a language or mix whose top 4 differs from the models
     in use now has **Use these models…**, which opens its Results
     as it finished, with its top 4 ticked; nothing changes until **Use
@@ -757,24 +761,25 @@ none).
   dictations' list and audio being made, before the server has it; a start
   Fennec quit or disconnected during carries on at the next read, and
   **Cancel** lets one that never opened go), Sending,
-  On the web, or Finished · waiting for Fennec to collect. On the right, "Kept
-  until Sat 28 Nov, 14:02" (from the server's `expires_at`) and **Open the
-  page** ⌘O, which opens the session's page in the default browser, signed
+  On the web, or Finished · waiting for Fennec to collect, followed by "kept
+  until Sat 28 Nov, 14:02" (from the server's `expires_at`). On the right,
+  **Open the page** ⌘O and a ⋯ menu with **Finish…** and **Delete now…**
+  (see The end). **Open the page** which opens the session's page in the default browser, signed
   in by a one-time link, once the server has the session; each press asks
   for a fresh link. Below, rows with hairlines, each shown once it applies:
   - **Sending:** one bar ("Sent 1,906 of 3,214"), with **Pause** ⌘B (then
     "Sending paused" and **Continue** ⌘B). Leaving Training, closing the
     window, a lost server or quitting continues where it stopped. Once every
-    take arrived: "3,214 dictations sent".
-  - **On the web:** how many are left to look at (the server's
-    `left_to_look_at`: "117 left to look at" or "None left to look at"), and
-    each run not yet a model, by its name and state ("physio-voxtral is
+    take arrived, one row: "3,214 dictations sent · 117 left to look at ·
+    412 fixes from the web" (the server's `left_to_look_at`, or "none left
+    to look at"; the fixes are described below).
+  - **On the web:** each run not yet a model, by its name and state ("physio-voxtral is
     training · step 120 of 400", "… is waiting", "… is starting", "… failed ·
     the reason", "… was cancelled", "…: no better than the base model"; the
     step only when the server gives it).
-  - **Fixes:** "412 fixes from the web in your dictations", and, when some of
-    them replaced a text edited in Fennec after it was sent, "· 2 replaced a
-    text you edited in Fennec": each fix is saved into its dictation as it is
+  - **Fixes,** in the sent row: when some of them replaced a text edited in
+    Fennec after it was sent, an ⓘ says "2 replaced a text you edited in
+    Fennec": each fix is saved into its dictation as it is
     pulled ([Changes](#sessions-with-fennec-server)), with nothing to
     answer.
   - **Models:** a row per finished model, one focusable element whose
@@ -794,14 +799,14 @@ none).
     again** ⌘R, for any call that fails that way; Fennec also tries again by
     itself (every 30 seconds while sending, at every pull otherwise).
   - **Expiring:** from a day before the server deletes a session with
-    something not yet in Fennec, "Kept until" gives way to the problem: the
+    something not yet in Fennec, "kept until" gives way to the problem: the
     card takes Home's problem look (the failed glyph and border, an alert
     for VoiceOver) with "Your server deletes this session today at 14:02"
     (or "on Saturday at 14:02") and what isn't in Fennec yet ("37 fixes and 1
     model aren't in Fennec yet"), and **Collect now** ⌘↩ as the primary,
     which pulls the fixes and downloads every model not yet in.
-  - **The end:** **Delete now…** and **Finish…** at the bottom right, reached
-    with Tab, each asking first with Cancel as the default. **Finish…** asks
+  - **The end:** **Finish…** and **Delete now…** in the header's ⋯ menu,
+    each asking first with Cancel as the default. **Finish…** asks
     "Finish this session?" ("Training stops, and your server deletes the
     session once Fennec has your fixes.", and the models not the speaker's
     that will be lost), with **Finish** (destructive) and **Cancel**: the
@@ -819,10 +824,11 @@ none).
     expires, and offers no action (the server card's **Connect…** is the
     way back); once its `expires_at` passes it says "Your server may have
     deleted this session".
-- **A past session** is one line: its dates ("27–28 Nov"), how it ended,
-  what was sent ("3,214 sent", or "1,906 of 3,214 sent"), the fixes from the
-  web, and each model imported, with **Turn on** while it is installed and
-  not in use ("removed" once it was removed from Models). How it ended:
+- **A past session** is a small card, two a row, all as tall as the tallest: its dates ("27–28 Nov") as
+  its title, a line with how it ended, what was sent ("3,214 sent", or
+  "1,906 of 3,214 sent") and the fixes from the web, and each model
+  imported, with **Turn on** while it is installed and not in use ("In use"
+  once it is, "A model since removed" once it was removed from Models). How it ended:
   **Finished** (finished by Fennec, or last seen finished, and gone before
   its deadline: the server deletes it once Fennec has everything), **Deleted**
   (Delete now from Fennec), **Expired** (its `expires_at` had passed when
@@ -891,9 +897,9 @@ One page, grouped:
   [New tune…](#tuning) with it and A voice test chosen. Remove closes its
   unfinished tune, pausing it, and keeps its chosen models, takes and tunes
   for when it is added again.
-- **Microphone:** the picker and its permission (**Allow the microphone…**).
-- **Pasting:** Paste at the cursor, allowed or **Open System Settings…**,
-  refreshed when Fennec becomes active again.
+- **Permissions:** Microphone, the picker and its permission (**Allow the
+  microphone…**), and Paste at the cursor, allowed or **Open System
+  Settings…**, refreshed when Fennec becomes active again.
 - **Keys** (ⓘ: kept in the Keychain, sent only to their own service; an
   OpenAI or Anthropic key calls that LLM directly): OpenRouter with its state
   and credit, **Replace…** and **Remove…**; OpenAI and Anthropic, optional,
@@ -1011,7 +1017,7 @@ that becomes usable while it is paused joins the queue by its date.
    settled; the aside adds "Compared enough? Almost"). Settled, the top 4 are
    ticked; not settled, the models in use stay ticked and **Choose the top
    4** ⌘T takes the top 4. The line under the table counts the models
-   chosen and says "Added X · Removed Y" or "No change · your current
+   chosen and says how many are added and removed ("4 added · 4 removed") or "No change · your current
    models stay". **Use these models** turns on exactly the ticked cloud
    models; **Not now** Esc closes and changes nothing; with no change the
    only button is **Done** (Return or Esc). A model that didn't answer
@@ -1457,7 +1463,7 @@ Device Control and Data Access (macOS 27; Accessibility on macOS 26).
 - **Microphone**, asked on the voice test's introduction or on the first
   dictation or take.
 - **Accessibility**, for pasting and for reading the [context](#context).
-  Setup's Done step and Settings › Pasting
+  Setup's Done step and Settings › Permissions
   provide a button to open System Settings; without access, approval copies
   the text.
 
@@ -2147,9 +2153,9 @@ keys or displays they name.
 
 ### Wizards
 
-- [ ] Tuning lists Setup's voice test and every later tune, the unfinished one on top, then newest first, each with its language, source, date, how far it got, the models it compared and its recommendation; the cards survive relaunch and don't change when their dictations or takes are deleted.
+- [ ] Tuning lists Setup's voice test and every later tune, two cards a row in the 1000 pt window, the unfinished one first, then newest first, each with its language, source, date, how far it got and its recommendation in short (the names behind its ⓘ); the cards survive relaunch and don't change when their dictations or takes are deleted.
 - [ ] New tune… offers only English for Past dictations, and that only from 10 usable dictations; starting or continuing a tune pauses the one running; Continue opens it where it was (off while its language or mix is gone), and End finishes it from 10 compared or removes it before.
-- [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add Replaced by the newer one. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
+- [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add · Replaced. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
 - [ ] A paused tune on past dictations continues at the dictations it hasn't compared, across relaunch, counting those every chosen model had already answered.
 - [ ] A tune with a voice test on earlier takes carries on the newest test set of its language or mix: kept takes go first to the models that haven't heard them, and Recording starts at the first phrase without a kept take; on new takes it starts a new set with the same phrases, keeps the earlier sets, and ranks only the new takes.
 - [ ] With two or more languages, New tune… offers their mix for a voice test; its phrases switch between the mix's languages, it ranks only the models that hear every one of them and can be sent no language, asking with none, and Use these models when mixing sets Mixed's models, used while the speaker's languages are still that mix.

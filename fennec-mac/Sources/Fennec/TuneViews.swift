@@ -263,10 +263,11 @@ private struct TuneResults: View {
         .onExitCommand { if unchanged { use() } }
     }
     private var change: String {
-        let inUse = tune.inUse, names = { (ids: Set<String>) in ListFormatter.localizedString(byJoining: tune.models.map(\.id).filter(ids.contains).map(dictation.name)) }
+        // Counts only: the table above names them, ticked and In use.
+        let inUse = tune.inUse
         guard !tune.unchanged else { return "No change · your current models stay" }
-        let added = tune.selected.subtracting(inUse), removed = inUse.subtracting(tune.selected)
-        return [added.isEmpty ? nil : "Added \(names(added))", removed.isEmpty ? nil : "Removed \(names(removed))"].compactMap { $0 }.joined(separator: " · ")
+        let added = tune.selected.subtracting(inUse).count, removed = inUse.subtracting(tune.selected).count
+        return [added == 0 ? nil : "\(added) added", removed == 0 ? nil : "\(removed) removed"].compactMap { $0 }.joined(separator: " · ")
     }
     private func use() {
         let off = tune.use()

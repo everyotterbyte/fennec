@@ -15,6 +15,7 @@ struct NewTune: Identifiable, Equatable {
 struct TuningView: View {
     @ObservedObject var dictation: Dictation
     @Binding var newTune: NewTune?
+    @State private var cardHeight: CGFloat = 0
     var body: some View {
         let tunes = dictation.tunes
         ScrollView {
@@ -27,7 +28,10 @@ struct TuningView: View {
                 if tunes.isEmpty {
                     Text("No tunes yet").font(.cardTitle).foregroundStyle(Palette.secondaryLabel).padding(.top, Spacing.xl)
                 }
-                ForEach(tunes) { TuneCard(dictation: dictation, tune: $0, tunes: tunes) }
+                // Two cards a row in the 1000 pt window, more when it is wider.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Spacing.l, alignment: .top)], spacing: Spacing.l) {
+                    ForEach(tunes) { TuneCard(dictation: dictation, tune: $0, tunes: tunes, height: cardHeight) }
+                }.evenCards($cardHeight)
             }.padding(Spacing.xl).frame(maxWidth: .infinity, alignment: .leading)
         }
         .sheet(item: $newTune) { NewTuneSheet(dictation: dictation, choice: $0) }
@@ -40,33 +44,22 @@ func tuneTitle(_ tune: TuneRecord) -> String {
     Language.name(tune.language, mix: tune.languages) + " · " + (tune.source == .dictations ? "Past dictations" : "Voice test")
 }
 
-/// One tune (spec › Tuning): what it is, how far it got, the models it compared, its recommendation and its state.
+/// One tune (spec › Tuning): what it is, how far it got, its recommendation in short and its state; the models it
+/// compared and the recommendation's names are in its Results and its ⓘ.
 private struct TuneCard: View {
     @ObservedObject var dictation: Dictation
     let tune: TuneRecord
-    /// Every tune, for Replaced by and whether this one is the newest of its language or mix.
+    /// Every tune, for Replaced and whether this one is the newest of its language or mix.
     let tunes: [TuneRecord]
+    /// The tallest card's, so every card on the page is as tall.
+    let height: CGFloat
     @State private var removing = false
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(tuneTitle(tune)).font(.cardTitle).accessibilityAddTraits(.isHeader)
-                Text(day(tune.startedAt)).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
-                Spacer()
-                Text(progress).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
-            }
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Text(tuneTitle(tune)).font(.cardTitle).lineLimit(2).accessibilityAddTraits(.isHeader)
+            Text(day(tune.startedAt) + " · " + progress).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
             if tune.finished { recommendation }
-            DisclosureGroup("\(tune.models.count) models compared") {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(compared, id: \.self) { id in
-                        HStack {
-                            Text(dictation.name(id))
-                            Spacer()
-                            Text(tune.standing?.rows[id].map { scorePercent($0.score) } ?? "").monospacedDigit().foregroundStyle(Palette.secondaryLabel)
-                        }.font(.system(size: 13)).accessibilityElement(children: .combine)
-                    }
-                }.padding(.top, Spacing.xs)
-            }.font(.system(size: 13))
+            Spacer(minLength: Spacing.s)
             HStack(spacing: Spacing.s) {
                 if tune.finished {
                     Text(state).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
@@ -75,14 +68,12 @@ private struct TuneCard: View {
                 } else {
                     Spacer()
                     Button("End") { if tune.compared >= VoiceRanking.minimum { Navigate.to(.endTune(tune.id)) } else { removing = true } }.buttonStyle(FennecButtonStyle())
-                    HStack(spacing: Spacing.xs) {
-                        Button("Continue") { Navigate.to(.continueTune(tune.id)) }.buttonStyle(FennecButtonStyle(.primary)).disabled(gone)
-                        if gone { InfoButton("\(tune.language == Language.mixed ? "This mix" : Language.name(tune.language)) is no longer one of your languages. Add it again in Settings to continue.") }
-                    }
+                    Button("Continue") { Navigate.to(.continueTune(tune.id)) }.buttonStyle(FennecButtonStyle(.primary)).disabled(gone)
+                    if gone { InfoButton("\(tune.language == Language.mixed ? "This mix" : Language.name(tune.language)) is no longer one of your languages. Add it again in Settings to continue.", label: "Why Continue is off") }
                 }
             }
         }
-        .padding(Spacing.l).frame(maxWidth: .infinity, alignment: .leading).cardStyle()
+        .padding(Spacing.l).evenCard(height).cardStyle()
         .accessibilityElement(children: .contain)
         .alert("Remove this tune?", isPresented: $removing) {
             Button("Remove", role: .destructive) { Navigate.to(.endTune(tune.id)) }
@@ -90,43 +81,45 @@ private struct TuneCard: View {
         } message: { Text("Fewer than \(VoiceRanking.minimum) are compared. The answers stay as scores.") }
     }
     private var noun: String { tune.source == .dictations ? "dictations" : "phrases" }
-    /// "Paused · 12 compared", or "23 dictations · your top 4 is settled".
+    /// "Paused · 12 compared", or "23 dictations · settled".
     private var progress: String {
         guard tune.finished else { return "Paused · \(tune.compared) compared" }
-        return "\(tune.compared) \(noun) · " + (tune.standing?.settled == true ? "your top 4 is settled" : "not settled")
+        return "\(tune.compared) \(noun) · " + (tune.standing?.settled == true ? "settled" : "not settled")
     }
-    /// The ranking's order once finished, else the models chosen.
-    private var compared: [String] { tune.standing?.order ?? tune.models }
     /// Its language or mix is no longer the speaker's: Continue is off.
     private var gone: Bool {
         tune.language == Language.mixed ? tune.languages != dictation.languages : !dictation.languages.contains(tune.language)
     }
+    /// "Add 2 · Remove 1", the names behind its ⓘ, or "Keep your current models".
     @ViewBuilder private var recommendation: some View {
         let added = tune.added, removed = tune.removed
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-            if added.isEmpty && removed.isEmpty {
-                Text("Keep your current models").font(.system(size: 15))
-            } else {
-                (names("Add", added) + Text(added.isEmpty || removed.isEmpty ? "" : " · ") + names("Remove", removed)).font(.system(size: 15))
-            }
-            if (added + removed).contains(where: unavailable) {
-                InfoButton("A struck-through model is no longer in Fennec’s list, or your key can’t use it. It can’t be turned on.")
+        if added.isEmpty && removed.isEmpty {
+            Text("Keep your current models").font(.system(size: 15))
+        } else {
+            HStack(spacing: Spacing.xs) {
+                Text([added.isEmpty ? nil : "Add \(added.count)", removed.isEmpty ? nil : "Remove \(removed.count)"].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 15))
+                InfoButton(label: "The models it recommends") {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        if !added.isEmpty { names("Add", added) }
+                        if !removed.isEmpty { names("Remove", removed) }
+                        if (added + removed).contains(where: unavailable) {
+                            Text("A struck-through model is no longer in Fennec’s list, or your key can’t use it. It can’t be turned on.").foregroundStyle(Palette.secondaryLabel)
+                        }
+                    }
+                }
             }
         }
     }
     private func names(_ verb: String, _ ids: [String]) -> Text {
-        guard !ids.isEmpty else { return Text("") }
-        return ids.enumerated().reduce(Text(verb + " ")) { text, item in
+        ids.enumerated().reduce(Text(verb + " ")) { text, item in
             let name = Text(dictation.name(item.element)).strikethrough(unavailable(item.element))
             return text + (item.offset == 0 ? name : Text(", ") + name)
         }
     }
     private func unavailable(_ id: String) -> Bool { !dictation.canRun(id) }
-    /// Used or Not used, then Replaced by once a newer tune of its language or mix has finished.
+    /// Used or Not used, then Replaced once a newer tune of its language or mix has finished.
     private var state: String {
-        let used = tune.usedAt.map { "Used on \(day($0))" } ?? "Not used"
-        guard let newer = newer.first else { return used }
-        return used + " · Replaced by the tune of \(day(newer.startedAt))"
+        (tune.usedAt.map { "Used on \(day($0))" } ?? "Not used") + (newer.isEmpty ? "" : " · Replaced")
     }
     /// The finished tunes of its language or mix started after it, newest first.
     private var newer: [TuneRecord] {

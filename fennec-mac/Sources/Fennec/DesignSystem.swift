@@ -312,11 +312,14 @@ struct WordsWrongBar: View {
     /// Test-set phrases are never early.
     var early = true
     var barWidth: CGFloat = 96
+    /// In a table, the count sits at the column's end, under its header.
+    var countAtEnd = false
     var body: some View {
         HStack(spacing: Spacing.s) {
             Text(percent(value)).fontWeight(combined ? .semibold : .regular).monospacedDigit()
             Capsule().fill(Color(nsColor: .separatorColor)).frame(width: barWidth, height: 6)
                 .overlay(alignment: .leading) { Capsule().fill(Palette.accent).frame(width: barWidth * clamp(value / 0.3)) }
+            if countAtEnd { Spacer(minLength: 0) }
             if let count { Text("\(count)").font(.meta).foregroundStyle(Palette.secondaryLabel).monospacedDigit() }
             if early, let count, count < Score.trusted {
                 Text("early").font(.meta).padding(.horizontal, 5).overlay(RoundedRectangle(cornerRadius: Radius.keyCap).strokeBorder(Palette.secondaryLabel))
@@ -329,7 +332,19 @@ func clamp(_ value: Double) -> Double { value.isFinite ? max(0, min(1, value)) :
 
 // MARK: Cards and rows
 
+/// The tallest card's height in a grid of cards.
+private struct CardHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
 extension View {
+    /// A card in an `evenCards` grid: it says how tall it is and takes the tallest one's height, so the cards line up.
+    func evenCard(_ height: CGFloat) -> some View {
+        frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+            .background(GeometryReader { Color.clear.preference(key: CardHeight.self, value: $0.size.height) })
+    }
+    /// The grid whose `evenCard`s share the tallest one's height.
+    func evenCards(_ height: Binding<CGFloat>) -> some View { onPreferenceChange(CardHeight.self) { height.wrappedValue = $0 } }
     /// A card: the text background inside a hairline border.
     func cardStyle() -> some View {
         background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: Radius.textField))

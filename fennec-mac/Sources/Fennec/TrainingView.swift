@@ -10,6 +10,7 @@ struct TrainingView: View {
     @ObservedObject var models: Models
     let open: (Navigate.Destination) -> Void
     @State private var error: String?
+    @State private var pastHeight: CGFloat = 0
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
@@ -36,9 +37,10 @@ struct TrainingView: View {
                 if !train.cards.isEmpty {
                     Text("Sessions").font(.cardTitle).accessibilityAddTraits(.isHeader).padding(.top, Spacing.s)
                     if let card = train.card { SessionCard(train: train, card: card, models: models).id("session") }
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(train.cards.filter { $0.ending != nil }) { PastSession(train: train, card: $0, models: models) }
-                    }
+                    // Past sessions, two a row in the 1000 pt window.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Spacing.l, alignment: .top)], spacing: Spacing.l) {
+                        ForEach(train.cards.filter { $0.ending != nil }) { PastSession(train: train, card: $0, models: models, height: pastHeight) }
+                    }.evenCards($pastHeight)
                 }
             }.padding(Spacing.xl).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -121,14 +123,7 @@ private struct SessionCard: View {
                     .padding(.horizontal, Spacing.l).padding(.bottom, Spacing.l)
             }
             rows(plan)
-            if live {
-                Divider()
-                HStack(spacing: Spacing.s) {
-                    Spacer()
-                    Button("Delete now…") { deleting = true }.buttonStyle(FennecButtonStyle(.destructive))
-                    if session?.state != "finished" { Button("Finish…") { finishing = true }.buttonStyle(FennecButtonStyle()) }
-                }.padding(Spacing.l)
-            } else if train.known == nil {
+            if !live && train.known == nil {
                 // A start that never opened can be let go.
                 Divider()
                 HStack { Spacer(); Button("Cancel", action: train.cancelStart).buttonStyle(FennecButtonStyle()) }.padding(Spacing.l)
@@ -153,11 +148,17 @@ private struct SessionCard: View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(when(card.started)).font(.cardTitle).accessibilityAddTraits(.isHeader)
-                Text(state).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
+                Text(state + (!expiring ? expiry.flatMap { $0 > Date() ? " · kept until " + dayAndTime($0) : nil } ?? "" : "")).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
             }
             Spacer()
-            if !expiring, let expiry { Text("Kept until " + dayAndTime(expiry)).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
-            if live { keyButton("Open the page", "⌘O", plan.primary == .page ? .primary : .secondary, shortcut: KeyboardShortcut("o", modifiers: .command), action: train.openPage) }
+            if live {
+                keyButton("Open the page", "⌘O", plan.primary == .page ? .primary : .secondary, shortcut: KeyboardShortcut("o", modifiers: .command), action: train.openPage)
+                Menu {
+                    if session?.state != "finished" { Button("Finish…") { finishing = true } }
+                    Button("Delete now…", role: .destructive) { deleting = true }
+                } label: { Image(systemName: "ellipsis.circle") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for this session")
+            }
         }
     }
     private var state: String {
@@ -183,16 +184,19 @@ private struct SessionCard: View {
                 }.padding(.vertical, Spacing.s)
             }
         } else if let takes = session?.takes {
-            row { StatusLine(kind: .done, text: "\(takes.sent.formatted()) dictation\(takes.sent == 1 ? "" : "s") sent") }
+            // Sent, what is left to look at on the page and the fixes so far, in one row.
+            let left = takes.leftToLookAt, fixes = train.fixes.count
+            row {
+                HStack(spacing: Spacing.xs) {
+                    StatusLine(kind: .done, text: ["\(takes.sent.formatted()) dictation\(takes.sent == 1 ? "" : "s") sent",
+                                                                         left > 0 ? "\(left.formatted()) left to look at" : "none left to look at",
+                                                                         "\(fixes.formatted()) fix\(fixes == 1 ? "" : "es") from the web"].joined(separator: " · "))
+                    if train.fixes.replaced > 0 { InfoButton("\(train.fixes.replaced) replaced a text you edited in Fennec. The web’s fix wins; your text stays as an earlier one.", label: "Fixes that replaced your edits") }
+                }
+            }
         }
         if let session {
-            let left = session.takes.leftToLookAt
-            row { StatusLine(kind: left > 0 ? .waiting : .done, text: left > 0 ? "\(left.formatted()) left to look at" : "None left to look at") }
             ForEach(session.runs.filter { $0.state != "succeeded" }, id: \.id) { run in row { StatusLine(kind: Self.glyph(run), text: Self.line(run)) } }
-        }
-        if train.fixes.count > 0 {
-            let replaced = train.fixes.replaced > 0 ? " · \(train.fixes.replaced) replaced a text you edited in Fennec" : ""
-            row { StatusLine(kind: .done, text: "\(train.fixes.count.formatted()) fix\(train.fixes.count == 1 ? "" : "es") from the web in your dictations" + replaced) }
         }
         ForEach(train.models.sorted { $0.createdAt > $1.createdAt }) { model in
             row { ModelRow(train: train, model: model, models: models, actions: connected, next: plan.primary == .download && model.id == plan.next?.id, turnOnKey: plan.primary == .turnOn ? plan.turnOn : nil) }
@@ -306,30 +310,38 @@ private struct ModelRow: View {
     }
 }
 
+/// A past session's card: its dates, how it ended, what was sent and fixed, and the models it gave.
 private struct PastSession: View {
     @ObservedObject var train: Train
     let card: ServerSessionCard
     @ObservedObject var models: Models
+    /// The tallest past session's, so every one is as tall.
+    let height: CGFloat
     var body: some View {
-        HStack(spacing: Spacing.s) {
-            Text(summary).font(.system(size: 13)).lineLimit(2)
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Text(dates).font(.cardTitle).accessibilityAddTraits(.isHeader)
+            Text(summary).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
+            Spacer(minLength: 0)
             ForEach(card.models, id: \.self) { id in
-                if let model = models.catalog.first(where: { $0.id == id }) {
-                    Text("· \(model.name)").font(.system(size: 13))
-                    if !models.enabled.contains(id) { Button("Turn on") { train.turnOn(id) }.buttonStyle(.fennecLink).font(.system(size: 13)) }
-                    else { Text("(in use)").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
-                } else { Text("· a model since removed").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
+                HStack(spacing: Spacing.s) {
+                    if let model = models.catalog.first(where: { $0.id == id }) {
+                        Text(model.name).font(.system(size: 15))
+                        Spacer()
+                        if !models.enabled.contains(id) { Button("Turn on") { train.turnOn(id) }.buttonStyle(FennecButtonStyle()) }
+                        else { StatusLine(kind: .done, text: "In use").font(.system(size: 13)) }
+                    } else { Text("A model since removed").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
+                }
             }
-            Spacer()
         }
-        .padding(.horizontal, Spacing.l).frame(minHeight: 36)
+        .padding(Spacing.l).evenCard(height).cardStyle()
         .accessibilityElement(children: .contain)
     }
+    /// "Finished · 2,900 sent · 0 fixes".
     private var summary: String {
         let ending = ["finished": "Finished", "deleted": "Deleted", "expired": "Expired", "elsewhere": "Left on another server"][card.ending ?? ""] ?? "Ended"
         let sent = card.arrived < card.total ? "\(card.arrived.formatted()) of \(card.total.formatted()) sent" : "\(card.total.formatted()) sent"
         let fixes = "\(card.fixes.formatted()) fix\(card.fixes == 1 ? "" : "es")"
-        return [dates, ending + (card.uncollected ? ", not all collected" : ""), sent, fixes].joined(separator: " · ")
+        return [ending + (card.uncollected ? ", not all collected" : ""), sent, fixes].joined(separator: " · ")
     }
     private var dates: String {
         guard let start = ISO8601DateFormatter.server(card.started) else { return "" }
