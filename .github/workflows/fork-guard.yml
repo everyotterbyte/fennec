@@ -1,0 +1,27 @@
+name: Fork guard
+
+# A fork's pull request waits for the owner's approval before CI runs, and once approved its own copy of ci.yml runs,
+# which could ask for the owner's Mac. This flags such a pull request first. It runs the base branch's copy of this
+# file and never checks out the fork's code, so pull_request_target is safe here.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  workflows:
+    name: Fork leaves .github alone
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' | grep '^\.github/' || true)
+          if [ -n "$changed" ]; then
+            echo "::error::This fork changes .github. Read these before approving its workflows: $(echo $changed)"
+            exit 1
+          fi

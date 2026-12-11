@@ -82,8 +82,9 @@ swiftlint lint --strict
 
 The tests need no keys, downloads or microphone. CI runs them, the lint and
 the app build on GitHub's macOS runner, or, for the owner's own pull requests and
-pushes to main, on the paid runner the `MAC_RUNNER` repository variable names
-(WarpBuild's `warp-macos-26-arm64-6x`); clearing it sends them back to GitHub's. `sh Scenarios/run.sh voice-test` (or
+pushes to main, on the owner's Mac, the self-hosted runner whose label the
+`MAC_RUNNER` repository variable holds; clearing it sends them back to GitHub's.
+[docs/ci-runner.md](docs/ci-runner.md) sets that runner up. `sh Scenarios/run.sh voice-test` (or
 `dictation`, `training-speech`) drives a debug build end to end for a video
 and screenshots; it takes over the screen. To point a debug build
 (`sh build.sh debug`) at a Fennec server, launch it with

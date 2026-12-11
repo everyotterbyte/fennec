@@ -35,9 +35,9 @@ jobs:
     name: Fennec macOS app
     needs: changes
     # Routing only: pull requests from a branch here (only people with write access can push one), not a bot's, and
-    # pushes to main build on the paid runner the MAC_RUNNER variable names (WarpBuild's); forks and any build while it
-    # is empty use GitHub's free one. A pull request can edit this line, so the fork approval setting and WarpBuild's
-    # spending cap are what guard the owner's credit.
+    # pushes to main build on the owner's own Mac, the self-hosted runner whose label the MAC_RUNNER variable holds, and
+    # wait while it is asleep or busy; forks and any build while it is empty use GitHub's free one. A pull request can
+    # edit this line, so the fork approval setting and fork-guard.yml, which flags a fork that changes .github, guard it.
     runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot') && vars.MAC_RUNNER || 'macos-26' }}
     if: needs.changes.outputs.mac == 'true'
     timeout-minutes: 30
@@ -46,7 +46,9 @@ jobs:
         working-directory: fennec-mac
     steps:
       - uses: actions/checkout@v7
-      - run: brew install swiftlint
+        with:
+          clean: false # the owner's Mac keeps .build between runs, so it builds only what changed
+      - run: command -v swiftlint || brew install swiftlint # on the owner's Mac it is installed already
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
       - run: swiftlint lint --strict --quiet
