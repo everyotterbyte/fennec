@@ -24,7 +24,7 @@ struct ServiceView: View {
                         InfoButton("A Fennec server you run trains models of your voice. It prints its address and key when it first starts.", label: "About your server")
                     }
                     if let client = train.client { connected(client.base) } else { fields }
-                }.padding(Spacing.l).frame(maxWidth: 640, alignment: .leading).cardStyle()
+                }.padding(Spacing.l).frame(maxWidth: 480, alignment: .leading).cardStyle()
             }.padding(Spacing.xl).frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { if train.client == nil { focus = train.address.isEmpty ? .address : .key } }
@@ -76,7 +76,7 @@ struct ServiceView: View {
             Text("Server address").font(.system(size: 15, weight: .semibold))
             TextField("Server address", text: $train.address, prompt: Text(verbatim: "https://…"))
                 .textFieldStyle(.roundedBorder).font(.system(size: 15)).autocorrectionDisabled().textContentType(.URL).labelsHidden()
-                .focused($focus, equals: .address).frame(maxWidth: 380)
+                .focused($focus, equals: .address)
             Text("Key").font(.system(size: 15, weight: .semibold)).padding(.top, Spacing.m)
             HStack(spacing: Spacing.s) {
                 Group {
