@@ -42,7 +42,7 @@ test("the check stores the newest release, and the page stops while this server 
   expect(await t.query(api.updates.status, { token: a.token })).toBeNull();
   const asked = github(() => Response.json(LATEST));
   await t.action(internal.updates.check, {});
-  expect(asked).toEqual(["https://api.github.com/repos/everyotterbyte/fennec/releases/latest"]);
+  expect(asked).toEqual(["https://api.github.com/repos/fennec-voice/fennec/releases/latest"]);
   expect(await t.query(api.updates.status, { token: a.token })).toEqual({ current: "0.1.0", newest: "0.2.1" });
   vi.stubEnv("SERVER_VERSION", "0.2.0");
   expect(await t.query(api.updates.status, { token: a.token })).toBeNull();

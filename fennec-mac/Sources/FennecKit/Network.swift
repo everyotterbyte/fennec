@@ -305,7 +305,7 @@ public enum OpenRouterKey {
     /// The combining models, as OpenRouter names them.
     public static let combiners = Set(Combiner.models.map(\.slug))
     /// The illustrated guide to getting a key, on GitHub.
-    public static let guide = URL(string: "https://github.com/everyotterbyte/fennec/blob/main/fennec-mac/docs/openrouter-key.md")!
+    public static let guide = URL(string: "https://github.com/fennec-voice/fennec/blob/main/fennec-mac/docs/openrouter-key.md")!
 
     /// A prompt the user hands to an AI agent that can use their browser, to set up the key with them.
     /// `speech`: the OpenRouter IDs of the speech models Fennec supports.

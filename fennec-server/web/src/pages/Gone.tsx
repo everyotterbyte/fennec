@@ -20,7 +20,7 @@ export function Expired() {
 }
 
 export function UpdateNeeded({ current, newest }: { current: string; newest: string }) {
-  const command = `curl -fLO https://github.com/everyotterbyte/fennec/releases/download/server-v${newest}/compose.yaml && docker compose up -d --wait`;
+  const command = `curl -fLO https://github.com/fennec-voice/fennec/releases/download/server-v${newest}/compose.yaml && docker compose up -d --wait`;
   const [copied, setCopied] = useState("");
   return (
     <>

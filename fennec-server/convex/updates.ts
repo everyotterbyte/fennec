@@ -6,7 +6,7 @@ import { internalAction, internalMutation, query } from "./_generated/server";
 import { webUser } from "./auth";
 import { serverVersion } from "./lib";
 
-const LATEST = "https://api.github.com/repos/everyotterbyte/fennec/releases/latest";
+const LATEST = "https://api.github.com/repos/fennec-voice/fennec/releases/latest";
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 const parts = (version: string) => VERSION.exec(version)?.slice(1).map(Number) ?? null;
