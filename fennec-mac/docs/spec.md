@@ -535,8 +535,9 @@ its detail side by side.
   **Left out**. Each row: when and the app it went to, the duration, the
   final text, and the status (Pasted, Copied, Kept for training speech,
   Recovered, Failed when no model succeeded on an unreviewed recording,
-  Cancelled) with the words fixed and its use; a dictation to check says To
-  check instead. Recovered, failed and cancelled rows say what was kept. A
+  Cancelled) with the words fixed and its use, only what sets it apart: a
+  pasted dictation for training with no word fixed has no status line; a
+  dictation to check says To check instead. Recovered, failed and cancelled rows say what was kept. A
   line at the bottom counts all dictations and links the ones left out as a
   filter. Several rows can be selected.
 - **Use.** Every dictation has one of two uses, named the same everywhere:

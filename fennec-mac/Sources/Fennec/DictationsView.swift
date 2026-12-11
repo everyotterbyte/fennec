@@ -174,15 +174,20 @@ private struct DictationRow: View {
                 .font(.meta).foregroundStyle(Palette.secondaryLabel)
             Text(take.finalText ?? take.keptLine).font(.system(size: 13)).lineLimit(2)
                 .foregroundStyle(take.finalText == nil ? AnyShapeStyle(Palette.secondaryLabel) : AnyShapeStyle(.primary))
-            HStack(spacing: Spacing.xs) {
-                if take.toCheck != nil { Glyph(kind: .warning).scaleEffect(0.75).frame(width: 12, height: 12); Text("To check") }
-                else {
-                    Text(take.displayStatus + (take.wordsFixed.map { $0 == 0 ? "" : " · \($0) word\($0 == 1 ? "" : "s") fixed" } ?? ""))
-                    Spacer()
-                    if take.isApproved { Text(take.use.name(heardAs: take.language)) }
-                }
-            }.font(.meta).foregroundStyle(Palette.secondaryLabel)
+            // Only what sets a dictation apart: a pasted one for training, with no word fixed, has no status line.
+            if take.toCheck != nil {
+                HStack(spacing: Spacing.xs) { Glyph(kind: .warning).scaleEffect(0.75).frame(width: 12, height: 12); Text("To check") }.font(.meta).foregroundStyle(Palette.secondaryLabel)
+            } else if !exceptions.isEmpty {
+                Text(exceptions.joined(separator: " · ")).font(.meta).foregroundStyle(Palette.secondaryLabel)
+            }
         }.padding(.vertical, Spacing.xs).accessibilityElement(children: .combine)
+    }
+    /// "Copied", "3 words fixed", "Left out": anything but pasted, unfixed and for training.
+    private var exceptions: [String] {
+        let use = take.isApproved ? take.use.name(heardAs: take.language) : nil
+        return [take.displayStatus == "Pasted" ? nil : take.displayStatus,
+                take.wordsFixed.flatMap { $0 == 0 ? nil : "\($0) word\($0 == 1 ? "" : "s") fixed" },
+                take.use == .training && take.language == Language.english ? nil : use].compactMap { $0 }
     }
 }
 
