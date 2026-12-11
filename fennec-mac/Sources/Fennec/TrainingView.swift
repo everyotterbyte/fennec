@@ -191,7 +191,7 @@ private struct SessionCard: View {
                     StatusLine(kind: .done, text: ["\(takes.sent.formatted()) dictation\(takes.sent == 1 ? "" : "s") sent",
                                                                          left > 0 ? "\(left.formatted()) left to look at" : "none left to look at",
                                                                          "\(fixes.formatted()) fix\(fixes == 1 ? "" : "es") from the web"].joined(separator: " · "))
-                    if train.fixes.replaced > 0 { InfoButton("\(train.fixes.replaced) replaced a text you edited in Fennec. The web’s fix wins; your text stays as an earlier one.") }
+                    if train.fixes.replaced > 0 { InfoButton("\(train.fixes.replaced) replaced a text you edited in Fennec. The web’s fix wins; your text stays as an earlier one.", label: "Fixes that replaced your edits") }
                 }
             }
         }

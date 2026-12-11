@@ -72,7 +72,7 @@ final class TrainScenario: Scenario {
         openTraining()
         // The count of fixes that replaced an edit is behind the sent row's ⓘ.
         XCTAssert(text("fixes from the web").waitForExistence(timeout: 60), "The card doesn't count the fixes.")
-        let replaced = window.buttons["More about this"].firstMatch
+        let replaced = window.buttons["Fixes that replaced your edits"]
         XCTAssert(replaced.waitForExistence(timeout: 60), "The card doesn't say a fix replaced an edit.")
         replaced.click()
         XCTAssert(text("replaced a text you edited in Fennec").waitForExistence(timeout: 10), "The ⓘ doesn't count the fixes that replaced an edit.")
