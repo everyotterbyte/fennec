@@ -1016,7 +1016,7 @@ that becomes usable while it is paused joins the queue by its date.
    settled; the aside adds "Compared enough? Almost"). Settled, the top 4 are
    ticked; not settled, the models in use stay ticked and **Choose the top
    4** ⌘T takes the top 4. The line under the table counts the models
-   chosen and says "Added X · Removed Y" or "No change · your current
+   chosen and says how many are added and removed ("4 added · 4 removed") or "No change · your current
    models stay". **Use these models** turns on exactly the ticked cloud
    models; **Not now** Esc closes and changes nothing; with no change the
    only button is **Done** (Return or Esc). A model that didn't answer

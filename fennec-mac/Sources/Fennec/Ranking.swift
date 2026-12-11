@@ -218,7 +218,7 @@ struct ResultsTable: View {
         return HStack(spacing: Spacing.s) {
             Toggle(name, isOn: Binding(get: { selected.contains(id) }, set: { if $0 { selected.insert(id) } else { selected.remove(id) } })).labelsHidden().toggleStyle(.checkbox).frame(width: w.use, alignment: .leading)
                 .disabled(gone).accessibilityLabel("Use \(name)")
-            Text(name).font(.system(size: 15, weight: top ? .semibold : .regular)).strikethrough(gone).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text(name).font(.system(size: 15, weight: top ? .semibold : .regular)).strikethrough(gone).lineLimit(2).help(name).frame(maxWidth: .infinity, alignment: .leading)
             Text(model?.labName ?? "").lineLimit(1).frame(width: w.lab, alignment: .leading)
             Group { if top { HStack(spacing: Spacing.xs) { Image(systemName: "star.fill").foregroundStyle(Palette.accent).accessibilityHidden(true); Text("Top 4") } } else { Text("") } }.frame(width: w.top, alignment: .leading)
             if inUse != nil { Text(used ? "In use" : "").frame(width: w.now, alignment: .leading) }
