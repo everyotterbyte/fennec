@@ -50,7 +50,7 @@ final class DictationScenario: Scenario {
         app.radioButtons["Chart"].click()
         step("models-chart", of: window)
         app.radioButtons["Table"].click()
-        window.typeKey("6", modifierFlags: .command)
+        window.typeKey("7", modifierFlags: .command)
         XCTAssert(text("Dictating").waitForExistence(timeout: 5))
         step("settings", of: window)
         window.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -2_000)
