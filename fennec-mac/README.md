@@ -37,7 +37,9 @@ updates keep your permissions. To test what's coming, turn on Settings ›
 Fennec › **Get nightly builds for testing**.
 
 To check that a download was built from this repository by its release
-workflow: `gh attestation verify Fennec.dmg --repo fennec-voice/fennec --signer-workflow fennec-voice/fennec/.github/workflows/release.yml`.
+workflow: `gh attestation verify Fennec.dmg --repo fennec-voice/fennec --signer-workflow fennec-voice/fennec/.github/workflows/release.yml`;
+for 0.1.2 and earlier, built before the repository moved, use `everyotterbyte` in
+both places.
 [Releasing](docs/releasing.md) says how releases are made.
 
 ## Build

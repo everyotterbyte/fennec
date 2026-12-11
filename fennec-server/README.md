@@ -25,7 +25,8 @@ docker compose run --rm init key     # once: creates your user and prints its AP
 
 The images are built for Intel and ARM machines by the release workflow;
 `gh attestation verify oci://ghcr.io/fennec-voice/fennec-server-web:<version> --repo fennec-voice/fennec`
-checks one. To run it from this folder instead, with your own changes, add
+checks one; 0.1.1 and earlier, built before the repository moved, are
+`ghcr.io/everyotterbyte/...` with `--repo everyotterbyte/fennec`. To run it from this folder instead, with your own changes, add
 `--build` to `up`: Compose builds the images here, as the `dev` version.
 
 The app connects to `http://127.0.0.1:3211` with that key. Running `key`
