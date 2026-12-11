@@ -700,7 +700,8 @@ running, as its Pause would.
     when its top 4 was what was in use. A recommended model no longer in
     the catalog, or one the key can't use, is struck through in the ⓘ,
     which says why. The models it compared, each with its words heard
-    right, are in its Results.
+    right, are in its Results, which Use these models… opens; a tune that
+    doesn't offer it shows them nowhere else.
   - **State and button:** an unfinished tune has **Continue** (it opens
     the wizard where it was; off, with an ⓘ, while its language or mix is
     no longer the speaker's) and **End**, which finishes it with the
@@ -1462,7 +1463,7 @@ Device Control and Data Access (macOS 27; Accessibility on macOS 26).
 - **Microphone**, asked on the voice test's introduction or on the first
   dictation or take.
 - **Accessibility**, for pasting and for reading the [context](#context).
-  Setup's Done step and Settings › Pasting
+  Setup's Done step and Settings › Permissions
   provide a button to open System Settings; without access, approval copies
   the text.
 
@@ -2154,7 +2155,7 @@ keys or displays they name.
 
 - [ ] Tuning lists Setup's voice test and every later tune, two cards a row in the 1000 pt window, the unfinished one first, then newest first, each with its language, source, date, how far it got and its recommendation in short (the names behind its ⓘ); the cards survive relaunch and don't change when their dictations or takes are deleted.
 - [ ] New tune… offers only English for Past dictations, and that only from 10 usable dictations; starting or continuing a tune pauses the one running; Continue opens it where it was (off while its language or mix is gone), and End finishes it from 10 compared or removes it before.
-- [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add Replaced by the newer one. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
+- [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add · Replaced. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
 - [ ] A paused tune on past dictations continues at the dictations it hasn't compared, across relaunch, counting those every chosen model had already answered.
 - [ ] A tune with a voice test on earlier takes carries on the newest test set of its language or mix: kept takes go first to the models that haven't heard them, and Recording starts at the first phrase without a kept take; on new takes it starts a new set with the same phrases, keeps the earlier sets, and ranks only the new takes.
 - [ ] With two or more languages, New tune… offers their mix for a voice test; its phrases switch between the mix's languages, it ranks only the models that hear every one of them and can be sent no language, asking with none, and Use these models when mixing sets Mixed's models, used while the speaker's languages are still that mix.

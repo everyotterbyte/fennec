@@ -32,6 +32,7 @@ struct HomeView: View {
         }
         .onAppear(perform: load).onReceive(dictation.$history) { _ in load() }
         .onChange(of: dictation.models.enabled) { _, _ in load() }
+        .onChange(of: combining) { _, _ in load() }
     }
     private var head: some View {
         HStack(spacing: Spacing.l) {

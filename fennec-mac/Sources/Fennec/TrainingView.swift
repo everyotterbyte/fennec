@@ -148,7 +148,7 @@ private struct SessionCard: View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(when(card.started)).font(.cardTitle).accessibilityAddTraits(.isHeader)
-                Text(state + (!expiring ? expiry.map { " · kept until " + dayAndTime($0) } ?? "" : "")).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
+                Text(state + (!expiring ? expiry.flatMap { $0 > Date() ? " · kept until " + dayAndTime($0) : nil } ?? "" : "")).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
             }
             Spacer()
             if live {
@@ -188,7 +188,7 @@ private struct SessionCard: View {
             let left = takes.leftToLookAt, fixes = train.fixes.count
             row {
                 HStack(spacing: Spacing.xs) {
-                    StatusLine(kind: left > 0 ? .waiting : .done, text: ["\(takes.sent.formatted()) dictation\(takes.sent == 1 ? "" : "s") sent",
+                    StatusLine(kind: .done, text: ["\(takes.sent.formatted()) dictation\(takes.sent == 1 ? "" : "s") sent",
                                                                          left > 0 ? "\(left.formatted()) left to look at" : "none left to look at",
                                                                          "\(fixes.formatted()) fix\(fixes == 1 ? "" : "es") from the web"].joined(separator: " · "))
                     if train.fixes.replaced > 0 { InfoButton("\(train.fixes.replaced) replaced a text you edited in Fennec. The web’s fix wins; your text stays as an earlier one.") }

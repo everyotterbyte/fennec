@@ -66,10 +66,10 @@ private struct TuneCard: View {
                     Spacer()
                     if offersUse { Button("Use these models…") { Navigate.to(.tuneResults(tune.id)) }.buttonStyle(FennecButtonStyle(.primary)) }
                 } else {
-                    if gone { InfoButton("\(tune.language == Language.mixed ? "This mix" : Language.name(tune.language)) is no longer one of your languages. Add it again in Settings to continue.") }
                     Spacer()
                     Button("End") { if tune.compared >= VoiceRanking.minimum { Navigate.to(.endTune(tune.id)) } else { removing = true } }.buttonStyle(FennecButtonStyle())
                     Button("Continue") { Navigate.to(.continueTune(tune.id)) }.buttonStyle(FennecButtonStyle(.primary)).disabled(gone)
+                    if gone { InfoButton("\(tune.language == Language.mixed ? "This mix" : Language.name(tune.language)) is no longer one of your languages. Add it again in Settings to continue.", label: "Why Continue is off") }
                 }
             }
         }
