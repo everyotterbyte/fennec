@@ -219,13 +219,14 @@ extension Store {
         try run("UPDATE recordings SET to_check = NULL, use = COALESCE(?, use) WHERE id = ? AND to_check = 'rewrote'", [use.map { .text($0.rawValue) } ?? .null, .text(id)])
     }
 
-    public func addConsolidation(recordingID: String, inputs: [Int64], method: String, version: String?, result: Inference?, error: String?) throws -> Int64 {
+    /// `withContext`: sent by Try again with context; its raw response, which may echo the screen's text, isn't kept.
+    public func addConsolidation(recordingID: String, inputs: [Int64], method: String, version: String?, result: Inference?, error: String?, withContext: Bool = false) throws -> Int64 {
         guard !inputs.isEmpty, Set(inputs).count == inputs.count, (result != nil) != (error != nil) else { throw FennecError("A guess needs at least one transcript.") }
         // Any answer of the recording: a guess heard again is stored before the recording takes its language.
         let valid = Set(try query("SELECT id FROM transcriptions WHERE recording_id = ? AND status = 'ok' AND text IS NOT NULL", [.text(recordingID)]) { sqlite3_column_int64($0, 0) })
         guard inputs.allSatisfy(valid.contains) else { throw FennecError("The guess’s inputs do not match its recording.") }
         let ids = String(data: try JSONEncoder().encode(inputs), encoding: .utf8)!
-        try run("INSERT INTO consolidations (recording_id, method, prompt_version, input_transcription_ids, status, text, error, latency, cost, raw_response) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [.text(recordingID), .text(method), version.map(Value.text) ?? .null, .text(ids), .text((error == nil ? Transcript.Status.ok : .error).rawValue), result.map { .text($0.text) } ?? .null, error.map(Value.text) ?? .null, .number(result?.latency ?? 0), .number(result?.cost ?? 0), result?.raw.map(Value.text) ?? .null])
+        try run("INSERT INTO consolidations (recording_id, method, prompt_version, input_transcription_ids, status, text, error, latency, cost, raw_response, with_context) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [.text(recordingID), .text(method), version.map(Value.text) ?? .null, .text(ids), .text((error == nil ? Transcript.Status.ok : .error).rawValue), result.map { .text($0.text) } ?? .null, error.map(Value.text) ?? .null, .number(result?.latency ?? 0), .number(result?.cost ?? 0), withContext ? .null : result?.raw.map(Value.text) ?? .null, .integer(withContext ? 1 : 0)])
         return sqlite3_last_insert_rowid(db)
     }
     public func corrections(_ id: String) throws -> [Correction] {

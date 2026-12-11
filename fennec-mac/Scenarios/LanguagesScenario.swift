@@ -17,13 +17,17 @@ final class LanguagesScenario: Scenario {
 
         menu("Open Fennec")
         XCTAssert(window.waitForExistence(timeout: 10), "Open Fennec didn't open the Fennec window.")
-        window.typeKey("6", modifierFlags: .command)
+        window.typeKey("7", modifierFlags: .command)
         XCTAssert(text("Dictating").waitForExistence(timeout: 5))
         step("settings-english-only", of: window)
         let add = window.menuButtons["Add a language…"].exists ? window.menuButtons["Add a language…"] : window.popUpButtons["Add a language…"]
         XCTAssert(add.waitForExistence(timeout: 5), "Settings has no Add a language….")
         add.click()
         choose("Bulgarian")
+        // Adding a language opens New tune… with it; Cancel, and back to Settings.
+        XCTAssert(text("New tune").waitForExistence(timeout: 5), "Adding Bulgarian didn't open New tune….")
+        window.typeKey(.escape, modifierFlags: [])
+        window.typeKey("7", modifierFlags: .command)
         XCTAssert(window.buttons["Remove Bulgarian"].waitForExistence(timeout: 5), "Bulgarian wasn't added.")
         step("settings-bulgarian", of: window)
 

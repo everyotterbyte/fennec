@@ -17,6 +17,8 @@ public enum TestMode {
     /// A file that gets the session page's newest one-time link instead of the browser, so a test run's own browser
     /// (Playwright) opens the page the hand-off made.
     public static let pageLinks = home == nil ? nil : environment["FENNEC_PAGE_LINKS"]
+    /// What a test run reads as the context around the cursor, as `screen_context`'s JSON, since it has no target app.
+    public static let context = home == nil ? nil : environment["FENNEC_TEST_CONTEXT"].flatMap { try? JSONDecoder().decode(ScreenContext.self, from: Data($0.utf8)) }
     static let keys = Mutex<[String: String]>([:])
 }
 
@@ -25,7 +27,8 @@ public enum TestMode {
 /// anything else replays with no network.
 /// `FENNEC_CASSETTE_SPEED` scales recorded latency (0 instant, 1 as recorded). `FENNEC_CASSETTE_FAULTS`, such as
 /// `402=audio/transcriptions,timeout=whisper-1`, fails calls whose URL or model contains the text. Every call is logged
-/// to `cassette.log` in the test home, and a replay the app gave up on as `cancelled`. Only responses are saved: never a request body (it holds audio) or a header.
+/// to `cassette.log` in the test home, and a replay the app gave up on as `cancelled`; a request carrying `screen_context`
+/// ends its line with `context`. Only responses are saved: never a request body (it holds audio) or a header.
 final class Cassette: URLProtocol, @unchecked Sendable {
     static let folder = TestMode.home == nil ? nil : TestMode.environment["FENNEC_CASSETTE"].map { URL(fileURLWithPath: $0, isDirectory: true) }
     private static let recording = TestMode.environment["FENNEC_CASSETTE_MODE"] == "record"
@@ -59,7 +62,8 @@ final class Cassette: URLProtocol, @unchecked Sendable {
             let canonical = json.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) } ?? body
             let id = SHA256.hash(data: Data("\(request.httpMethod ?? "GET") \(url.absoluteString)\n".utf8) + canonical).prefix(12).map { String(format: "%02x", $0) }.joined()
             let file = Self.folder!.appendingPathComponent("\(id).json")
-            func note(_ what: String) { Self.log.withLock { try? $0?.write(contentsOf: Data("\(what) \(request.httpMethod ?? "GET") \(url.absoluteString) \(model) \(id)\n".utf8)) } }
+            let context = String(decoding: body, as: UTF8.self).contains("screen_context") ? " context" : ""
+            func note(_ what: String) { Self.log.withLock { try? $0?.write(contentsOf: Data("\(what) \(request.httpMethod ?? "GET") \(url.absoluteString) \(model) \(id)\(context)\n".utf8)) } }
             do {
                 if let fault = Self.faults.first(where: { url.absoluteString.contains($0.match) || model.contains($0.match) }) {
                     note("fault-\(fault.kind)")

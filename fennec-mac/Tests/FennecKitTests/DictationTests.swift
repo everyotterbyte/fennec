@@ -421,3 +421,160 @@ import Testing
     try await wait { olderAnswered }
     #expect(f.app.key == .works(left: 5))
 }
+
+// MARK: Try again with context (spec › Review, Combining › Context)
+
+@Test func contextFieldsAreCutBetweenWordsKeepingTheEndNearestTheCursor() {
+    #expect(ScreenContext.cut("one two three", to: 9, keepingEnd: false) == "one two")
+    #expect(ScreenContext.cut("one two three", to: 9, keepingEnd: true) == "two three")
+    #expect(ScreenContext.cut("one two three", to: 8, keepingEnd: true) == "three")
+    #expect(ScreenContext.cut("one two", to: 20, keepingEnd: true) == "one two")
+    #expect(ScreenContext.cut("unbreakable", to: 5, keepingEnd: false) == nil)
+    #expect(ScreenContext.cut(" \n ", to: 5, keepingEnd: false) == nil)
+    // Characters as the user sees them: a flag is one.
+    #expect(ScreenContext.cut("🇬🇧 🇫🇷", to: 3, keepingEnd: false) == "🇬🇧 🇫🇷")
+    let context = ScreenContext(app: "Mail", window: String(repeating: "word ", count: 60), beforeCursor: "", afterCursor: "Thanks")
+    #expect(context.window!.count <= 200 && context.beforeCursor == nil && context.afterCursor == "Thanks")
+    let json = String(decoding: try! JSONEncoder().encode(context), as: UTF8.self)
+    #expect(json.contains("\"after_cursor\"") && !json.contains("before_cursor") && !json.contains("selection"))
+}
+
+@Test @MainActor func onlyTryAgainWithContextSendsTheContextAndItIsNeverStored() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    let secret = "Synthetic screen text 4417"
+    var requests: [(instructions: String, input: String)] = []
+    f.app.combiningOverride = { _, instructions, input in
+        requests.append((instructions, input))
+        return Inference(text: requests.count == 1 ? "Send the red report tomorrow." : "Send the read report tomorrow.", latency: 0.01, raw: "{\"echo\":\"\(secret)\"}")
+    }
+    let (take, _) = try f.take(); f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    // Run the models and review has no target app, so nothing is read.
+    #expect(f.app.context == nil && !f.app.canTryWithContext)
+    f.app.context = ScreenContext(app: "Mail", window: "Re: \(secret)")
+    #expect(f.app.canTryWithContext && f.app.contextRoute == "Claude Haiku 5.5 through OpenRouter")
+    #expect(requests.count == 1 && !requests[0].input.contains("screen_context") && !requests[0].instructions.contains("screen_context"))
+
+    f.app.tryWithContext()
+    try await wait { f.app.contextRetry == .used }
+    #expect(requests.count == 2 && requests[1].input.contains(secret) && requests[1].instructions.hasSuffix(ScreenContext.instructions))
+    let payload = try #require(JSONSerialization.jsonObject(with: Data(requests[1].input.utf8)) as? [String: Any])
+    #expect((payload["screen_context"] as? [String: String])?["app"] == "Mail" && (payload["transcripts"] as? [Any])?.count == 2)
+    #expect(f.app.text == "Send the read report tomorrow." && f.app.guess == f.app.text && f.app.marks.map(\.word) == ["read"])
+    #expect(sql(f.root, "SELECT with_context || ':' || IFNULL(raw_response, '-') FROM consolidations ORDER BY id") == ["0:{\"echo\":\"\(secret)\"}", "1:-"])
+    // Once per dictation.
+    #expect(!f.app.canTryWithContext)
+    f.app.tryWithContext()
+    #expect(requests.count == 2)
+    f.app.approve()
+    // With no target app the text is copied; closing the panel drops the context.
+    try await wait { f.app.phase == .copied }
+    f.app.dismiss()
+    #expect(f.app.context == nil)
+    #expect(sql(f.root, "SELECT c.with_context FROM finals f JOIN consolidations c ON c.id = f.consolidation_id") == ["1"])
+    // Only the first request's raw response, which carried no context, has it.
+    #expect(sql(f.root, "SELECT COUNT(*) FROM consolidations WHERE with_context = 1 AND (raw_response LIKE '%\(secret)%' OR text LIKE '%\(secret)%')") == ["0"])
+}
+
+@Test @MainActor func consensusChosenOffersNoContextAndAFailedRetryOrEscKeepsTheReview() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    f.defaults.set("consensus", forKey: DefaultsKey.combining)
+    let (take, _) = try f.take(); f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    f.app.context = ScreenContext(app: "Mail")
+    #expect(!f.app.canTryWithContext)
+
+    f.app.cancel(); f.defaults.set("anthropic", forKey: DefaultsKey.combining)
+    f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    f.app.context = ScreenContext(app: "Mail")
+    f.app.combiningOverride = { _, _, _ in throw FennecError("Offline test") }
+    f.app.text = "My edit stays."
+    f.app.tryWithContext()
+    try await wait { f.app.contextRetry == .failed("Offline test") }
+    #expect(f.app.text == "My edit stays." && f.app.phase == .review)
+    #expect(sql(f.root, "SELECT status FROM consolidations WHERE with_context = 1") == ["error"])
+
+    // Esc while it answers stops it and keeps the review; Paste waits meanwhile.
+    f.app.cancel(); f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    f.app.context = ScreenContext(app: "Mail")
+    f.app.combiningOverride = { _, _, _ in try await Task.sleep(for: .milliseconds(300)); return Inference(text: "Too late.", latency: 0.3) }
+    f.app.text = "Mine."
+    f.app.tryWithContext()
+    #expect(f.app.contextRetry == .running)
+    f.app.approve()
+    #expect(f.app.phase == .review && !f.app.approving)
+    f.app.escape()
+    #expect(f.app.phase == .review && f.app.contextRetry == .used)
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(f.app.text == "Mine.")
+    // Stopped before it was sent, as while it waits for OpenRouter's limit: nothing is stored, and it can be tried again.
+    #expect(f.app.contextRetry == .unused && sql(f.root, "SELECT COUNT(*) FROM consolidations WHERE with_context = 1") == ["1"])
+
+    // Quit and the menu's Cancel Dictation cancel the dictation outright, the retry with it.
+    f.app.cancel(); f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    f.app.context = ScreenContext(app: "Mail")
+    f.app.tryWithContext()
+    f.app.cancel()
+    #expect(f.app.phase == .idle && f.app.context == nil)
+}
+
+@Test @MainActor func aLateReplyFromACancelledDictationLeavesTheNextOnesRequestAlone() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    f.app.combiningOverride = { _, _, _ in try await Task.sleep(for: .milliseconds(400)); return Inference(text: "Late.", latency: 0.4) }
+    let (first, _) = try f.take(); f.app.reviewFromHistory(first)
+    try await wait { f.app.phase == .combining }
+    f.app.cancel()
+    f.app.combiningOverride = { _, _, _ in Inference(text: "Send the red report tomorrow.", latency: 0.01) }
+    let (second, _) = try f.take(); f.app.reviewFromHistory(second)
+    try await wait { f.app.phase == .review }
+    let inputs = f.app.asked?.inputs.map(\.id)
+    try await Task.sleep(for: .milliseconds(600))
+    #expect(f.app.asked?.inputs.map(\.id) == inputs && f.app.text == "Send the red report tomorrow.")
+}
+
+@Test @MainActor func undoAfterTryAgainWithContextBringsBackTheEarlierReview() async throws {
+    let f = try fixture(); defer { f.cleanup() }
+    var calls = 0
+    f.app.combiningOverride = { _, _, _ in calls += 1; return Inference(text: calls == 1 ? "Send the red report tomorrow." : "Send the green report today.", latency: 0.01) }
+    let (take, _) = try f.take(); f.app.reviewFromHistory(take)
+    try await wait { f.app.phase == .review }
+    _ = NSApplication.shared
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 240), styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let host = NSHostingView(rootView: SuggestionEditor(dictation: f.app, fontSize: 22))
+    window.contentView = host; host.layoutSubtreeIfNeeded()
+    func editor(in view: NSView) -> ReviewTextView? {
+        if let view = view as? ReviewTextView { return view }
+        return view.subviews.lazy.compactMap { editor(in: $0) }.first
+    }
+    let view = try #require(editor(in: host)), undo = try #require(view.undoManager)
+    undo.groupsByEvent = false
+    // A pick, then the retry: undo brings back the picked text, its marks and the first guess it belongs to.
+    f.app.nextMark()
+    undo.beginUndoGrouping(); f.app.pick(0); undo.endUndoGrouping()
+    let picked = f.app.text, first = f.app.reviewState
+    f.app.context = ScreenContext(app: "Mail")
+    undo.beginUndoGrouping(); f.app.tryWithContext(); try await wait { f.app.contextRetry == .used }; undo.endUndoGrouping()
+    #expect(view.string == "Send the green report today." && f.app.text == view.string && f.app.reviewState.consolidationID != first.consolidationID)
+    undo.undo()
+    #expect(view.string == picked && f.app.text == picked)
+    #expect(f.app.guess == first.guess && f.app.marks == first.marks && f.app.reviewState.consolidationID == first.consolidationID)
+    f.app.approve()
+    try await wait { f.app.phase != .review }
+    #expect(sql(f.root, "SELECT c.with_context FROM finals f JOIN consolidations c ON c.id = f.consolidation_id") == ["0"])
+}
+
+@Test func combiningCostCountsEveryCallAndEachDictationsMinutesOnce() throws {
+    let f = try DataFixture(); defer { f.cleanup() }
+    let (take, processed) = try f.take()
+    let input = try f.transcript(take, processed, model: "fast", text: "Hello")
+    sql(f.root, "UPDATE recordings SET duration = 60")
+    for withContext in [false, true] {
+        _ = try f.store.addConsolidation(recordingID: take.id, inputs: [input], method: "openai", version: "v", result: Inference(text: "Hello", latency: 1, cost: 0.01), error: nil, withContext: withContext)
+    }
+    #expect(abs(try #require(try f.store.combiningCost(method: "openai")) - 0.02) < 1e-9)
+}

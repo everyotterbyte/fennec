@@ -281,7 +281,8 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(server.with { $0.arrived } == [take.id])
         server.with { $0.requests = [] }
         try await client().upload(built.uploads[0], file: file, uploads: URLSession(configuration: FakeServer.configuration))
-        #expect(server.with { $0.requests } == ["POST /api/v1/session/takes/\(take.id)/upload"])
+        // Only this take's: a request another test left running can land in the shared server meanwhile.
+        #expect(server.with { $0.requests.filter { $0.contains(take.id) } } == ["POST /api/v1/session/takes/\(take.id)/upload"])
     }
 
     @Test @MainActor func aWebFixAppliesAndWinsOverAnEditInFennecWhichStaysAsAnEarlierText() throws {
@@ -428,7 +429,8 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         let model = try #require(data.train.models.first)
         #expect(model.baseWER == 0.112 && model.adapterWER == 0.061 && model.bytes == 50_000)
         data.train.choose(model)
-        try await wait { data.train.isImported(model) && server.with { $0.modelsConfirmed } == ["mod_1"] }
+        // The server hears the confirmation before Fennec notes it.
+        try await wait { data.train.isImported(model) && server.with { $0.modelsConfirmed } == ["mod_1"] && (try? data.store.collectedModel("mod_1"))??.confirmed == true }
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
         #expect(own.name == "physio-v1" && !data.app.models.enabled.contains(own.id))
         let collected = try #require(try data.store.collectedModel("mod_1"))

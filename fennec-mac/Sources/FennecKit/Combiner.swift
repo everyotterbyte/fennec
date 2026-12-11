@@ -13,7 +13,9 @@ public enum Combiner {
         guard directKey?.isEmpty == false, let model = models.first(where: { $0.id == method }) else { return "OpenRouter" }
         return model.lab
     }
-    public static func run(method: String, instructions: String, input: String, key: String?, directKey: String? = nil, http: HTTP = HTTP()) async throws -> Inference {
+    /// `withContext`: the input carries screen text, so OpenRouter routes only to providers that neither collect nor
+    /// retain prompts, and fails when none serves the model.
+    public static func run(method: String, instructions: String, input: String, key: String?, directKey: String? = nil, withContext: Bool = false, http: HTTP = HTTP()) async throws -> Inference {
         let start = Date()
         guard let model = models.first(where: { $0.id == method }) else { throw FennecError("Unknown combining model.") }
         let inputPrice = model.inputPrice, outputPrice = model.outputPrice
@@ -38,7 +40,8 @@ public enum Combiner {
             guard let key, !key.isEmpty else { throw FennecError("Cloud combining needs an OpenRouter API key.") }
             // Luna thinks a little; Haiku thinks not at all, which costs it no accuracy on dictations and keeps it fast.
             let reasoning: [String: Any] = method == "openai" ? ["effort": "low"] : ["enabled": false]
-            let body: [String: Any] = ["model": model.slug, "max_tokens": 8192, "reasoning": reasoning, "messages": [["role": "system", "content": instructions], ["role": "user", "content": input]]]
+            var body: [String: Any] = ["model": model.slug, "max_tokens": 8192, "reasoning": reasoning, "messages": [["role": "system", "content": instructions], ["role": "user", "content": input]]]
+            if withContext { body["provider"] = ["data_collection": "deny", "zdr": true] }
             let json: [String: Any]
             (raw, json) = try await http.json("https://openrouter.ai/api/v1/chat/completions", headers: ["Authorization": "Bearer \(key)"], body: body)
             let choice = (json["choices"] as? [[String: Any]])?.first

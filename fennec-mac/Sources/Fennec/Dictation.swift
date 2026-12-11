@@ -69,6 +69,31 @@ final class Dictation: ObservableObject {
     @Published var results: [Transcript] = []
     /// What each model heard (⌘E) is open.
     @Published var heardOpen = false
+    /// What is around the cursor (spec › Combining › Context), in memory only and dropped when the panel closes.
+    var context: ScreenContext?
+    /// The first request's LLM, its route (the maker's key or OpenRouter), prompt version, transcripts and the language
+    /// they were asked in, which Try again with context sends again; nil when no LLM was asked.
+    var asked: (method: String, direct: Bool, version: String, inputs: [Transcript], language: String)?
+    /// Try again with context, once per dictation: not used, answering, used, or failed with its reason.
+    enum ContextRetry: Equatable { case unused, running, used, failed(String) }
+    @Published var contextRetry = ContextRetry.unused
+    private var contextToken = UUID()
+    private var contextTask: Task<Void, Never>?
+    var canTryWithContext: Bool { phase == .review && !approving && context != nil && asked != nil && !uncombined && contextRetry == .unused }
+    /// Where Try again with context goes, for its ⓘ: "GPT-6 Luna through OpenRouter".
+    var contextRoute: String? {
+        guard let asked, let model = Combiner.models.first(where: { $0.id == asked.method }) else { return nil }
+        return "\(model.name) through \(asked.direct ? model.lab : "OpenRouter")"
+    }
+    /// What a review shows besides its text, which ⌘Z puts back as a whole.
+    struct ReviewState { var guess: String; var marks: [Mark]; var looked: Set<Int>; var consolidationID: Int64?; var fallback: Bool; var message: String; var selection: NSRange }
+    var reviewState: ReviewState {
+        get { ReviewState(guess: guess, marks: marks, looked: looked, consolidationID: consolidationID, fallback: fallback, message: message, selection: selection) }
+        set {
+            guess = newValue.guess; looked = newValue.looked; consolidationID = newValue.consolidationID; fallback = newValue.fallback; message = newValue.message
+            marks = newValue.marks; selection = newValue.selection
+        }
+    }
     /// Why hearing the dictation again failed, in Review's status line; nil when it didn't.
     @Published var notHeardAgain: String?
     /// The language the dictation in review is being heard again as, and the review's answers, which the new ones replace
@@ -500,7 +525,7 @@ final class Dictation: ObservableObject {
             // accessibility tree has exposed its focused field.
             let destination = await PasteTarget.capture()
             guard captureToken == token, phase == .starting else { return }
-            target = destination
+            target = destination; context = destination.context; contextRetry = .unused
             showPanel?(target.screenFrame)
             beginCapture()
         }
@@ -544,6 +569,11 @@ final class Dictation: ObservableObject {
         } catch { fail("\(error.localizedDescription) Your recording is kept for recovery.") }
         refreshHistory()
     }
+    /// Esc and the panel's Cancel: while Try again with context answers, it stops that and keeps the review as it was.
+    func escape() {
+        guard contextRetry == .running else { cancel(); return }
+        contextToken = UUID(); contextTask?.cancel(); contextRetry = .used
+    }
     func cancel() {
         guard !approving else { return }
         // The text is already saved and on the clipboard.
@@ -579,7 +609,7 @@ final class Dictation: ObservableObject {
     }
     func reviewFromHistory(_ take: Recording) {
         guard phase == .idle else { showPanel?(target.screenFrame); return }
-        target = PasteTarget(app: nil, element: nil, screenFrame: nil)
+        target = PasteTarget(app: nil, element: nil, screenFrame: nil); context = nil
         recording = take; text = ""; message = ""; results = []
         showPanel?(nil); run(take)
     }
@@ -592,7 +622,7 @@ final class Dictation: ObservableObject {
         let pipeline = UUID(); pipelineID = pipeline; inFlight.insert(pipeline); remaining[pipeline] = active.count
         phase = .transcribing; message = "Cutting pauses…"; results = []; problem = nil; causes = [:]; notHeardAgain = nil
         if !again {
-            consolidationID = nil; heardHere = nil; marks = []; looked = []; fallback = false; uncombined = false; heardOpen = false
+            consolidationID = nil; heardHere = nil; asked = nil; marks = []; looked = []; fallback = false; uncombined = false; heardOpen = false
             combiner = Combiner.models.first { $0.id == defaults.string(forKey: DefaultsKey.combining) ?? "openai" }?.name
         }
         chips = active.map { Chip(model: $0, status: "Waiting") }
@@ -709,12 +739,18 @@ final class Dictation: ObservableObject {
                 catch { failHere(pipeline, "\(error.localizedDescription) Audio is kept."); return }
                 result = Inference(text: consensus(inputs), latency: 0)
             }
+            let route = combineRoute
             do {
                 let id = try store.addConsolidation(recordingID: take.id, inputs: inputs.map(\.id), method: failure == nil ? method : "consensus", version: version, result: result, error: nil)
                 guard pipelineID == pipeline, phase == .combining else { return }
                 // Heard again: the recording takes the new language, and the new guess replaces the review as a whole, with no
                 // undo back to the earlier one.
-                if let hearing { try store.setLanguage(take.id, hearing.language); recording?.language = hearing.language; self.hearing = nil; editor?.undoManager?.removeAllActions() }
+                if let hearing {
+                    try store.setLanguage(take.id, hearing.language); recording?.language = hearing.language; self.hearing = nil; editor?.undoManager?.removeAllActions()
+                    // Try again with context stays used once per dictation; a failure's reason belonged to the earlier review.
+                    heardHere = nil; uncombined = false; if case .failed = contextRetry { contextRetry = .used }
+                }
+                asked = method == "consensus" ? nil : (method, route.map { $0 != "OpenRouter" } ?? false, version, inputs, language)
                 consolidationID = id; combiner = llm; fallback = failure != nil && llm != nil
                 review(result.text, marks: Mark.marks(guess: result.text, transcripts: inputs.map { ($0.model, $0.text ?? "") }, llm: failure == nil ? llm : nil))
                 phase = .review
@@ -739,7 +775,7 @@ final class Dictation: ObservableObject {
     /// asks, and the new guess replaces the review as a whole. The dictation language changes at once; the recording's only
     /// once the new guess is there (spec › Review › Hearing it again).
     func hearAgain(as language: String) {
-        guard phase == .review, !approving, let take = recording, language != take.language, languageChoices.contains(language) else { return }
+        guard phase == .review, !approving, contextRetry != .running, let take = recording, language != take.language, languageChoices.contains(language) else { return }
         self.language = language
         hearing = (language, results)
         run(take)
@@ -759,13 +795,19 @@ final class Dictation: ObservableObject {
     private func consensus(_ inputs: [Transcript]) -> String { Words.consensus(inputs.compactMap(\.text), ranking: ranked(inputs)) }
     private var combineRoute: String?
     private func combine(method: String, version: String, input: String) async throws -> Inference {
-        let instructions = try Prompts.load(version, root: store.root)
+        try await send(method: method, instructions: Prompts.load(version, root: store.root), input: input, directKey: Keys.get(method))
+    }
+    /// One combining request: with the maker's `directKey`, otherwise through OpenRouter, within the app's one limit.
+    private func send(method: String, instructions: String, input: String, directKey: String?, withContext: Bool = false) async throws -> Inference {
         if let combiningOverride { combineRoute = nil; return try await combiningOverride(method, instructions, input) }
-        let direct = try Keys.get(method)
-        combineRoute = Combiner.route(method: method, directKey: direct)
+        combineRoute = Combiner.route(method: method, directKey: directKey)
         let key = try Keys.get("openrouter")
-        guard combineRoute == "OpenRouter" else { return try await Combiner.run(method: method, instructions: instructions, input: input, key: key, directKey: direct) }
-        let sent = await openRouter.send(live: true) { try await Combiner.run(method: method, instructions: instructions, input: input, key: key, http: HTTP(attempts: 1)) }
+        guard combineRoute == "OpenRouter" else {
+            return try await Combiner.run(method: method, instructions: instructions, input: input, key: key, directKey: directKey, withContext: withContext)
+        }
+        let sent = await openRouter.send(live: true) {
+            try await Combiner.run(method: method, instructions: instructions, input: input, key: key, withContext: withContext, http: HTTP(attempts: 1))
+        }
         guard let sent else { throw CancellationError() }
         return try sent.result.get()
     }
@@ -782,8 +824,9 @@ final class Dictation: ObservableObject {
         return (try await Combiner.run(method: model.id, instructions: instructions, input: input, key: Keys.get("openrouter"), directKey: Keys.get(model.id)), model.slug)
     }
     /// The transcripts for the LLM; a dictation not heard as English also names its language, or the speaker's languages
-    /// for Mixed, and asks to keep every word as it was said (spec › Combining › Other languages).
-    private func labelled(_ inputs: [Transcript], language: String) throws -> String {
+    /// for Mixed, and asks to keep every word as it was said (spec › Combining › Other languages); Try again with context adds
+    /// the context.
+    private func labelled(_ inputs: [Transcript], language: String, context: ScreenContext? = nil) throws -> String {
         let scores = try store.scores(models: inputs.map(\.model), fair: false, since: models.own.mapValues(\.created_at))
         // In model order, not the order they answered in, so the same take always asks the same thing.
         var payload: [String: Any] = ["transcripts": inputs.sorted { $0.model < $1.model }.map { t -> [String: Any] in
@@ -794,7 +837,48 @@ final class Dictation: ObservableObject {
             if language == Language.mixed { payload["languages"] = languages.map { Language.name($0, in: english) } } else { payload["language"] = Language.name(language, in: english) }
             payload["note"] = "Keep every word in the language and script it was said in. Never translate."
         }
+        if let context { payload["screen_context"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(context)) }
         return String(data: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]), encoding: .utf8)!
+    }
+    /// Try again with context ⌘T (spec › Review): the first request again, to the same LLM and route with the same
+    /// transcripts and prompt version, with the context added. The new guess replaces the review as a whole, and ⌘Z
+    /// brings the earlier one back.
+    func tryWithContext() {
+        guard canTryWithContext, let context, let asked, let take = recording, let llm = combiner else { return }
+        // The request is made here, so a failure before sending stores nothing; the key is read once, and a route that's
+        // gone fails rather than sending another way.
+        let directKey: String?, instructions: String, input: String
+        do {
+            directKey = asked.direct ? try Keys.get(asked.method) : nil
+            guard !asked.direct || directKey?.isEmpty == false else { throw FennecError("The key that made the first guess was removed.") }
+            instructions = try Prompts.load(asked.version, root: store.root) + "\n\n" + ScreenContext.instructions
+            input = try labelled(asked.inputs, language: asked.language, context: context)
+        } catch { contextRetry = .failed(error.localizedDescription); return }
+        let token = UUID(); contextToken = token; contextRetry = .running
+        contextTask = Task {
+            var result: Inference?, failure: String?
+            do { result = try await send(method: asked.method, instructions: instructions, input: input, directKey: directKey, withContext: true) }
+            catch {
+                // Esc while it waited for OpenRouter's limit: nothing was sent, so nothing is stored and it can be tried again.
+                if error is CancellationError {
+                    if recording?.id == take.id, contextToken == token || contextRetry == .used { contextRetry = .unused }
+                    return
+                }
+                failure = error.localizedDescription
+            }
+            let id: Int64
+            do { id = try store.addConsolidation(recordingID: take.id, inputs: asked.inputs.map(\.id), method: asked.method, version: asked.version, result: result, error: failure, withContext: true) }
+            catch { if contextToken == token { contextRetry = .failed(error.localizedDescription) }; return }
+            guard contextToken == token, phase == .review else { return }
+            guard let result else { contextRetry = .failed(failure ?? ""); return }
+            let before = reviewState
+            if let editor { editor.replace(NSRange(location: 0, length: (text as NSString).length), with: result.text) }
+            consolidationID = id; fallback = false; looked = []; replacedRange = nil
+            review(result.text, marks: Mark.marks(guess: result.text, transcripts: asked.inputs.map { ($0.model, $0.text ?? "") }, llm: llm))
+            editor?.registerReview(before: before, after: reviewState)
+            contextRetry = .used
+            message = "Combined with context · \(llm)" + (combineRoute.map { " via \($0)" } ?? "")
+        }
     }
 
     // MARK: Review: walking the marks (spec › Review)
@@ -870,12 +954,12 @@ final class Dictation: ObservableObject {
     /// ⌘1–⌘9, a click on a reading, or Paste while one is previewed.
     func pick(_ reading: Int) {
         guard phase == .review, let i = selectedMark, marks[i].readings.indices.contains(reading), let range = ranges[i] else { return }
-        let value = marks[i].readings[reading].text, before = marks
+        let value = marks[i].readings[reading].text, before = reviewState
         if let editor { editor.replace(range, with: value) } else { text = (text as NSString).replacingCharacters(in: range, with: value) }
         marks[i].outcome = .picked; marks[i].picked = marks[i].readings[reading]
         let placed = ranges[i] ?? NSRange(location: range.location, length: (value as NSString).length)
         replacedRange = placed
-        editor?.registerMarks(before: before, after: marks)
+        editor?.registerReview(before: before, after: reviewState)
         selection = NSRange(location: NSMaxRange(placed), length: 0)
         if let next = openMarks.first(where: { ranges[$0]!.location >= selection.location }) { select(next) }
     }
@@ -883,7 +967,7 @@ final class Dictation: ObservableObject {
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
     func approve() {
-        guard phase == .review, !approving, recording != nil, consolidationID != nil else { return }
+        guard phase == .review, !approving, contextRetry != .running, recording != nil, consolidationID != nil else { return }
         // Return pastes the text as shown, a previewed reading included.
         if let highlighted { pick(highlighted) }
         guard let recording, let consolidationID, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -903,6 +987,7 @@ final class Dictation: ObservableObject {
     }
     func dismiss() {
         hidePanel?(); target.restoreFocus(); phase = .idle; recording = nil; consolidationID = nil; highlighted = nil; problem = nil; pipelineID = UUID()
+        target.context = nil; context = nil; asked = nil; contextRetry = .unused; contextToken = UUID(); contextTask?.cancel()
         hearing = nil; notHeardAgain = nil
     }
     private func fail(_ reason: String) {

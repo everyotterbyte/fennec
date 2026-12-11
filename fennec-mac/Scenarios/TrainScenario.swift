@@ -25,7 +25,7 @@ final class TrainScenario: Scenario {
         launch()
         XCTAssert(window.waitForExistence(timeout: 30), "Fennec didn't open Dictations for the recovered recordings.")
         step("dictations-to-check", of: window)
-        window.typeKey("4", modifierFlags: .command)
+        window.typeKey("5", modifierFlags: .command)
         XCTAssert(text("Not connected").waitForExistence(timeout: 10), "Training doesn't say it isn't connected.")
         step("training-not-connected", of: window)
         window.buttons["Connect…"].click()
@@ -111,14 +111,14 @@ final class TrainScenario: Scenario {
     private func disconnect() {
         menu("Open Fennec")
         XCTAssert(window.waitForExistence(timeout: 10))
-        window.typeKey("5", modifierFlags: .command)
+        window.typeKey("6", modifierFlags: .command)
         let button = window.buttons["Disconnect…"]
         XCTAssert(button.waitForExistence(timeout: 10), "Fennec Service has no Disconnect….")
         step("connected-after-done", of: window)
         button.click()
         XCTAssert(text("Server address").waitForExistence(timeout: 10), "Disconnect didn't disconnect.")
         step("disconnected", of: window)
-        window.typeKey("4", modifierFlags: .command)
+        window.typeKey("5", modifierFlags: .command)
         XCTAssert(text("Not connected").waitForExistence(timeout: 10), "Training still shows the server.")
         step("training-disconnected", of: window)
     }
@@ -154,7 +154,7 @@ final class TrainScenario: Scenario {
         app.activate()
         menu("Open Fennec")
         XCTAssert(window.waitForExistence(timeout: 10))
-        window.typeKey("4", modifierFlags: .command)
+        window.typeKey("5", modifierFlags: .command)
         XCTAssert(text("On your Fennec server").waitForExistence(timeout: 10), "Training didn't open.")
     }
     /// Fennec Service, opened from Training's Connect…: the address and key typed, checked, Connect.

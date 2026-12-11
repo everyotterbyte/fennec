@@ -1920,7 +1920,11 @@ key without screenshots, Pick models myself with MAI-Transcribe 2,
 Universal-3.5 Pro, Scribe v2 and Whisper 1, Your model, Finish), with the
 Fennec window in front. Each dictation starts from the menu bar menu and is
 listening, transcribing, review and Paste, which copies, and Close; the first also
-shows what each model heard. A review with marked words shows what each model
+shows what each model heard, and is tried again with context: the test run's
+synthetic context (`FENNEC_TEST_CONTEXT`, which run.sh sets) goes out once, and
+the run fails unless exactly one request carried it (`cassette.log` marks it
+`context`, `steps.json` counts it as `with_context`) and its marker is in no
+table of the store. A review with marked words shows what each model
 heard, then Tab walks the marks, picking readings closer to the test-set
 phrase that was said and typing whatever still differs. One dictation is
 cancelled while listening. Then the
