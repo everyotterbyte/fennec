@@ -896,9 +896,9 @@ One page, grouped:
   [New tune…](#tuning) with it and A voice test chosen. Remove closes its
   unfinished tune, pausing it, and keeps its chosen models, takes and tunes
   for when it is added again.
-- **Microphone:** the picker and its permission (**Allow the microphone…**).
-- **Pasting:** Paste at the cursor, allowed or **Open System Settings…**,
-  refreshed when Fennec becomes active again.
+- **Permissions:** Microphone, the picker and its permission (**Allow the
+  microphone…**), and Paste at the cursor, allowed or **Open System
+  Settings…**, refreshed when Fennec becomes active again.
 - **Keys** (ⓘ: kept in the Keychain, sent only to their own service; an
   OpenAI or Anthropic key calls that LLM directly): OpenRouter with its state
   and credit, **Replace…** and **Remove…**; OpenAI and Anthropic, optional,
