@@ -757,24 +757,25 @@ none).
   dictations' list and audio being made, before the server has it; a start
   Fennec quit or disconnected during carries on at the next read, and
   **Cancel** lets one that never opened go), Sending,
-  On the web, or Finished · waiting for Fennec to collect. On the right, "Kept
-  until Sat 28 Nov, 14:02" (from the server's `expires_at`) and **Open the
-  page** ⌘O, which opens the session's page in the default browser, signed
+  On the web, or Finished · waiting for Fennec to collect, followed by "kept
+  until Sat 28 Nov, 14:02" (from the server's `expires_at`). On the right,
+  **Open the page** ⌘O and a ⋯ menu with **Finish…** and **Delete now…**
+  (see The end). **Open the page** which opens the session's page in the default browser, signed
   in by a one-time link, once the server has the session; each press asks
   for a fresh link. Below, rows with hairlines, each shown once it applies:
   - **Sending:** one bar ("Sent 1,906 of 3,214"), with **Pause** ⌘B (then
     "Sending paused" and **Continue** ⌘B). Leaving Training, closing the
     window, a lost server or quitting continues where it stopped. Once every
-    take arrived: "3,214 dictations sent".
-  - **On the web:** how many are left to look at (the server's
-    `left_to_look_at`: "117 left to look at" or "None left to look at"), and
-    each run not yet a model, by its name and state ("physio-voxtral is
+    take arrived, one row: "3,214 dictations sent · 117 left to look at ·
+    412 fixes from the web" (the server's `left_to_look_at`, or "none left
+    to look at"; the fixes are described below).
+  - **On the web:** each run not yet a model, by its name and state ("physio-voxtral is
     training · step 120 of 400", "… is waiting", "… is starting", "… failed ·
     the reason", "… was cancelled", "…: no better than the base model"; the
     step only when the server gives it).
-  - **Fixes:** "412 fixes from the web in your dictations", and, when some of
-    them replaced a text edited in Fennec after it was sent, "· 2 replaced a
-    text you edited in Fennec": each fix is saved into its dictation as it is
+  - **Fixes,** in the sent row: when some of them replaced a text edited in
+    Fennec after it was sent, an ⓘ says "2 replaced a text you edited in
+    Fennec": each fix is saved into its dictation as it is
     pulled ([Changes](#sessions-with-fennec-server)), with nothing to
     answer.
   - **Models:** a row per finished model, one focusable element whose
@@ -794,14 +795,14 @@ none).
     again** ⌘R, for any call that fails that way; Fennec also tries again by
     itself (every 30 seconds while sending, at every pull otherwise).
   - **Expiring:** from a day before the server deletes a session with
-    something not yet in Fennec, "Kept until" gives way to the problem: the
+    something not yet in Fennec, "kept until" gives way to the problem: the
     card takes Home's problem look (the failed glyph and border, an alert
     for VoiceOver) with "Your server deletes this session today at 14:02"
     (or "on Saturday at 14:02") and what isn't in Fennec yet ("37 fixes and 1
     model aren't in Fennec yet"), and **Collect now** ⌘↩ as the primary,
     which pulls the fixes and downloads every model not yet in.
-  - **The end:** **Delete now…** and **Finish…** at the bottom right, reached
-    with Tab, each asking first with Cancel as the default. **Finish…** asks
+  - **The end:** **Finish…** and **Delete now…** in the header's ⋯ menu,
+    each asking first with Cancel as the default. **Finish…** asks
     "Finish this session?" ("Training stops, and your server deletes the
     session once Fennec has your fixes.", and the models not the speaker's
     that will be lost), with **Finish** (destructive) and **Cancel**: the
@@ -819,10 +820,11 @@ none).
     expires, and offers no action (the server card's **Connect…** is the
     way back); once its `expires_at` passes it says "Your server may have
     deleted this session".
-- **A past session** is one line: its dates ("27–28 Nov"), how it ended,
-  what was sent ("3,214 sent", or "1,906 of 3,214 sent"), the fixes from the
-  web, and each model imported, with **Turn on** while it is installed and
-  not in use ("removed" once it was removed from Models). How it ended:
+- **A past session** is a small card, two a row: its dates ("27–28 Nov") as
+  its title, a line with how it ended, what was sent ("3,214 sent", or
+  "1,906 of 3,214 sent") and the fixes from the web, and each model
+  imported, with **Turn on** while it is installed and not in use ("In use"
+  once it is, "A model since removed" once it was removed from Models). How it ended:
   **Finished** (finished by Fennec, or last seen finished, and gone before
   its deadline: the server deletes it once Fennec has everything), **Deleted**
   (Delete now from Fennec), **Expired** (its `expires_at` had passed when

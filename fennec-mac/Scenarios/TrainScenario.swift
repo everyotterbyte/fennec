@@ -92,7 +92,8 @@ final class TrainScenario: Scenario {
 
         // Finish: the server deletes the session once Fennec has everything; the card is a past one.
         openTraining()
-        window.buttons["Finish…"].click()
+        window.menuButtons["More for this session"].click()
+        window.menuItems["Finish…"].click()
         let confirm = window.sheets.buttons["Finish"]
         XCTAssert(confirm.waitForExistence(timeout: 10), "Finish… didn't ask.")
         step("finish", of: window)
