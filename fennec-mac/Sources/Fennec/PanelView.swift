@@ -90,7 +90,7 @@ struct PanelView: View {
                     .font(.status).accessibilityAddTraits(.isHeader)
                 if let selected { InfoButton(reason(selected), label: "Why this word is marked") }
                 else if open > 0 { InfoButton(legend, label: "What the marks mean") }
-                if dictation.languageChoices.count > 1 { Spacer(); HeardAs(language: dictation.recording?.language ?? Language.english, choices: dictation.languageChoices, enabled: dictation.phase == .review,
+                if dictation.languageChoices.count > 1 { Spacer(); HeardAs(language: dictation.recording?.language ?? Language.english, choices: dictation.languageChoices, enabled: dictation.phase == .review && dictation.contextRetry != .running,
                                                                     choose: dictation.hearAgain).fixedSize() }
             }
             if let reason = dictation.notHeardAgain { StatusLine(kind: .warning, text: "Couldn’t hear it again: \(reason)") }

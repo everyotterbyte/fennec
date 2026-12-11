@@ -509,6 +509,8 @@ import Testing
     #expect(f.app.phase == .review && f.app.contextRetry == .used)
     try await Task.sleep(for: .milliseconds(500))
     #expect(f.app.text == "Mine.")
+    // Stopped before it was sent, as while it waits for OpenRouter's limit: nothing is stored, and it can be tried again.
+    #expect(f.app.contextRetry == .unused && sql(f.root, "SELECT COUNT(*) FROM consolidations WHERE with_context = 1") == ["1"])
 
     // Quit and the menu's Cancel Dictation cancel the dictation outright, the retry with it.
     f.app.cancel(); f.app.reviewFromHistory(take)

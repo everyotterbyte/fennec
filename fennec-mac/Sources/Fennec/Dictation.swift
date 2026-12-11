@@ -745,8 +745,12 @@ final class Dictation: ObservableObject {
                 guard pipelineID == pipeline, phase == .combining else { return }
                 // Heard again: the recording takes the new language, and the new guess replaces the review as a whole, with no
                 // undo back to the earlier one.
-                if let hearing { try store.setLanguage(take.id, hearing.language); recording?.language = hearing.language; self.hearing = nil; editor?.undoManager?.removeAllActions() }
-                if method != "consensus" { asked = (method, route.map { $0 != "OpenRouter" } ?? false, version, inputs, language) }
+                if let hearing {
+                    try store.setLanguage(take.id, hearing.language); recording?.language = hearing.language; self.hearing = nil; editor?.undoManager?.removeAllActions()
+                    // Try again with context stays used once per dictation; a failure's reason belonged to the earlier review.
+                    heardHere = nil; uncombined = false; if case .failed = contextRetry { contextRetry = .used }
+                }
+                asked = method == "consensus" ? nil : (method, route.map { $0 != "OpenRouter" } ?? false, version, inputs, language)
                 consolidationID = id; combiner = llm; fallback = failure != nil && llm != nil
                 review(result.text, marks: Mark.marks(guess: result.text, transcripts: inputs.map { ($0.model, $0.text ?? "") }, llm: failure == nil ? llm : nil))
                 phase = .review
@@ -854,7 +858,14 @@ final class Dictation: ObservableObject {
         contextTask = Task {
             var result: Inference?, failure: String?
             do { result = try await send(method: asked.method, instructions: instructions, input: input, directKey: directKey, withContext: true) }
-            catch { failure = error.localizedDescription }
+            catch {
+                // Esc while it waited for OpenRouter's limit: nothing was sent, so nothing is stored and it can be tried again.
+                if error is CancellationError {
+                    if recording?.id == take.id, contextToken == token || contextRetry == .used { contextRetry = .unused }
+                    return
+                }
+                failure = error.localizedDescription
+            }
             let id: Int64
             do { id = try store.addConsolidation(recordingID: take.id, inputs: asked.inputs.map(\.id), method: asked.method, version: asked.version, result: result, error: failure, withContext: true) }
             catch { if contextToken == token { contextRetry = .failed(error.localizedDescription) }; return }

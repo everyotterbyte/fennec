@@ -151,6 +151,32 @@ import Testing
     t.f.app.cancel()
 }
 
+@Test @MainActor func tryAgainWithContextFollowsTheReviewHeardAgain() async throws {
+    let t = try LanguageFixture(); defer { t.f.cleanup() }
+    t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
+    let combine: (String, String, String) async throws -> Inference = { _, _, input in Inference(text: input.contains("Bulgarian") ? "Здравей" : "Zdravei", latency: 0.01) }
+    t.f.app.combiningOverride = combine
+    _ = try await t.dictate()
+    t.f.app.context = ScreenContext(app: "Mail")
+    #expect(t.f.app.canTryWithContext && t.f.app.asked?.language == "en")
+    t.f.app.combiningOverride = { _, _, _ in throw FennecError("Offline test") }
+    t.f.app.tryWithContext()
+    try await wait { t.f.app.contextRetry == .failed("Offline test") }
+
+    // Heard again, the earlier failure's reason goes, and the retry stays used for this dictation.
+    t.f.app.combiningOverride = combine
+    t.f.app.hearAgain(as: "bg")
+    try await wait { t.f.app.phase == .review && t.f.app.text == "Здравей" }
+    #expect(t.f.app.contextRetry == .used && t.f.app.asked?.language == "bg")
+
+    // Heard again with Consensus chosen, no LLM made the guess, so nothing is left for the retry to send.
+    t.f.defaults.set("consensus", forKey: DefaultsKey.combining)
+    t.f.app.hearAgain(as: "en")
+    try await wait { t.f.app.phase == .review && t.f.app.recording?.language == "en" }
+    #expect(t.f.app.asked == nil)
+    t.f.app.cancel()
+}
+
 @Test @MainActor func answersOfAStoppedHearingAgainStayOutOfScoresAndSessions() async throws {
     let t = try LanguageFixture(); defer { t.f.cleanup() }
     t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
