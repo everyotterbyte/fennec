@@ -403,7 +403,8 @@ private struct DictationDetail: View {
                 Spacer()
                 Text("Words wrong").font(.meta).foregroundStyle(Palette.secondaryLabel)
             }
-            if let guess = take.guess { heardRow("Fennec’s guess", tag: nil, text: guess, final: final) }
+            // Fennec's guess only when you changed it: pasted as it was, it is the text above.
+            if let guess = take.guess, guess != final { heardRow("Fennec’s guess", tag: nil, text: guess, final: final) }
             ForEach(heard) { transcript in
                 if let text = transcript.text { heardRow(dictation.name(transcript.model), tag: seconds(transcript.latency), text: text, final: final) }
                 else { heardRow(dictation.name(transcript.model), tag: nil, text: nil, final: final, error: transcript.error) }

@@ -556,7 +556,7 @@ its detail side by side.
   player (**Play** Space, a position slider and the time) that plays the
   recording as recorded; **What you said** with **Edit the text** ⌘E;
   **Use this dictation**; **What each model heard**, starting with Fennec's
-  guess, each with its errors marked against the final text and its words
+  guess when the final text differs from it, each with its errors marked against the final text and its words
   wrong; and **What you changed**: the marked words looked at and the readings
   picked. Editing says to play the recording and make the text match it word
   for word, offers **Start from Fennec's guess** ⌘G, and saves with ⌘↩ (a new
