@@ -512,15 +512,17 @@ Is it working, what's next, and how a dictation is made right now.
     starts it and opens Training at its card.
   - **Turn on** an imported model of your voice that isn't on.
   The same suggestion appears in the menu bar menu.
-- **How your dictation is made:** three cards joined by chevrons. 1, "N
-  models listen": the models in use with each one's words wrong (ⓘ: on which
-  dictations) and Yours on the speaker's model, linking to Models. 2, "GPT-6
-  Luna combines". 3, "You check, then paste", with
+- **How your dictation is made:** three cards joined by chevrons, which
+  give their order (no step numbers). "N models listen": the models in use
+  with each one's words wrong (ⓘ: on which dictations) and Yours on the
+  speaker's model, linking to Models. "GPT-6 Luna combines", with what
+  combining costs a minute of dictation once there is a cost, as Models
+  shows it. "You check, then paste", with
   [words you had to fix](#scoring) in the last 30 days in large type (ⓘ: over
   how many dictations, next to the best single model on the same ones),
   linking to Dictations. Paused models and an LLM that can't combine say so.
-- **The loop:** "A model of your voice" (before one exists) or "The next
-  version of your own model", with a bar of speech for training ("0 of 30
+- **The loop:** "A model of your voice" (before one exists) or "Your next
+  model", with a bar of speech for training ("0 of 30
   min", or "New speech since Fennec v1 18 of 32 min") and **Training**,
   which opens [Training](#training). The ⓘ says every pasted dictation starts as For training, a model
   doesn't change by itself, and Fennec says when it is worth training.
