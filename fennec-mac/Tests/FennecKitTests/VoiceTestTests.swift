@@ -354,9 +354,9 @@ import Testing
 @Test @MainActor func aModelPastTheDeadlineHearsNothingWithoutTheTroubleLine() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
-    f.slow = ["bad p1"]; test.deadline = 1
+    f.slow = ["bad p1"]; f.deadlineByHand()
     test.startVoiceTest()
-    try await f.recordAndKeep()
+    try await f.keepPastDeadline(answers: 3)
     try await wait { !test.evaluating && !test.rankingPending && test.standing.phrases == 1 }
     // Bad timed out: its row shows failed and it hears nothing, but nothing is wrong with OpenRouter or the models.
     #expect(test.ranking.timedOut == ["bad"] && test.failed.isEmpty && test.trouble == nil && !test.unreachable)
@@ -367,12 +367,12 @@ import Testing
 @Test @MainActor func aModelThatTimesOutThreeTimesIsDroppedForTheVoiceTest() async throws {
     let f = try SetupFixture(); defer { f.cleanup() }
     let test = steady(f)
-    f.slow = ["bad p1", "bad p2", "bad p3"]; test.deadline = 1
+    f.slow = ["bad p1", "bad p2", "bad p3"]; f.deadlineByHand()
     test.startVoiceTest()
-    for _ in 0..<2 { try await f.recordAndKeep() }
+    for phrase in 0..<2 { try await f.keepPastDeadline(answers: phrase * 4 + 3) }
     try await wait { !test.evaluating && !test.rankingPending && test.standing.phrases == 2 }
     #expect(test.dropped.isEmpty && test.standing.order.contains("bad"))
-    try await f.recordAndKeep()
+    try await f.keepPastDeadline(answers: 11)
     try await wait { !test.evaluating && !test.rankingPending && test.standing.phrases == 3 }
     // The third timeout drops it: it leaves the ranking and the choice, and its answers stay.
     #expect(test.dropped == ["bad"] && !test.standing.order.contains("bad"))
@@ -382,6 +382,7 @@ import Testing
     // Undo takes a timeout away from the kept takes, but the model stays dropped; kept again, the phrase isn't sent to it.
     test.undo()
     #expect(test.dropped == ["bad"])
+    f.expired = false
     test.keep(); test.evaluate(retry: true)
     try await wait { !test.evaluating }
     #expect(f.attempts["bad"] == 3)
@@ -425,10 +426,13 @@ import Testing
     // Phrase 2 and part of phrase 3 are in flight; Try again's request for bad on phrase 1 waits behind phrase 3's.
     f.held = true; f.failing = []
     try await f.recordAndKeep(); try await f.recordAndKeep()
-    try await wait { f.attempts.values.reduce(0, +) == 10 }
+    try await wait { await f.app.openRouter.waitingCount == 2 && f.attempts.values.reduce(0, +) == 10 }
     test.evaluate(retry: true)
     // A plain pass, whose plan leaves out phrase 1 (its only request failed), keeps that order.
     test.evaluate()
+    try await wait { await f.app.openRouter.waitingCount == 3 }
+    // A place at a time: requests let go together reach the model in any order.
+    for sent in 11...13 { f.passes += 1; try await wait { f.sent.count == sent } }
     f.held = false
     try await wait { !test.evaluating }
     #expect(f.sent.last == "bad p1" && f.sent.suffix(3).filter { $0.hasSuffix("p3") }.count == 2)

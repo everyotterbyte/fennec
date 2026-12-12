@@ -119,7 +119,7 @@ final class Dictation: ObservableObject {
     weak var captureOwner: VoiceTest?
     var combiningOverride: ((String, String, String) async throws -> Inference)?
     /// Every OpenRouter request that costs money: speech and combining.
-    let openRouter = OpenRouterLimit()
+    var openRouter = OpenRouterLimit()
     /// Recordings in a backfill's batches at once.
     private static let backfillTakes = 6
     /// The dictation's cloud batch and combining, which Esc cancels.

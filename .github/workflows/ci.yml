@@ -44,7 +44,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: brew install swiftlint
       - run: swiftlint lint --strict --quiet
-      - run: swift test
+      # One at a time: side by side, the runner's few cores make every test hundreds of times slower, and the waits run out.
+      - run: swift test --no-parallel
       - run: FENNEC_SIGN_IDENTITY=- sh build.sh
 
   trainer:

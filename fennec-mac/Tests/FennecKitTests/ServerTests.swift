@@ -8,7 +8,7 @@ import Testing
 /// answered in memory.
 private final class FakeServer: URLProtocol, @unchecked Sendable {
     final class State: @unchecked Sendable {
-        let lock = NSLock()
+        let lock = NSLock(), id = UUID().uuidString
         var session: [String: Any]?
         var manifest: [String: Any]?
         var stored: [String: Data] = [:]
@@ -42,15 +42,21 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
         func with<T>(_ work: (State) -> T) -> T { lock.lock(); defer { lock.unlock() }; return work(self) }
     }
     nonisolated(unsafe) static var state = State()
-    static func reset() -> State { let fresh = State(); state = fresh; return fresh }
-    static var configuration: URLSessionConfiguration { let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeServer.self]; return c }
+    /// Every test's server by its ID, which its sessions send: a request an earlier test left running lands in its own
+    /// server, not in the next test's.
+    private static let states = NSLock(), header = "X-Fake-Server"
+    nonisolated(unsafe) private static var byID: [String: State] = [:]
+    static func reset() -> State { let fresh = State(); states.withLock { byID[fresh.id] = fresh; state = fresh }; return fresh }
+    static var configuration: URLSessionConfiguration {
+        let c = URLSessionConfiguration.ephemeral; c.protocolClasses = [FakeServer.self]; c.httpAdditionalHeaders = [header: states.withLock { state.id }]; return c
+    }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
         let url = request.url!, method = request.httpMethod ?? "GET", body = request.httpBody ?? request.httpBodyStream.map(Self.read) ?? Data()
-        let state = Self.state
+        let state = Self.states.withLock { request.value(forHTTPHeaderField: Self.header).flatMap { Self.byID[$0] } ?? Self.state }
         let reply: (Int, Data, [String: String])? = state.with { s in
             s.requests.append("\(method) \(url.path)"); s.hosts.append("\(url.host() ?? ""):\(url.port ?? 0)")
             if s.offline { return nil }
@@ -186,6 +192,8 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         train.openURL = { _ in }
     }
     override func cleanup() { UserDefaults.standard.removePersistentDomain(forName: suite); super.cleanup() }
+    /// What a wait for a model's download says when it times out.
+    var stuck: String { "Trouble: \(train.trouble ?? "none"); models: \(train.modelErrors); last requests: \(FakeServer.state.with { $0.requests.suffix(6) })" }
 }
 
 @Suite(.serialized) struct ServerTests {
@@ -281,8 +289,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(server.with { $0.arrived } == [take.id])
         server.with { $0.requests = [] }
         try await client().upload(built.uploads[0], file: file, uploads: URLSession(configuration: FakeServer.configuration))
-        // Only this take's: a request another test left running can land in the shared server meanwhile.
-        #expect(server.with { $0.requests.filter { $0.contains(take.id) } } == ["POST /api/v1/session/takes/\(take.id)/upload"])
+        #expect(server.with { $0.requests } == ["POST /api/v1/session/takes/\(take.id)/upload"])
     }
 
     @Test @MainActor func aWebFixAppliesAndWinsOverAnEditInFennecWhichStaysAsAnEarlierText() throws {
@@ -430,7 +437,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         #expect(model.baseWER == 0.112 && model.adapterWER == 0.061 && model.bytes == 50_000)
         data.train.choose(model)
         // The server hears the confirmation before Fennec notes it.
-        try await wait { data.train.isImported(model) && server.with { $0.modelsConfirmed } == ["mod_1"] && (try? data.store.collectedModel("mod_1"))??.confirmed == true }
+        try await wait(data.stuck) { data.train.isImported(model) && server.with { $0.modelsConfirmed } == ["mod_1"] && (try? data.store.collectedModel("mod_1"))??.confirmed == true }
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
         #expect(own.name == "physio-v1" && !data.app.models.enabled.contains(own.id))
         let collected = try #require(try data.store.collectedModel("mod_1"))
@@ -461,7 +468,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         }
         await data.train.refresh()
         data.train.choose(try #require(data.train.models.first))
-        try await wait { server.with { $0.modelsConfirmed } == ["mod_1"] }
+        try await wait(data.stuck) { server.with { $0.modelsConfirmed } == ["mod_1"] }
         #expect(Set(data.app.models.packages.map(\.0.name)) == ["physio-v1", "physio-v1 (2)"])
     }
 
@@ -494,7 +501,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         let listed = try #require(data.train.models.first)
         #expect(listed.heldoutTakes == nil)
         data.train.choose(listed)
-        try await wait { data.train.isImported(listed) }
+        try await wait(data.stuck) { data.train.isImported(listed) }
         try await Task.sleep(for: .milliseconds(100))
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
         #expect(try data.store.heldoutTakes().isEmpty && heard.isEmpty && server.with { $0.modelsConfirmed }.isEmpty)
@@ -536,7 +543,7 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         item["heldout_takes"] = [held.id]
         server.with { $0.models = [item] }
         data.train.choose(listed)
-        try await wait { server.with { $0.modelsConfirmed } == ["mod_2"] }
+        try await wait(data.stuck) { server.with { $0.modelsConfirmed } == ["mod_2"] }
         let own = try #require(data.app.models.catalog.first { $0.isOwn })
         #expect(try data.store.heldoutTakes() == [own.id: [held.id]])
         try await wait { (try? data.store.hasResult(held.id, model: own.id, succeeded: true)) == true }
@@ -1102,12 +1109,12 @@ private func client() -> ServerClient { ServerClient(base: base, key: "fk_test",
         // The server can't be reached when Fennec notes it: it isn't marked confirmed, and the next refresh confirms it.
         server.with { $0.offline = true }
         data.train.choose(try #require(data.train.models.first))
-        try await wait { (try? data.store.collectedModel("mod_1"))?.imported == true }
+        try await wait(data.stuck) { (try? data.store.collectedModel("mod_1"))?.imported == true }
         try await Task.sleep(for: .milliseconds(200))
         #expect(try data.store.collectedModel("mod_1").map { $0.imported && !$0.confirmed } == true)
         server.with { $0.offline = false }
         await data.train.refresh()
-        try await wait { server.with { $0.modelsConfirmed } == ["mod_1"] }
+        try await wait(data.stuck) { server.with { $0.modelsConfirmed } == ["mod_1"] }
         #expect(try data.store.collectedModel("mod_1")?.confirmed == true && data.train.modelErrors.isEmpty)
         #expect(server.with { $0.requests }.allSatisfy { !$0.contains("/download") } && data.app.models.packages.count == 1)
     }

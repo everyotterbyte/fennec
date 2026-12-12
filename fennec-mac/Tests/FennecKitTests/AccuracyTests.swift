@@ -93,9 +93,7 @@ private extension DataFixture {
     try await wait { gate.waiting.count == 6 }
     let (take, _) = try f.take(); f.app.reviewFromHistory(take)
     // Only once the dictation's two wait too, behind Tune's 18; a fixed pause raced a slow runner.
-    let end = ContinuousClock.now + .seconds(30)
-    while await f.app.openRouter.waitingCount < 20, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(10)) }
-    #expect(await f.app.openRouter.waitingCount == 20)
+    try await wait { await f.app.openRouter.waitingCount == 20 }
     gate.open()
     try await wait { f.app.phase == .review }
     #expect(Array(sent.prefix(8)) == Array(repeating: "tune", count: 6) + ["dictation", "dictation"])

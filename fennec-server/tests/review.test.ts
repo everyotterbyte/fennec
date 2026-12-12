@@ -112,14 +112,18 @@ test("search finds text, case folded, within the filters", async () => {
 test("search reads a large session a page at a time and stops at 200", async () => {
   const { t } = setup();
   const a = await user(t, "a");
-  await a.call("POST", "/session", await manifest(2500));
+  // Just over one page of 1,000, with more than 200 takes that hold "text 1".
+  await a.call("POST", "/session", await manifest(1100));
   const r = await t.action(api.web.search, { token: a.token, text: "TEXT 1", filter: "all" });
   expect(r.ids).toHaveLength(200);
   expect(r.more).toBe(true);
-  const few = await t.action(api.web.search, { token: a.token, text: "text 2499", filter: "all" });
-  expect(few).toMatchObject({ more: false });
-  expect((await t.query(api.web.rows, { token: a.token, ids: few.ids })).map((x) => x.appId)).toEqual(["take-2499"]);
-}, 30_000); // 2,500 takes take longer than the default 5 seconds on a CI runner
+  // The first take and the last are on different pages: both are found.
+  for (const i of [0, 1099]) {
+    const few = await t.action(api.web.search, { token: a.token, text: `text ${i}`, filter: "all" });
+    expect(few).toMatchObject({ more: false });
+    expect((await t.query(api.web.rows, { token: a.token, ids: few.ids })).map((x) => x.appId)).toEqual([`take-${i}`]);
+  }
+}, 30_000); // half a second at a desk, several times that on a busy CI runner
 
 test("one take: what each model heard with words wrong, and the disputed words to mark", async () => {
   const { t } = setup();

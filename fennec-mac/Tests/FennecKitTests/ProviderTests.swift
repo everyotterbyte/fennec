@@ -361,7 +361,7 @@ private func code(_ result: Result<Inference, any Error>?) -> Int? { if case .fa
 
 @Test func aServerErrorIsSentTwiceMoreByTheLimit() async throws {
     let tries = Budget(99)
-    let all = await answers(Fanout.run(try speech(1), through: OpenRouterLimit()) { model in
+    let all = await answers(Fanout.run(try speech(1), through: OpenRouterLimit(sleep: { _ in })) { model in
         if await tries.note(model) < 3 { throw ProviderStatus(code: 503) }
         return Inference(text: "words", latency: 0.01)
     })
