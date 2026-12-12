@@ -49,7 +49,11 @@ jobs:
       - run: brew install swiftlint
       - run: swiftlint lint --strict --quiet
       # One at a time: side by side, the runner's few cores make every test hundreds of times slower, and the waits run out.
-      - run: for i in 1 2 3 4 5; do swift test --no-parallel 2>&1 | grep -E "✘|Test run with" ; [ "${PIPESTATUS[0]}" = 0 ] || exit 1; done
+      - run: |
+          for i in 1 2 3 4 5; do
+            swift test --no-parallel > run.log 2>&1 || { grep -E "✘" run.log; tail -40 run.log; exit 1; }
+            grep "Test run with" run.log
+          done
 
   trainer:
     name: fennec-trainer
