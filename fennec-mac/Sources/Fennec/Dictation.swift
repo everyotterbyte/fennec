@@ -32,7 +32,8 @@ final class Dictation: ObservableObject {
     /// The active session on Fennec server, for Home's suggestions (Train sets it).
     @Published var serverSession = Suggestions.Session() { didSet { if serverSession != oldValue { updateSuggestions() } } }
     var busy: Bool { !inFlight.isEmpty }
-    @Published private(set) var backfilling = false { didSet { if oldValue, !backfilling { idleSince = Date() } } }
+    /// A batch of past dictations, or Tune's requests, is out.
+    @Published var backfilling = false { didSet { if oldValue, !backfilling { idleSince = Date() } } }
     /// The speaker's own model being run on its held-out dictations, and how far it got.
     @Published private(set) var comparing: (model: String, done: Int, of: Int)?
     private var comparison: Task<Void, Never>?
@@ -252,6 +253,13 @@ final class Dictation: ObservableObject {
         return []
     }
     /// A model a tune recommends can come on: still in the catalog, one the key can use, and ready.
+    /// Run again (spec › Run a tune again): a new tune on what `tune` compared, with its models the key can still use.
+    func rerunTune(_ tune: TuneRecord) -> TuneRecord? {
+        let models = tune.models.filter(canRun)
+        guard !models.isEmpty, let id = try? store.rerunTune(tune, models: models) else { return nil }
+        refreshTunes()
+        return tunes.first { $0.id == id }
+    }
     func canRun(_ id: String) -> Bool { Setup.speechModels(models.catalog, defaults: defaults).contains { $0.id == id && models.isReady($0) } }
     /// Each model's price per minute now, for a tune's stored Results.
     func prices(_ ids: [String]) -> [String: Double] {
@@ -297,15 +305,16 @@ final class Dictation: ObservableObject {
         var modelCount: Int { Set(jobs.flatMap { $0.models.map(\.id) }).count }
         var minutes: Int { max(1, Int((Double(count) * 2 / 6 / 60).rounded(.up))) }
     }
-    /// Cloud models only. Without `retry`, failed results are skipped like successes.
+    /// Cloud models only. Without `retry`, failed results are skipped like successes. `after`: only answers after this
+    /// one count, as for a tune run again.
     func backfillPlan(set: String, selected: Set<String>, retry: Bool = true) throws -> BatchPlan {
         try backfillPlan(store.testRecordings(sets: [set]), selected: selected, retry: retry)
     }
-    func backfillPlan(_ takes: [Recording], selected: Set<String>, retry: Bool = true) throws -> BatchPlan {
+    func backfillPlan(_ takes: [Recording], selected: Set<String>, retry: Bool = true, after: Int64? = nil) throws -> BatchPlan {
         let chosen = models.catalog.filter { selected.contains($0.id) && $0.isCloud }
         guard !selected.isEmpty, chosen.count == selected.count else { throw FennecError("Choose cloud models to backfill.") }
         guard chosen.allSatisfy({ models.isReady($0) }) else { throw FennecError("Add your OpenRouter key in Settings first.") }
-        let done = try store.resulted(takes.map(\.id), succeeded: retry)
+        let done = try store.resulted(takes.map(\.id), succeeded: retry, after: after)
         var jobs: [BatchPlan.Job] = []
         for take in takes {
             let missing = chosen.filter { done[take.id]?.contains($0.id) != true }
@@ -489,9 +498,11 @@ final class Dictation: ObservableObject {
         if case .failure(let error) = answer {
             failure = error
             // A network failure (after the request's retries), a rejected key or no credit is OpenRouter, not the model:
-            // the voice test and Tune wait for Try again. A model past the deadline is the model's.
+            // the voice test and Tune wait for Try again. A model past the deadline, or whose request timed out while
+            // the others answered, is the model's; every model timing out is still OpenRouter (`LiveRanking`).
             if !live {
-                unreachable = error is URLError; timedOut = error is TimedOut
+                timedOut = error is TimedOut || (error as? URLError)?.code == .timedOut
+                unreachable = error is URLError && !timedOut
                 switch Self.cause(error) { case .keyRejected: key = .rejected; unreachable = true; case .noCredit: key = .noCredit; unreachable = true; default: break }
             }
         }

@@ -3,20 +3,21 @@ import SQLite3
 
 extension Store {
     /// Per take, the models that answered or failed on its latest processed audio; with `succeeded`, only an answer counts.
-    public func resulted(_ ids: [String], succeeded: Bool) throws -> [String: Set<String>] {
-        try latestResults(ids).mapValues { Set($0.filter { !succeeded || $0.status == .ok }.map(\.model)) }
+    /// `after`: only answers after this one count, as for a tune run again (`TuneRecord.answersAfter`).
+    public func resulted(_ ids: [String], succeeded: Bool, after: Int64? = nil) throws -> [String: Set<String>] {
+        try latestResults(ids, after: after).mapValues { Set($0.filter { !succeeded || $0.status == .ok }.map(\.model)) }
     }
     /// Whether `model` answered or failed on the take's latest processed audio; with `succeeded`, only an answer counts.
     public func hasResult(_ id: String, model: String, succeeded: Bool) throws -> Bool { try resulted([id], succeeded: succeeded)[id]?.contains(model) == true }
     /// Per take, each model's results on its latest processed audio asked in the take's language, newest first; the text
     /// only of an answer.
-    private func latestResults(_ ids: [String]) throws -> [String: [(model: String, text: String?, latency: Double, status: Transcript.Status?)]] {
+    private func latestResults(_ ids: [String], after: Int64? = nil) throws -> [String: [(model: String, text: String?, latency: Double, status: Transcript.Status?)]] {
         Dictionary(grouping: try query("""
             SELECT t.recording_id, t.model_id, CASE WHEN t.status = 'ok' THEN t.text END, t.latency, t.status FROM transcriptions t
             JOIN (SELECT recording_id, MAX(id) AS id FROM processed_audio WHERE recording_id IN (SELECT value FROM json_each(?)) GROUP BY recording_id) p
             ON t.recording_id = p.recording_id AND t.processed_audio_id = p.id
-            JOIN recordings r ON r.id = t.recording_id AND r.language = t.language ORDER BY t.id DESC
-            """, [try Self.each(ids)]) { (take: Self.string($0, 0), result: (model: Self.string($0, 1), text: Self.optionalString($0, 2), latency: sqlite3_column_double($0, 3), status: Transcript.Status(rawValue: Self.string($0, 4)))) },
+            JOIN recordings r ON r.id = t.recording_id AND r.language = t.language WHERE t.id > ? ORDER BY t.id DESC
+            """, [try Self.each(ids), .integer(after ?? 0)]) { (take: Self.string($0, 0), result: (model: Self.string($0, 1), text: Self.optionalString($0, 2), latency: sqlite3_column_double($0, 3), status: Transcript.Status(rawValue: Self.string($0, 4)))) },
                    by: \.take).mapValues { $0.map(\.result) }
     }
 
@@ -120,8 +121,9 @@ extension Store {
     }
 
     /// What every request on a set's takes has cost, as the providers billed it.
-    public func cost(set: String) throws -> Double {
-        try query("SELECT COALESCE(SUM(t.cost), 0) FROM transcriptions t JOIN accuracy_items a ON a.recording_id = t.recording_id WHERE a.set_id = ?", [.text(set)]) { sqlite3_column_double($0, 0) }.first ?? 0
+    /// `after`: only the requests after this answer, as for a tune run again.
+    public func cost(set: String, after: Int64? = nil) throws -> Double {
+        try query("SELECT COALESCE(SUM(t.cost), 0) FROM transcriptions t JOIN accuracy_items a ON a.recording_id = t.recording_id WHERE a.set_id = ? AND t.id > ?", [.text(set), .integer(after ?? 0)]) { sqlite3_column_double($0, 0) }.first ?? 0
     }
 
     /// Phrase ID → kept take for a test set recorded in Fennec.
@@ -135,9 +137,10 @@ extension Store {
 
     /// Every model's latest result on each take's latest processed audio. A later
     /// failure does not hide an earlier success.
-    public func testResults(set: String) throws -> [TestResults.Take] { try testResults(testRecordings(sets: [set])) }
-    public func testResults(_ takes: [Recording]) throws -> [TestResults.Take] {
-        let latest = try latestResults(takes.map(\.id))
+    /// `after`: only answers after this one count, as for a tune run again.
+    public func testResults(set: String, after: Int64? = nil) throws -> [TestResults.Take] { try testResults(testRecordings(sets: [set]), after: after) }
+    public func testResults(_ takes: [Recording], after: Int64? = nil) throws -> [TestResults.Take] {
+        let latest = try latestResults(takes.map(\.id), after: after)
         return takes.map { take in
             var results: [String: TestResults.Result] = [:]
             for (model, text, latency, status) in latest[take.id] ?? [] {

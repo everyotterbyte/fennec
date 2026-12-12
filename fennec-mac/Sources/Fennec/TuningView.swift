@@ -45,7 +45,7 @@ func tuneTitle(_ tune: TuneRecord) -> String {
 }
 
 /// One tune (spec › Tuning): what it is, how far it got, its recommendation in short and its state; the models it
-/// compared and the recommendation's names are in its Results and its ⓘ.
+/// compared and the recommendation's names are in its Results and its ⓘ. A finished one can be run again.
 private struct TuneCard: View {
     @ObservedObject var dictation: Dictation
     let tune: TuneRecord
@@ -58,12 +58,15 @@ private struct TuneCard: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Text(tuneTitle(tune)).font(.cardTitle).lineLimit(2).accessibilityAddTraits(.isHeader)
             Text(day(tune.startedAt) + " · " + progress).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
-            if tune.finished { recommendation }
+            if tune.finished {
+                recommendation
+                Text(state).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
+            }
             Spacer(minLength: Spacing.s)
             HStack(spacing: Spacing.s) {
                 if tune.finished {
-                    Text(state).font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel)
                     Spacer()
+                    Button("Run again") { Navigate.to(.rerunTune(tune.id)) }.buttonStyle(FennecButtonStyle()).disabled(gone)
                     if offersUse { Button("Use these models…") { Navigate.to(.tuneResults(tune.id)) }.buttonStyle(FennecButtonStyle(.primary)) }
                 } else {
                     Spacer()

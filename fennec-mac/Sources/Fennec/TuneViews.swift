@@ -8,7 +8,7 @@ struct TuneView: View {
     @ObservedObject var dictation: Dictation
     var body: some View {
         switch tune.screen {
-        case .start where !tune.resumed && tune.usable.count < VoiceRanking.minimum: TuneFew(tune: tune)
+        case .start where !tune.resumed && tune.again == nil && tune.usable.count < VoiceRanking.minimum: TuneFew(tune: tune)
         case .start: TuneStart(tune: tune, dictation: dictation)
         case .models: TuneModels(tune: tune)
         case .comparing: TuneComparing(tune: tune, dictation: dictation)
@@ -18,12 +18,16 @@ struct TuneView: View {
 }
 
 /// "Up to about $X" for what is left of a Tune of 50, with its ⓘ.
-private func costLine(_ plan: Dictation.BatchPlan?, more: Bool) -> some View {
+private func costLine(_ plan: Dictation.BatchPlan?, more: Bool, again: Bool = false) -> some View {
     HStack(spacing: Spacing.s) {
         Text("Up to about ") + Text(dollars(plan?.durationCost ?? 0)).bold().monospacedDigit() + Text("\(more ? " more" : "") · sent through OpenRouter")
         InfoButton(label: "About the cost") {
-            Text("The most a Tune of \(Tune.maximum) dictations could cost. Most stop much sooner.")
-            Text("A model isn’t paid for again on a dictation it has already heard. Models priced by the token can add a little.")
+            if again {
+                Text("Every model is paid for again on each dictation. Models priced by the token can add a little.")
+            } else {
+                Text("The most a Tune of \(Tune.maximum) dictations could cost. Most stop much sooner.")
+                Text("A model isn’t paid for again on a dictation it has already heard. Models priced by the token can add a little.")
+            }
             Text("Your audio goes through OpenRouter to each model’s lab.")
         }
     }.font(.system(size: 15))
@@ -35,21 +39,22 @@ private struct TuneStart: View {
     @ObservedObject var tune: Tune
     @ObservedObject var dictation: Dictation
     var body: some View {
-        let resumed = tune.resumed, ok = KeyStatus.works(dictation.key), count = tune.chosen.count
-        WizardWindow(steps: Tune.steps, current: 0, title: resumed ? "Continue tuning" : "Tune your models", aside: resumed ? "\(tune.compared.count) compared" : nil,
+        let resumed = tune.resumed, again = tune.again != nil, ok = KeyStatus.works(dictation.key), count = tune.chosen.count
+        WizardWindow(steps: Tune.steps, current: 0, title: resumed ? "Continue tuning" : again ? "Run the tune again" : "Tune your models",
+                     aside: resumed ? "\(tune.compared.count) compared" : again ? "\(tune.total) dictations" : nil,
                      back: "Cancel", onBack: tune.close,
                      primary: ok ? (resumed ? "Continue" : "Start") : KeyStatus.fixTitle(dictation.key),
                      primaryDisabled: dictation.key == nil || ok && count == 0,
-                     extra: resumed ? nil : AnyView(keyButton("Choose the models to compare…", "⌘K", shortcut: KeyboardShortcut("k", modifiers: .command)) { tune.screen = .models }),
+                     extra: resumed || again ? nil : AnyView(keyButton("Choose the models to compare…", "⌘K", shortcut: KeyboardShortcut("k", modifiers: .command)) { tune.screen = .models }),
                      ruby: true, onPrimary: next) {
             VStack(alignment: .leading, spacing: 0) {
                 if resumed {
                     RankingSoFar(enough: RecordedEnough(standing: tune.standing, label: "Compared enough?", noun: "dictations"), names: tune.standing.top.map(tune.dictation.name), topHelp: Tune.topHelp)
-                } else { points }
+                } else if again { againPoints } else { points }
                 Group {
-                    if ok { costLine(tune.estimate, more: resumed) } else { KeyStatus(key: dictation.key) }
+                    if ok { costLine(tune.estimate, more: resumed, again: again) } else { KeyStatus(key: dictation.key) }
                 }.frame(minHeight: 44, alignment: .topLeading)
-                if !resumed, count < tune.models.count { Text("Comparing \(count) models").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
+                if !resumed, !again, count < tune.models.count { Text("Comparing \(count) models").font(.system(size: 13)).foregroundStyle(Palette.secondaryLabel) }
             }
         }.onAppear(perform: tune.load)
     }
@@ -65,6 +70,14 @@ private struct TuneStart: View {
                     Text("Pause, or close the window, and Fennec keeps every answer.")
                 }.padding(.top, 4)
             }
+        }.padding(.top, Spacing.s).padding(.bottom, Spacing.xl)
+    }
+    /// Run again: the same dictations and models, every model asked again.
+    private var againPoints: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            WizardPoint(number: 1, text: "Fennec sends the same dictations to the same models again")
+            WizardPoint(number: 2, text: "Every model is asked again, and ranked only on its new answers")
+            WizardPoint(number: 3, text: "It goes through every one of them")
         }.padding(.top, Spacing.s).padding(.bottom, Spacing.xl)
     }
     private func next() { if KeyStatus.works(dictation.key) { tune.start() } else { KeyStatus.fix(dictation) } }
@@ -158,6 +171,8 @@ private struct TuneComparing: View {
                         RubyPortrait(seated: true, state: tune.stopped == nil ? .waiting : .listening).frame(width: 72, height: 72).accessibilityHidden(true)
                         state
                     }.frame(height: 72).padding(.top, Spacing.l)
+                    // The dictations out, a pill each, as the voice test's phrases; its height is kept.
+                    ScoringQueue(queue: tune.ranking.queue, noun: "dictation").frame(height: 18, alignment: .leading).padding(.top, Spacing.m)
                     // Try again on ⌘R too, while it is the default button.
                     if trouble != nil, trouble != .rejected { Button("Try again", action: tune.tryAgain).keyboardShortcut("r", modifiers: .command).hidden().frame(width: 0, height: 0) }
                     Spacer()
@@ -211,7 +226,7 @@ private struct TuneComparing: View {
         } else if tune.waiting {
             HStack(spacing: Spacing.s) { Glyph(kind: .waiting); Text("Waiting while you dictate").font(.system(size: 15, weight: .semibold)) }.accessibilityElement(children: .combine)
         } else if !tune.compared.isEmpty {
-            HStack(spacing: Spacing.s) { Glyph(kind: .running); Text("Comparing this dictation").font(.system(size: 15, weight: .semibold)) }.accessibilityElement(children: .combine)
+            HStack(spacing: Spacing.s) { Glyph(kind: .running); Text("Comparing your dictations").font(.system(size: 15, weight: .semibold)) }.accessibilityElement(children: .combine)
         }
     }
 }
@@ -253,7 +268,7 @@ private struct TuneResults: View {
                         StatusLine(kind: .failed, text: "\(ListFormatter.localizedString(byJoining: gaveUp.models.map(dictation.name))) didn’t answer dictation \(gaveUp.number).")
                         InfoButton("Counts as hearing nothing on dictation \(gaveUp.number) until it answers.")
                         Spacer()
-                        keyButton("Try again", "⌘R", shortcut: KeyboardShortcut("r", modifiers: .command), action: tune.tryAgain).disabled(dictation.backfilling)
+                        keyButton("Try again", "⌘R", shortcut: KeyboardShortcut("r", modifiers: .command), action: tune.tryAgain)
                     }
                 }
                 if !message.isEmpty { StatusLine(kind: .warning, text: message) }

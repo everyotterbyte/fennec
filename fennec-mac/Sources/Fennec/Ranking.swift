@@ -52,7 +52,7 @@ struct RankingSoFar: View {
 
 /// The live ranking: Recorded enough?, every speech model the key can use with the top 4 first, and the footer.
 struct RankingPanel: View {
-    static let topHelp = ["Fennec picks the models that hear the most words between them, not the four best on their own: models that make the same mistakes add nothing. So a model with a lower score can be in the top 4."]
+    static let topHelp = ["The top 4 are the models that heard the most words right, one from each lab: a model from a lab already in the top 4 makes way for the next best."]
     @ObservedObject var ranking: LiveRanking
     @ObservedObject var dictation: Dictation
     var enough = "Recorded enough?"
@@ -346,6 +346,7 @@ final class LiveRanking: ObservableObject {
     /// Ranks `models` on `takes`, oldest first, never two versions of one model in the top 4; `ranked` runs once the new standings are in.
     func refresh(_ takes: [TestResults.Take], models catalog: [Model], ranked done: @escaping () -> Void = {}) {
         let models = catalog.map(\.id), families = Dictionary(uniqueKeysWithValues: catalog.compactMap { m in m.family.map { (m.id, $0) } }), ids = Set(models)
+        let labs = Dictionary(uniqueKeysWithValues: catalog.compactMap { m in m.lab.map { (m.id, $0) } })
         // An answer counts once it is a transcript, a timeout or a failure for good; a network failure leaves the model
         // pending for Try again, and so does every model timing out, which is OpenRouter, not the models.
         var scored: [VoiceRanking.Phrase] = [], waiting = Set<String>()
@@ -374,7 +375,7 @@ final class LiveRanking: ObservableObject {
         let earlier = standings, earlierPhrases = ranked, scoredIDs = Set(fills.filter(\.scored).map(\.id))
         task?.cancel()
         task = Task {
-            let result = await Self.rank(scored, models: models, families: families, earlier: earlier, earlierPhrases: earlierPhrases)
+            let result = await Self.rank(scored, models: models, families: families, labs: labs, earlier: earlier, earlierPhrases: earlierPhrases)
             guard !Task.isCancelled else { return }
             standings = result; ranked = scored; rankedIDs = scoredIDs; task = nil
             updateQueue()
@@ -386,7 +387,7 @@ final class LiveRanking: ObservableObject {
         if new != queue { queue = new }
     }
     /// 400 resamples per take run off the main thread.
-    @concurrent private nonisolated static func rank(_ phrases: [VoiceRanking.Phrase], models: [String], families: [String: String], earlier: [VoiceRanking.Standing], earlierPhrases: [VoiceRanking.Phrase]) async -> [VoiceRanking.Standing] {
-        VoiceRanking.standings(phrases, models: models, families: families, earlier: earlier, earlierPhrases: earlierPhrases)
+    @concurrent private nonisolated static func rank(_ phrases: [VoiceRanking.Phrase], models: [String], families: [String: String], labs: [String: String], earlier: [VoiceRanking.Standing], earlierPhrases: [VoiceRanking.Phrase]) async -> [VoiceRanking.Standing] {
+        VoiceRanking.standings(phrases, models: models, families: families, labs: labs, earlier: earlier, earlierPhrases: earlierPhrases)
     }
 }

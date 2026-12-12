@@ -55,6 +55,10 @@ final class VoiceTest: ObservableObject {
     private(set) var tuneID: String?
     /// Record new takes made this set: its tune says so.
     private var freshSet = false
+    /// Run again: the tune that runs its set's kept takes again on its models, and the newest answer when it started.
+    private var rerun: (id: String, models: Set<String>, after: Int64?)?
+    /// Only answers after this one count while the tune is one run again, so every model is asked again.
+    private var after: Int64? { rerun?.id == tuneID ? rerun?.after : nil }
     /// A tune with a voice test (not Setup's): Results open by themselves once the earlier takes settle the top 4, before
     /// a new phrase is recorded, or once every phrase is kept and ranked.
     var opensResults = false
@@ -127,7 +131,7 @@ final class VoiceTest: ObservableObject {
         // A set made with other phrases (an older bundled test set) is kept; a new one starts. Order doesn't count.
         if !training, tune == nil, language == Language.english, let id = defaults.string(forKey: DefaultsKey.onboardingTestSet),
            try dictation.store.recordedSetPhrases(id)?.sorted(by: { $0.id < $1.id }) == phrases.sorted(by: { $0.id < $1.id }) { setID = id }
-        if let tune { tuneID = tune.finished ? nil : tune.id }
+        if let tune { tuneID = tune.finished ? nil : tune.id; if tune.rerunOf != nil { rerun = (tune.id, Set(tune.models), tune.answersAfter) } }
         else if !training, let setID { tuneID = (try? dictation.store.tunes())?.first { !$0.finished && $0.set == setID }?.id }
         reload()
         rankingObservation = ranking.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
@@ -479,7 +483,7 @@ final class VoiceTest: ObservableObject {
         if retry { audioError = nil }
         let cloud = Set(rankingModels.map(\.id)).subtracting(dropped)
         guard !cloud.isEmpty, let takes = try? dictation.store.testRecordings(sets: [setID]),
-              let plan = try? dictation.backfillPlan(takes, selected: cloud, retry: retry) else { return }
+              let plan = try? dictation.backfillPlan(takes, selected: cloud, retry: retry, after: after) else { return }
         let jobs = plan.jobs.map { job in (job.take, job.models.filter { !inFlight.contains("\(job.take.id) \($0.id)") && wanted(job.take, $0) }) }.filter { !$0.1.isEmpty }
         guard !jobs.isEmpty else { return }
         // A key problem is asked again with new requests; a 402 or 401 sets it back.
@@ -519,7 +523,7 @@ final class VoiceTest: ObservableObject {
     /// A timeout counts on a take another model answered, so OpenRouter being slow for everyone drops no one. The third
     /// drops the model, for the rest of this voice test, but never the last model left.
     private func countTimeouts(_ take: Recording) {
-        guard let results = try? dictation.store.testResults([take]).first?.results, results.values.contains(where: { $0.text != nil }) else { return }
+        guard let results = try? dictation.store.testResults([take], after: after).first?.results, results.values.contains(where: { $0.text != nil }) else { return }
         for (model, result) in results where result.timedOut { timeouts[model, default: []].insert(take.id) }
         for model in rankingModels.map(\.id) where !dropped.contains(model) && timeouts[model, default: []].count >= 3 {
             guard rankingModels.count - dropped.count > 1 else { break }
@@ -539,11 +543,12 @@ final class VoiceTest: ObservableObject {
     var queue: [LiveRanking.Pending] { ranking.queue }
     /// The cloud models the key can use that hear the test's language.
     var rankingModels: [Model] {
-        speechModels().filter { dictation.models.isReady($0) && $0.hears(language, speaker: languages) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let only = rerun?.id == tuneID ? rerun?.models : nil
+        return speechModels().filter { dictation.models.isReady($0) && $0.hears(language, speaker: languages) && only?.contains($0.id) != false }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     func refreshResults() {
-        spent = (setID.flatMap { try? dictation.store.cost(set: $0) }) ?? 0
-        ranking.refresh(Array(((setID.flatMap { try? dictation.store.testResults(set: $0) }) ?? []).reversed()), models: rankingModels.filter { !dropped.contains($0.id) }) { [weak self] in
+        spent = (setID.flatMap { try? dictation.store.cost(set: $0, after: after) }) ?? 0
+        ranking.refresh(Array(((setID.flatMap { try? dictation.store.testResults(set: $0, after: after) }) ?? []).reversed()), models: rankingModels.filter { !dropped.contains($0.id) }) { [weak self] in
             self?.syncTune(create: false)
             self?.openResultsWhenDone()
             // Results follow the newest top 4 until the ticks are edited.
@@ -555,7 +560,8 @@ final class VoiceTest: ObservableObject {
     /// once every kept take is ranked and nothing is under review.
     private func openResultsWhenDone() {
         guard opensResults, session, !showingResults, take == .idle, standing.phrases > 0, ranking.scored.count == keptCount else { return }
-        if earlierOnly && standing.settled || done { showResults() }
+        // Run again ranks only its kept takes.
+        if earlierOnly && standing.settled || done || after != nil { showResults() }
     }
     /// The ranking footer's trouble: OpenRouter out of reach, the key rejected or out of credit, a phrase whose audio
     /// couldn't be prepared, or models that failed for good on the newest phrase.

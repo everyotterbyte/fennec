@@ -27,6 +27,10 @@ public struct TuneRecord: Identifiable, Sendable, Equatable {
     /// Compare more dictations started at this many compared: the top 4 has to settle again on new ones.
     public let from: Int
     public let usedAt: String?
+    /// Run again: the tune this runs again on the same dictations or takes, and the newest answer when it started. Only
+    /// answers after it count, so every model is asked again.
+    public let rerunOf: String?
+    public let answersAfter: Int64?
     public var finished: Bool { finishedAt != nil }
     /// Add and Remove, against the models in use when it finished.
     public var added: [String] { standing.map { $0.top.filter { !inUse.contains($0) } } ?? [] }
@@ -40,6 +44,16 @@ extension Store {
         try run("INSERT INTO tunes (id, language, languages, source, set_id, new_takes, started_at, models) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [.text(id), .text(language), try Self.each(languages), .text(source.rawValue), set.map(Value.text) ?? .null, .integer(newTakes ? 1 : 0), .text(now()), try Self.each(models)])
         return id
+    }
+    /// Run again: a new, unfinished tune of the same language or mix, source and set, on `models`, counting only answers
+    /// from now on.
+    public func rerunTune(_ tune: TuneRecord, models: [String]) throws -> String {
+        let new = UUID().uuidString
+        try run("""
+            INSERT INTO tunes (id, language, languages, source, set_id, started_at, models, rerun_of, answers_after)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(id), 0) FROM transcriptions))
+            """, [.text(new), .text(tune.language), try Self.each(tune.languages), .text(tune.source.rawValue), tune.set.map(Value.text) ?? .null, .text(now()), try Self.each(models), .text(tune.id)])
+        return new
     }
     /// The models a tune compares, while unfinished.
     public func setTuneModels(_ id: String, _ models: [String]) throws {
@@ -88,7 +102,7 @@ extension Store {
         try query("""
             SELECT t.id, t.language, t.languages, t.source, t.set_id, t.new_takes, t.started_at, t.finished_at, t.models,
             CASE WHEN t.finished_at IS NULL THEN (SELECT COUNT(*) FROM tune_items i WHERE i.tune_id = t.id) ELSE t.compared END,
-            t.in_use, t.standing, t.used_at, t.prices, t.from_count FROM tunes t ORDER BY t.finished_at IS NOT NULL, t.started_at DESC, t.rowid DESC
+            t.in_use, t.standing, t.used_at, t.prices, t.from_count, t.rerun_of, t.answers_after FROM tunes t ORDER BY t.finished_at IS NOT NULL, t.started_at DESC, t.rowid DESC
             """) { row in
             func list(_ column: Int32) -> [String] { (try? JSONDecoder().decode([String].self, from: Data(Self.string(row, column).utf8))) ?? [] }
             return TuneRecord(id: Self.string(row, 0), language: Self.string(row, 1), languages: list(2), source: TuneRecord.Source(rawValue: Self.string(row, 3)) ?? .dictations,
@@ -96,7 +110,8 @@ extension Store {
                               models: list(8), compared: Int(sqlite3_column_int64(row, 9)), inUse: list(10),
                               standing: Self.optionalString(row, 11).flatMap { try? JSONDecoder().decode(VoiceRanking.Standing.self, from: Data($0.utf8)) },
                               prices: (try? JSONDecoder().decode([String: Double].self, from: Data(Self.string(row, 13).utf8))) ?? [:],
-                              from: Int(sqlite3_column_int64(row, 14)), usedAt: Self.optionalString(row, 12))
+                              from: Int(sqlite3_column_int64(row, 14)), usedAt: Self.optionalString(row, 12), rerunOf: Self.optionalString(row, 15),
+                              answersAfter: sqlite3_column_type(row, 16) == SQLITE_NULL ? nil : sqlite3_column_int64(row, 16))
         }
     }
     public func tune(_ id: String) throws -> TuneRecord? { try tunes().first { $0.id == id } }

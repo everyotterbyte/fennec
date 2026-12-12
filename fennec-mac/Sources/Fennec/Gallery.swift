@@ -152,7 +152,7 @@ enum Gallery {
     }
     /// Tune on 24 dictations of the test phrases, by four cloud models in use that heard each one as it was dictated.
     /// Start, Models to compare and Comparing share a data folder where the other models heard the 11 Tune sends first and
-    /// never answer the 12th; Results has its own, where they heard all 24, once Tune stops by itself. The last of them
+    /// never answer the next five, out as pills; Results has its own, where they heard all 24, once Tune stops by itself. The last of them
     /// didn't answer the newest dictation it heard.
     @MainActor private static func tuneScreens(models: [Model]) throws -> [(String, () -> AnyView)] {
         let entries = offline(models), cloud = entries.filter { $0.isCloud }, phrases = try testPhrases()
@@ -186,9 +186,9 @@ enum Gallery {
             }
             return (Tune(dictation: dictation, defaults: defaults), Tune(dictation: dictation, defaults: defaults))
         }
-        let (start, comparing) = try tune(heard: 11), results = try tune(heard: 24).0
+        let (start, comparing) = try tune(heard: 11), results = try tune(heard: 24).0, rerun = try tune(heard: 11).0
         comparing.start(); results.start()
-        for _ in 0..<600 where comparing.compared.count < 12 || comparing.standing.phrases < 11 || results.screen != .results || comparing.ranking.pending {
+        for _ in 0..<600 where comparing.ranking.queue.count < Tune.out || comparing.standing.phrases < 11 || results.screen != .results || comparing.ranking.pending {
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
         func screen(_ tune: Tune, _ prepare: @escaping () -> Void = {}) -> () -> AnyView {
@@ -203,12 +203,18 @@ enum Gallery {
         let paused = try store.createTune(language: Language.english, source: .dictations, models: finished.models)
         for take in takes.prefix(6) { try store.addTuneItem(paused, recording: take.id) }
         app.refreshTunes()
+        // Run again, in a data folder of its own: a finished tune on the 11 dictations the other models heard.
+        let ranAgain = try rerun.dictation.store.createTune(language: Language.english, source: .dictations, models: finished.models)
+        for take in try rerun.dictation.store.testRecordings(sets: [TestSet.dictationsID]).prefix(11) { try rerun.dictation.store.addTuneItem(ranAgain, recording: take.id) }
+        try rerun.dictation.store.finishTune(ranAgain, standing: standing, inUse: inUse, prices: finished.prices)
+        rerun.dictation.refreshTunes()
         let tuning = { AnyView(LibraryView(dictation: app, section: .tuning, detail: AnyView(TuningView(dictation: app, newTune: .constant(nil)))).frame(width: 1_000, height: 680)) }
         return [("tune-1-start", screen(start) { start.screen = .start }), ("tune-2-models", screen(start) { start.screen = .models }),
                 ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results)),
                 ("tune-5-results-from-card", { AnyView(StoredResults(dictation: app, tune: finished, close: {}).frame(width: 880, height: 720)) }),
                 ("window-tuning", tuning), ("tuning-2-new-tune", { AnyView(NewTuneSheet(dictation: app, choice: NewTune()).modifier(FennecTheme())) }),
-                ("tuning-3-new-voice-test", { AnyView(NewTuneSheet(dictation: app, choice: NewTune(source: .voiceTest)).modifier(FennecTheme())) })]
+                ("tuning-3-new-voice-test", { AnyView(NewTuneSheet(dictation: app, choice: NewTune(source: .voiceTest)).modifier(FennecTheme())) }),
+                ("tune-6-run-again", screen(rerun) { if rerun.again == nil, let record = rerun.dictation.tunes.first(where: { $0.id == ranAgain }), let new = rerun.dictation.rerunTune(record) { rerun.resume(new.id) } })]
     }
     /// The dictation panel in each of the Design 2.0 prototype's states, with its example models and
     /// dictation. The marks are computed from the example transcripts, as after a real dictation; nothing is recorded or sent.
@@ -609,7 +615,7 @@ enum Gallery {
                     StatusLine(kind: .done, text: "The key works · $9.82 credit")
                     StatusLine(kind: .warning, text: "Pasting isn’t allowed. Approval copies your text instead.")
                     StatusLine(kind: .failed, text: "OpenRouter didn’t accept this key.")
-                    HStack(spacing: Spacing.l) { Text("Top 4"); InfoButton("Fennec picks the models that hear the most words between them."); Text("Key"); InfoButton("Where to get a key.", help: true) }
+                    HStack(spacing: Spacing.l) { Text("Top 4"); InfoButton("The models that heard the most words right, one from each lab."); Text("Key"); InfoButton("Where to get a key.", help: true) }
                 }
                 section("Measures") {
                     ProgressBar(label: "New speech since Fennec v1", count: "18 of 32 min", value: 18.0 / 32).frame(width: 360)
