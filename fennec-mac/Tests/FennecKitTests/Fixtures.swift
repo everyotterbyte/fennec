@@ -96,12 +96,13 @@ class DataFixture {
     func stop() throws -> WAVInfo? { let writer = self.writer; self.writer = nil; return try writer?.finish() }
 }
 
-/// Waits up to 30 seconds for `predicate`: a busy CI runner is far slower than a Mac at a desk.
-@MainActor func wait(_ predicate: () -> Bool) async throws {
+/// Waits up to 30 seconds for `predicate`: a busy CI runner is far slower than a Mac at a desk. A timeout names the
+/// line that waited and `state`, what the test saw then.
+@MainActor func wait(_ state: @autoclosure () -> String = "", file: String = #fileID, line: Int = #line, _ predicate: () async -> Bool) async throws {
     let end = ContinuousClock.now + .seconds(30)
-    while ContinuousClock.now < end { if predicate() { return }; try await Task.sleep(for: .milliseconds(10)) }
-    if predicate() { return }
-    throw FennecError("Timed out waiting.")
+    while ContinuousClock.now < end { if await predicate() { return }; try await Task.sleep(for: .milliseconds(10)) }
+    if await predicate() { return }
+    throw FennecError("Timed out waiting at \(file):\(line). \(state())")
 }
 
 let phrases = [
@@ -124,8 +125,9 @@ let benchmark = "openrouter:mai-transcribe-2"
     ]
     private(set) var voiceTest: VoiceTest!
     var attempts: [String: Int] = [:]
-    /// Requests wait while held; failing models throw.
+    /// Requests wait while held, each of `passes` letting one go on; failing models throw.
     var held = false
+    var passes = 0
     var failing: Set<String> = ["flaky"]
     /// Models whose requests can't reach OpenRouter (a network error, not a model failure).
     var offline: Set<String> = []
@@ -141,19 +143,45 @@ let benchmark = "openrouter:mai-transcribe-2"
         // Twin is another version of best: they share a family.
         app.models.catalog[1].family = "best"
         voiceTest = try VoiceTest(dictation: app, defaults: defaults, recorder: FakeCapture(), phrases: phrases)
-        app.inferenceOverride = { [unowned self] model, audio, _ in
-            self.attempts[model.id, default: 0] += 1
-            let take = String(audio.lastPathComponent.prefix { $0 != "." })
-            let reference = try self.store.recordings(includeTestSets: true).first { $0.id == take }?.finalText
-            guard let phrase = phrases.first(where: { $0.text == reference }) else { throw FennecError("Unknown test take") }
-            self.sent.append("\(model.id) \(phrase.id)")
-            while self.held { try await Task.sleep(for: .milliseconds(10)) }
-            if self.offline.contains(model.id) { throw URLError(.notConnectedToInternet) }
-            if self.noCredit.contains(model.id) { throw ProviderStatus(code: 402) }
-            guard !self.failing.contains(model.id) else { throw FennecError("Provider unavailable") }
-            while self.slow.contains("\(model.id) \(phrase.id)") { try await Task.sleep(for: .milliseconds(10)) }
+        // A request can outlive its test: it finds the fixture gone and stops, and never holds it over a wait.
+        app.inferenceOverride = { [weak self] model, audio, _ in
+            guard let phrase = try self?.asked(model, audio) else { throw CancellationError() }
+            while self?.held == true, self?.passes == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            try self?.refuse(model)
+            while self?.slow.contains("\(model.id) \(phrase.id)") == true { try await Task.sleep(for: .milliseconds(10)) }
             return Inference(text: Self.heard[model.id]![phrase.id]!, latency: ["best": 0.1, "twin": 0.2, "diverse": 0.3][model.id] ?? 0.5, cost: 0.001)
         }
+    }
+    /// Notes a request and says which phrase its take is of.
+    private func asked(_ model: Model, _ audio: URL) throws -> TestPhrase {
+        attempts[model.id, default: 0] += 1
+        let take = String(audio.lastPathComponent.prefix { $0 != "." })
+        let reference = try store.recordings(includeTestSets: true).first { $0.id == take }?.finalText
+        guard let phrase = phrases.first(where: { $0.text == reference }) else { throw FennecError("Unknown test take") }
+        sent.append("\(model.id) \(phrase.id)")
+        return phrase
+    }
+    /// A held request let go takes its pass; a model that is offline, out of credit or failing throws.
+    private func refuse(_ model: Model) throws {
+        if held { passes -= 1 }
+        if offline.contains(model.id) { throw URLError(.notConnectedToInternet) }
+        if noCredit.contains(model.id) { throw ProviderStatus(code: 402) }
+        guard !failing.contains(model.id) else { throw FennecError("Provider unavailable") }
+    }
+    /// The models' deadline passes when `expired` is set, not by the clock: on a busy runner a second can pass before a
+    /// model that answers at once is heard.
+    var expired = false
+    func deadlineByHand() {
+        app.openRouter = OpenRouterLimit(sleep: { @MainActor [weak self] _ in while self?.expired == false { try await Task.sleep(for: .milliseconds(10)) } })
+    }
+    /// Keeps the next take and lets the deadline pass once the models that answer have: `answers` results in the set.
+    func keepPastDeadline(answers: Int) async throws {
+        func results() -> Int? { try? store.testResults(set: voiceTest.setID!).reduce(0) { $0 + $1.results.count } }
+        expired = false
+        try await recordAndKeep()
+        try await wait { results() == answers }
+        expired = true
+        try await wait { results() == answers + 1 }
     }
     func recordAndKeep() async throws {
         voiceTest.record()

@@ -96,7 +96,10 @@ public actor OpenRouterLimit {
     /// Batches a failure ended: their requests not yet sent never are.
     private var ended = Set<UUID>()
     var waitingCount: Int { waiting.count }
-    public init() {}
+    /// Waits out a request's deadline and the pause before it is sent again. The tests pass their own, so neither is
+    /// measured against a busy runner's clock.
+    private let sleep: @Sendable (Double) async throws -> Void
+    public init(sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) { self.sleep = sleep }
 
     public struct Sent: Sendable {
         public let result: Result<Inference, any Error>
@@ -118,14 +121,14 @@ public actor OpenRouterLimit {
             guard await wanted() else { await finish(.none, probe: probe); return nil }
             let began = Date(), result: Result<Inference, any Error>
             started = started ?? began
-            do { result = .success(try await Self.within(deadline.map { $0 - seconds }, of: deadline, work)) } catch { result = .failure(error) }
+            do { result = .success(try await Self.within(deadline.map { $0 - seconds }, of: deadline, sleep, work)) } catch { result = .failure(error) }
             seconds += Date().timeIntervalSince(began)
             let error: (any Error)? = if case .failure(let error) = result { error } else { nil }
             let status = error as? ProviderStatus, refused = status?.inFlight == true || status?.code == 429
             if refused, !probe { await finish(.refused, probe: false); again = true; continue }
             if retries < 2, status.map({ $0.code >= 500 }) ?? ((error as? URLError)?.code == .networkConnectionLost) {
                 await finish(.none, probe: probe); retries += 1
-                try? await Task.sleep(for: .seconds(retries))
+                try? await sleep(Double(retries))
                 continue
             }
             // The batch ends before the place is handed on, so none of its requests takes it.
@@ -180,12 +183,13 @@ public actor OpenRouterLimit {
         while running < cap, !waiting.isEmpty { running += 1; waiting.removeFirst().go.resume(returning: false) }
     }
     /// `work`'s answer, or `TimedOut` (`total`) once `seconds` have passed; the request is cancelled then.
-    private static func within(_ seconds: Double?, of total: Double?, _ work: @escaping @Sendable () async throws -> Inference) async throws -> Inference {
+    private static func within(_ seconds: Double?, of total: Double?, _ sleep: @escaping @Sendable (Double) async throws -> Void,
+                               _ work: @escaping @Sendable () async throws -> Inference) async throws -> Inference {
         guard let seconds, let total else { return try await work() }
         guard seconds > 0 else { throw TimedOut(seconds: total) }
         return try await withThrowingTaskGroup(of: Inference?.self) { group in
             group.addTask { try await work() }
-            group.addTask { try await Task.sleep(for: .seconds(seconds)); return nil }
+            group.addTask { try await sleep(seconds); return nil }
             defer { group.cancelAll() }
             guard let first = try await group.next(), let first else { throw TimedOut(seconds: total) }
             return first

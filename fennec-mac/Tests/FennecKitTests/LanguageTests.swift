@@ -19,11 +19,11 @@ import Testing
             let i = try #require(f.app.models.catalog.firstIndex { $0.id == id })
             f.app.models.catalog[i].languages = languages; f.app.models.catalog[i].withoutLanguage = none
         }
-        f.app.inferenceOverride = { [unowned self] model, _, language in
-            asked[model.id] = language
+        f.app.inferenceOverride = { [weak self] model, _, language in
+            self?.asked[model.id] = language
             return Inference(text: "Zdravei, kak si", latency: 0.01)
         }
-        f.app.combiningOverride = { [unowned self] _, _, input in self.input = input; return Inference(text: "Здравей, как си", latency: 0.01) }
+        f.app.combiningOverride = { [weak self] _, _, input in self?.input = input; return Inference(text: "Здравей, как си", latency: 0.01) }
     }
     var payload: [String: Any] { (try? JSONSerialization.jsonObject(with: Data(input.utf8))) as? [String: Any] ?? [:] }
     /// A dictation through the fake microphone, heard as the dictation language.
@@ -111,7 +111,7 @@ import Testing
 @Test @MainActor func hearingItAgainReplacesTheReviewOrLeavesItAsItWas() async throws {
     let t = try LanguageFixture(); defer { t.f.cleanup() }
     t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
-    t.f.app.combiningOverride = { [unowned t] _, _, input in t.input = input; return Inference(text: input.contains("Bulgarian") ? "Здравей, как си" : "Zdravei, kak si", latency: 0.01) }
+    t.f.app.combiningOverride = { [weak t] _, _, input in t?.input = input; return Inference(text: input.contains("Bulgarian") ? "Здравей, как си" : "Zdravei, kak si", latency: 0.01) }
     let id = try await t.dictate()
     #expect(t.f.app.text == "Zdravei, kak si")
     t.f.app.text = "Zdravei, kak si?"
@@ -332,12 +332,12 @@ import Testing
     init() throws {
         t = try LanguageFixture()
         t.f.defaults.set(["bg"], forKey: DefaultsKey.languages)
-        t.f.app.combiningOverride = { [unowned self] _, instructions, input in
-            asks.append((instructions, input))
-            guard let written else { throw FennecError("Provider unavailable") }
+        t.f.app.combiningOverride = { [weak self] _, instructions, input in
+            self?.asks.append((instructions, input))
+            guard let written = self?.written else { throw FennecError("Provider unavailable") }
             return Inference(text: written, latency: 0.01)
         }
-        t.f.app.inferenceOverride = { [unowned self] model, _, language in heard.append((model.id, language)); return Inference(text: "Здравей", latency: 0.01) }
+        t.f.app.inferenceOverride = { [weak self] model, _, language in self?.heard.append((model.id, language)); return Inference(text: "Здравей", latency: 0.01) }
     }
     /// `count` phrases as the LLM writes them, fenced, with an empty one and a repeat that don't count.
     static func answer(_ count: Int) -> String {
