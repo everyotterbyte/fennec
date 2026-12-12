@@ -261,6 +261,8 @@ struct Meter: View {
 /// answer, time out or fail, at most five and then "+N". One VoiceOver element, never announced.
 struct ScoringQueue: View {
     let queue: [LiveRanking.Pending]
+    /// What a pill is, for VoiceOver.
+    var noun = "phrase"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         HStack(spacing: 6) {
@@ -276,7 +278,7 @@ struct ScoringQueue: View {
         }
         .animation(.easeOut(duration: reduceMotion ? 0.2 : 0.3), value: queue.map(\.id))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(queue.count == 1 ? "1 phrase being scored" : "\(queue.count) phrases being scored")
+        .accessibilityLabel(queue.count == 1 ? "1 \(noun) being scored" : "\(queue.count) \(noun)s being scored")
         .accessibilityHidden(queue.isEmpty)
     }
 }

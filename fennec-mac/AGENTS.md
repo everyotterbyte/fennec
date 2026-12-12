@@ -74,7 +74,7 @@ it: version, update feed, DMG and appcast ([Releasing](docs/releasing.md)).
   - `Scoring.swift`, `Combiner.swift`: strict and normalized WER, word
     alignment and word-level consensus (`Words`), `TestResults` (each
     model's results on a take), `VoiceRanking` (Setup's and Tune's live
-    ranking: the greedy top 4, resampling, bands and the bar), cloud
+    ranking: the top 4, one per family and lab, resampling, bands and the bar), cloud
     combining through a maker's key or OpenRouter, and `Mark` (the review's
     marked words and their readings, stored in `finals.edits`).
 - `Sources/Fennec/`: the app.

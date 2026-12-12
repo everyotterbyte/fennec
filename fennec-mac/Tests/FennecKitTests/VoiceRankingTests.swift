@@ -12,7 +12,7 @@ private func rankingPhrase(_ i: Int, _ misses: [String: [Int]], failed: Set<Stri
     return .init(reference: words.joined(separator: " "), answers: answers)
 }
 
-@Test func rankingPicksTheModelsThatHearTheMostWordsBetweenThem() {
+@Test func rankingPicksTheBestScores() {
     // A misses word 0; B makes A's mistake and a few more; C misses word 1 but hears word 0; D misses words 3 and 4;
     // E would be perfect but fails on every other phrase, so it isn't a candidate; F is far behind.
     let phrases = (0..<12).map { i in
@@ -22,11 +22,11 @@ private func rankingPhrase(_ i: Int, _ misses: [String: [Int]], failed: Set<Stri
     let standings = VoiceRanking.standings(phrases, models: models)
     #expect(standings.count == 13 && standings[0].order == models && standings[0].phrases == 0)
     let last = standings[12]
-    // C, with a lower score than B, comes second: it hears what A misses. B and D add nothing new, so the higher score goes first.
-    #expect(last.top == ["A", "C", "B", "D"])
+    // The best scores, in order, though B makes A's mistakes and C hears what A misses.
+    #expect(last.top == ["A", "B", "C", "D"])
     #expect(last.rows["C"]!.score < last.rows["B"]!.score)
     // E and F both score 50; F was ahead after the first phrase (E failed it), and equal scores keep their earlier order.
-    #expect(last.order == ["A", "C", "B", "D", "F", "E"])
+    #expect(last.order == ["A", "B", "C", "D", "F", "E"])
     // A failed request hears nothing.
     #expect(abs(last.rows["E"]!.score - 50) < 1e-9 && last.rows["E"]!.failures == 6)
     // F scores 50, 40 points behind the best, and still takes a free place.
@@ -34,7 +34,7 @@ private func rankingPhrase(_ i: Int, _ misses: [String: [Int]], failed: Set<Stri
     #expect(few.last!.top == ["A", "F"])
 }
 
-@Test func rankingTopFourIsFourFamiliesEvenWhenOneModelIsFarAhead() {
+@Test func rankingTopFourIsOnePerFamilyAndLabEvenWhenOneModelIsFarAhead() {
     // A hears 90% of the words, the others half or less, and each hears word 0, which A misses. B is another version
     // of A and D of C; E has no family, so it is its own. G hears everything it answers but fails 2 of 12 phrases,
     // more than 10%.
@@ -48,6 +48,8 @@ private func rankingPhrase(_ i: Int, _ misses: [String: [Int]], failed: Set<Stri
     #expect(last.rows["G"]!.score > last.rows["B"]!.score && last.rows["G"]!.failures == 2)
     // Fewer families than four: fewer models.
     #expect(VoiceRanking.standings(phrases, models: models, families: models.reduce(into: [:]) { $0[$1] = $1 == "G" ? "g" : "a" }).last!.top == ["A"])
+    // One lab's models, of different families, are never two in the top 4 either.
+    #expect(VoiceRanking.standings(phrases, models: models, families: families, labs: ["C": "lab", "E": "lab"]).last!.top == ["A", "C", "F"])
 }
 
 @Test func rankingSettlesOnTwoAgreeingPhrasesAndTheBarNeverGoesBack() {

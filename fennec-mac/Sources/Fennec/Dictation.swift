@@ -290,6 +290,8 @@ final class Dictation: ObservableObject {
     struct BatchPlan: Sendable {
         struct Job: Sendable { let take: Recording; let models: [Model]; let duration: Double }
         let jobs: [Job]
+        /// Only answers after this one count (a tune run again): a model is asked again on a take it answered before.
+        var after: Int64?
         var count: Int { jobs.reduce(0) { $0 + $1.models.count } }
         var durationCost: Double { jobs.reduce(0) { total, job in total + job.models.reduce(0) { $0 + ($1.pricePerMinute ?? 0) * job.duration / 60 } } }
         var hasTokenPrices: Bool { jobs.contains { $0.models.contains { $0.pricePerMinute == nil } } }
@@ -297,21 +299,22 @@ final class Dictation: ObservableObject {
         var modelCount: Int { Set(jobs.flatMap { $0.models.map(\.id) }).count }
         var minutes: Int { max(1, Int((Double(count) * 2 / 6 / 60).rounded(.up))) }
     }
-    /// Cloud models only. Without `retry`, failed results are skipped like successes.
+    /// Cloud models only. Without `retry`, failed results are skipped like successes. `after`: only answers after this
+    /// one count, as for a tune run again.
     func backfillPlan(set: String, selected: Set<String>, retry: Bool = true) throws -> BatchPlan {
         try backfillPlan(store.testRecordings(sets: [set]), selected: selected, retry: retry)
     }
-    func backfillPlan(_ takes: [Recording], selected: Set<String>, retry: Bool = true) throws -> BatchPlan {
+    func backfillPlan(_ takes: [Recording], selected: Set<String>, retry: Bool = true, after: Int64? = nil) throws -> BatchPlan {
         let chosen = models.catalog.filter { selected.contains($0.id) && $0.isCloud }
         guard !selected.isEmpty, chosen.count == selected.count else { throw FennecError("Choose cloud models to backfill.") }
         guard chosen.allSatisfy({ models.isReady($0) }) else { throw FennecError("Add your OpenRouter key in Settings first.") }
-        let done = try store.resulted(takes.map(\.id), succeeded: retry)
+        let done = try store.resulted(takes.map(\.id), succeeded: retry, after: after)
         var jobs: [BatchPlan.Job] = []
         for take in takes {
             let missing = chosen.filter { done[take.id]?.contains($0.id) != true }
             if !missing.isEmpty { jobs.append(.init(take: take, models: missing, duration: try store.latestProcessed(take.id)?.duration ?? take.duration)) }
         }
-        return BatchPlan(jobs: jobs)
+        return BatchPlan(jobs: jobs, after: after)
     }
     func cancelBackfill() { cancelBackfillRequested = true }
     /// What the batch cost.
@@ -342,11 +345,11 @@ final class Dictation: ObservableObject {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 for _ in 0..<Self.backfillTakes {
                     guard !cancelBackfillRequested, let input = queue.next() else { break }
-                    group.addTask { try await self.backfillTake(input) }
+                    group.addTask { try await self.backfillTake(input, after: plan.after) }
                 }
                 while try await group.next() != nil {
                     if !cancelBackfillRequested, let input = queue.next() {
-                        group.addTask { try await self.backfillTake(input) }
+                        group.addTask { try await self.backfillTake(input, after: plan.after) }
                     }
                 }
             }
@@ -442,8 +445,8 @@ final class Dictation: ObservableObject {
         return BatchInput(take: take, models: models, audio: destination, processedID: id, duration: audio.duration)
     }
     /// A Stop sends nothing more; the requests already sent are saved.
-    private func backfillTake(_ input: BatchInput) async throws {
-        let done = try store.resulted([input.take.id], succeeded: true)[input.take.id] ?? []
+    private func backfillTake(_ input: BatchInput, after: Int64?) async throws {
+        let done = try store.resulted([input.take.id], succeeded: true, after: after)[input.take.id] ?? []
         let todo = models.catalog.filter { input.models.contains($0.id) && !done.contains($0.id) }
         let ended = try await transcribe(todo, input: input, wanted: { @MainActor [self] _ in !cancelBackfillRequested }, each: { transcript, _ in backfillCost += transcript.cost })
         if ended { cancelBackfillRequested = true }
@@ -489,9 +492,11 @@ final class Dictation: ObservableObject {
         if case .failure(let error) = answer {
             failure = error
             // A network failure (after the request's retries), a rejected key or no credit is OpenRouter, not the model:
-            // the voice test and Tune wait for Try again. A model past the deadline is the model's.
+            // the voice test and Tune wait for Try again. A model past the deadline, or whose request timed out while
+            // the others answered, is the model's; every model timing out is still OpenRouter (`LiveRanking`).
             if !live {
-                unreachable = error is URLError; timedOut = error is TimedOut
+                timedOut = error is TimedOut || (error as? URLError)?.code == .timedOut
+                unreachable = error is URLError && !timedOut
                 switch Self.cause(error) { case .keyRejected: key = .rejected; unreachable = true; case .noCredit: key = .noCredit; unreachable = true; default: break }
             }
         }

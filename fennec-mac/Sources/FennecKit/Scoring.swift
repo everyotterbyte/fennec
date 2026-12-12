@@ -164,7 +164,7 @@ public enum TestResults {
 
 /// Setup's voice test ranking (spec › Scoring › Voice test ranking). Each model's score is its words heard
 /// right, 100% − WER, over the phrases every model has answered; a failed request hears nothing. The top 4
-/// are the models that hear the most words between them, so a model with a lower score can be in it.
+/// are the best scores, never two models of one family or one lab.
 /// From 10 phrases the phrases are resampled 400 times to see how settled the top 4 is and where each score
 /// could land. A standing follows from the one before it, so the bar and the scale never jump back.
 public enum VoiceRanking {
@@ -215,35 +215,32 @@ public enum VoiceRanking {
     }
 
     /// Every standing from no phrases to all of them, reusing `earlier` standings whose phrases are unchanged. `families`
-    /// maps a model to its family; a model missing from it is a family of its own.
-    public static func standings(_ phrases: [Phrase], models: [String], families: [String: String] = [:], earlier: [Standing] = [], earlierPhrases: [Phrase] = []) -> [Standing] {
+    /// and `labs` map a model to its family and its lab; a model missing from one is a family or lab of its own.
+    public static func standings(_ phrases: [Phrase], models: [String], families: [String: String] = [:], labs: [String: String] = [:],
+                                 earlier: [Standing] = [], earlierPhrases: [Phrase] = []) -> [Standing] {
         let same = zip(phrases, earlierPhrases).prefix { $0 == $1 }.count
         var result = earlier.first?.order.sorted() == models.sorted() ? Array(earlier.prefix(min(same, earlier.count - 1) + 1)) : [Standing(models: models)]
-        let data = Table(phrases, models: models, families: models.map { families[$0] ?? $0 })
+        let data = Table(phrases, models: models, families: models.map { families[$0] ?? $0 }, labs: models.map { labs[$0] ?? $0 })
         while result.count <= phrases.count { result.append(next(after: result.last!, data: data, count: result.count)) }
         return result
     }
 
-    /// Per phrase and model: words wrong, which reference words it got right (a bit set), and failure.
+    /// Per phrase and model: words wrong, and failure.
     struct Table {
-        let models: [String], families: [String]
-        var words: [Int] = [], errors: [[Int]] = [], right: [[[UInt64]]] = [], failed: [[Bool]] = [], latencies: [[Double?]] = []
-        init(_ phrases: [Phrase], models: [String], families: [String]) {
-            self.models = models; self.families = families
+        let models: [String], families: [String], labs: [String]
+        var words: [Int] = [], errors: [[Int]] = [], failed: [[Bool]] = [], latencies: [[Double?]] = []
+        init(_ phrases: [Phrase], models: [String], families: [String], labs: [String]) {
+            self.models = models; self.families = families; self.labs = labs
             for phrase in phrases {
                 let reference = Words.tokens(phrase.reference, normalized: true).map(\.text)
                 words.append(reference.count)
-                var phraseErrors: [Int] = [], phraseRight: [[UInt64]] = [], phraseFailed: [Bool] = [], phraseLatencies: [Double?] = []
+                var phraseErrors: [Int] = [], phraseFailed: [Bool] = [], phraseLatencies: [Double?] = []
                 for model in models {
-                    var bits = [UInt64](repeating: 0, count: reference.count / 64 + 1)
                     if let text = phrase.answers[model]?.text {
-                        let heard = Words.tokens(text, normalized: true).map(\.text)
-                        for pair in Words.align(reference, heard) { if let r = pair.reference, let h = pair.hypothesis, reference[r] == heard[h] { bits[r / 64] |= 1 << UInt64(r % 64) } }
-                        phraseErrors.append(Words.distance(reference, heard)); phraseFailed.append(false); phraseLatencies.append(phrase.answers[model]?.latency)
+                        phraseErrors.append(Words.distance(reference, Words.tokens(text, normalized: true).map(\.text))); phraseFailed.append(false); phraseLatencies.append(phrase.answers[model]?.latency)
                     } else { phraseErrors.append(reference.count); phraseFailed.append(true); phraseLatencies.append(nil) }
-                    phraseRight.append(bits)
                 }
-                errors.append(phraseErrors); right.append(phraseRight); failed.append(phraseFailed); latencies.append(phraseLatencies)
+                errors.append(phraseErrors); failed.append(phraseFailed); latencies.append(phraseLatencies)
             }
         }
         /// Scores (words heard right) with each phrase counted `counts[p]` times.
@@ -254,24 +251,14 @@ public enum VoiceRanking {
                 return total == 0 ? 0 : max(0, 100 * (1 - Double(wrong) / Double(total)))
             }
         }
-        /// The top 4 for these counts, one per family: the most accurate model, then whoever adds the most words the chosen ones
-        /// all missed. A model failing more than 10% of its requests is never chosen.
+        /// The top 4 for these counts: the best scores (ties: faster median, then ID), skipping a model whose family or lab
+        /// is already in. A model failing more than 10% of its requests is never chosen.
         func pick(_ counts: [Int], scores: [Double], medians: [Double]) -> [Int] {
             let requests = counts.reduce(0, +)
-            var candidates = models.indices.filter { m in counts.indices.reduce(0) { $0 + (failed[$1][m] ? counts[$1] : 0) } * 10 <= requests }
-            guard let first = candidates.min(by: { (-scores[$0], medians[$0], models[$0]) < (-scores[$1], medians[$1], models[$1]) }) else { return [] }
-            var chosen = [first]; candidates.removeAll { families[$0] == families[first] }
-            var covered = right.map { $0[first] }
-            while chosen.count < size, !candidates.isEmpty {
-                let gains = candidates.map { m in
-                    (m, counts.indices.reduce(0) { total, p in
-                        counts[p] == 0 ? total : total + counts[p] * zip(right[p][m], covered[p]).reduce(0) { $0 + ($1.0 & ~$1.1).nonzeroBitCount }
-                    })
-                }
-                let next = gains.min { (-$0.1, -scores[$0.0], medians[$0.0], models[$0.0]) < (-$1.1, -scores[$1.0], medians[$1.0], models[$1.0]) }!.0
-                chosen.append(next); candidates.removeAll { families[$0] == families[next] }
-                covered = covered.indices.map { p in zip(covered[p], right[p][next]).map { $0 | $1 } }
-            }
+            let candidates = models.indices.filter { m in counts.indices.reduce(0) { $0 + (failed[$1][m] ? counts[$1] : 0) } * 10 <= requests }
+                .sorted { (-scores[$0], medians[$0], models[$0]) < (-scores[$1], medians[$1], models[$1]) }
+            var chosen: [Int] = []
+            for m in candidates where chosen.count < size && !chosen.contains(where: { families[$0] == families[m] || labs[$0] == labs[m] }) { chosen.append(m) }
             return chosen
         }
     }

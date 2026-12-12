@@ -267,9 +267,8 @@ introduction and Done steps, as a [watermark](style-guide.md#mascot).
      with a light band where it could still land, the figure, and a glyph
      (running while it transcribes the newest phrase, failed if it didn't
      answer, up or down when it moved). A line marks the top 4, with an ⓘ:
-     Fennec picks the models that hear the most words between them, not the
-     four best on their own, because models that make the same mistakes add
-     nothing; so a model with a lower score can be in the top 4. Each kept
+     the models that heard the most words right, one from each lab, so a
+     model from a lab already in the top 4 makes way for the next best. Each kept
      phrase is sent at once, whatever is still out for earlier phrases: each
      phrase's models as one [batch](#batches), oldest phrase first, each
      request checked just before it goes (a phrase no longer kept, after Undo
@@ -712,7 +711,9 @@ running, as its Pause would.
     finished tune of a language or mix whose top 4 differs from the models
     in use now has **Use these models…**, which opens its Results
     as it finished, with its top 4 ticked; nothing changes until **Use
-    these models** there, and **Not now** Esc changes nothing.
+    these models** there, and **Not now** Esc changes nothing. Every
+    finished tune has **Run again** ([Run a tune again](#run-a-tune-again);
+    off while its language or mix is no longer the speaker's).
 - **No tunes yet** (Setup's models picked by hand): "No tunes yet" with
   **New tune…**.
 
@@ -978,26 +979,34 @@ that becomes usable while it is paused joins the queue by its date.
    no Now column, and **Use these models** turns them on without comparing
    and goes on to Your model. The ticks are a draft until the default
    button and survive closing.
-3. **Comparing:** on the left the dictation being compared (its date, time
-   and app above its corrected text), Ruby and a state line; on the right
+3. **Comparing:** on the left the newest dictation sent (its date, time
+   and app above its corrected text), Ruby, a state line ("Comparing your
+   dictations") and the voice test's scoring pills, one for each dictation
+   out; on the right
    Setup's live ranking for the chosen models only, with "Compared enough?"
    (one word, a bar with its mark at 10 that never goes back) and the Top 4
    ⓘ: the top 4 are the models Fennec would pick, and nothing changes
    until Use these models; the models in use start ahead, because the
    corrected text began as their guess, so a mistake you didn't catch
    counts for them. The aside is "N compared · M in all" (or "50 at most").
-   It plays by itself: each dictation goes to every chosen model that has no
-   result on it, scores move once all have answered, and the next is sent.
+   It plays by itself: five dictations are out at a time, each to every
+   chosen model that has no result on it; a dictation's pill fills as its
+   models answer and leaves once all have and the scores move, and the next
+   dictation goes out, so a slow model holds up only its own dictation.
    When the top 4 is settled, at 50, or when the dictations run out it stops,
    says why ("Your top 4 is settled", "50 dictations compared", "Every
    dictation compared"), and opens Results by itself.
-   - Requests: each dictation's models as one [batch](#batches), six dictations at a time, audio prepared once per recording, a model's result
+   - Requests: each dictation's models as one [batch](#batches), five dictations at a time, audio prepared once per recording, a model's result
      on the latest processed audio reused and never paid for again, each
      result committed as it arrives, the request timeouts and the
-     [limit's retries](#batches), with no 15-second limit: no model times out or is
-     dropped in Tune, and its left column has no scoring pills, since it
-     sends one dictation at a time. Nothing is combined and no final or
-     reference changes. While a dictation records, Tune waits.
+     [limit's retries](#batches), with no 15-second limit: no model is
+     dropped in Tune, and a model whose request times out while the others
+     answer hears nothing on that dictation (every model timing out is
+     OpenRouter, and waits). When it stops or pauses, nothing more is sent;
+     the requests already out finish and are kept, and their dictations
+     count as compared only once every model has answered them. Nothing is
+     combined and no final or reference changes. While a dictation records,
+     Tune sends nothing new.
    - A model that fails after its retries counts as hearing nothing on that
      dictation and the comparison goes on; the ranking's foot says "X didn't
      answer dictation N." with an ⓘ and **Try again** ⌘R. Offline, no
@@ -1030,6 +1039,27 @@ that becomes usable while it is paused joins the queue by its date.
 
 A tune's results are scores on dictations like any other: Models' scores
 and the chart include them.
+
+##### Run a tune again
+
+A finished tune's card's **Run again** starts a new tune of the same
+language or mix and source on what it compared, with its models the key can
+still use. Only answers given after it starts count: every model is asked
+again on each dictation or take and paid for again, and earlier answers
+stay as scores. Starting it pauses the tune running. The new tune is a card
+of its own, so the one it runs again reads · Replaced once it finishes.
+
+- **Past dictations:** Tune opens at Start as "Run the tune again", the
+  aside "N dictations", three points (the same dictations go to the same
+  models again; every model is asked again and ranked only on its new
+  answers; it goes through every one of them), the cost (its ⓘ says every
+  model is paid for again) and no **Choose the models to compare…**. It
+  compares the dictations its tune compared that are still usable, in the
+  same order, and doesn't stop when settled: it stops at "Every dictation
+  compared" and opens Results.
+- **A voice test:** its window opens on the tune's set at the
+  introduction; Start sends the set's kept takes to every model again, and
+  Results open once they are ranked.
 
 ##### Tune with a voice test
 
@@ -1651,15 +1681,11 @@ moves to its OpenRouter route.
   answered. A failed request, or one past
   the voice test's 15 seconds, counts as hearing nothing; a model the voice
   test dropped after three timeouts is left out. Each model's score is its words heard right (100% − WER).
-  The **top 4** are the models that hear the most words between them, as
-  [core.md](../../core.md) asks, even when that ranks a model with a lower
-  score above a better one. Candidates fail at most 10% of requests, whatever
-  their score, and the top 4 never holds two versions of one model (one per
-  catalog `family`), so it is always four models when four families have a
-  candidate. The most accurate candidate comes first (ties: faster median,
-  then ID); then, up to four, Fennec adds the candidate from a family not yet
-  chosen that gets right the most normalized reference words that every
-  chosen model missed (ties: higher score, then faster).
+  The **top 4** are the candidates with the best scores (ties: faster
+  median, then ID), in that order, never two of one catalog `family` or one
+  `lab`: a candidate whose family or lab is already in makes way for the
+  next. Candidates fail at most 10% of requests, whatever their score, so
+  the top 4 is four models when four labs have a candidate.
   The other models follow by score; scores equal to one decimal keep their
   earlier order. From 10 phrases, Fennec resamples the phrases
   400 times and picks the top 4 again on each: the top 4 is *settled* when
@@ -2156,10 +2182,11 @@ keys or displays they name.
 - [ ] Tuning lists Setup's voice test and every later tune, two cards a row in the 1000 pt window, the unfinished one first, then newest first, each with its language, source, date, how far it got and its recommendation in short (the names behind its ⓘ); the cards survive relaunch and don't change when their dictations or takes are deleted.
 - [ ] New tune… offers only English for Past dictations, and that only from 10 usable dictations; starting or continuing a tune pauses the one running; Continue opens it where it was (off while its language or mix is gone), and End finishes it from 10 compared or removes it before.
 - [ ] Finishing a tune changes no models; only the newest finished tune of a language or mix whose top 4 differs from the models in use offers Use these models…, which opens its stored Results with its top 4 ticked, without Back and without struck-through models, and Use these models there sets exactly the ticked models and marks the card Used; older ones add · Replaced. A card's figures and recommendation don't change when models are changed by hand or its dictations are deleted.
+- [ ] A finished tune's Run again starts a new tune on the same dictations (in order, all of them) or the same set's kept takes, asks every model again and ranks only the new answers; a model whose request times out while the others answer hears nothing on that dictation and Tune goes on.
 - [ ] A paused tune on past dictations continues at the dictations it hasn't compared, across relaunch, counting those every chosen model had already answered.
 - [ ] A tune with a voice test on earlier takes carries on the newest test set of its language or mix: kept takes go first to the models that haven't heard them, and Recording starts at the first phrase without a kept take; on new takes it starts a new set with the same phrases, keeps the earlier sets, and ranks only the new takes.
 - [ ] With two or more languages, New tune… offers their mix for a voice test; its phrases switch between the mix's languages, it ranks only the models that hear every one of them and can be sent no language, asking with none, and Use these models when mixing sets Mixed's models, used while the speaker's languages are still that mix.
-- [ ] A tune on past dictations needs 10 usable dictations, shows the cost before Start and sends nothing until then; it compares only the chosen models (those in use always), never pays twice for a model on a dictation, goes on when one model fails, waits offline or without credit, stops by itself when settled, at 50 or when the dictations run out, and opens Results; Pause and closing keep every answer; Use these models turns on exactly the ticked cloud models, and Not now changes nothing.
+- [ ] A tune on past dictations needs 10 usable dictations, shows the cost before Start and sends nothing until then; it keeps five dictations out, a pill each, and a slow model holds up only its own; it compares only the chosen models (those in use always), never pays twice for a model on a dictation, goes on when one model fails, waits offline or without credit, stops by itself when settled, at 50 or when the dictations run out, and opens Results; Pause and closing keep every answer; Use these models turns on exactly the ticked cloud models, and Not now changes nothing.
 - [ ] Record training speech never stops on silence or advances by itself, resumes at the first sentence without a kept take in this round, Undo and Remove reject the take again, That's enough asks about an open take, and nothing is sent.
 - [ ] A kept training sentence is an approved For-training recording whose final is the sentence, listed in Dictations as Training speech with status Kept, counted in the speech for training, exported, and absent from every score; no model runs on it.
 - [ ] Export for training… writes a folder matching the format above, changing nothing in the app's data, and Import a trained model… adds the speaker's model.

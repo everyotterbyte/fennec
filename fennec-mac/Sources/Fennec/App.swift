@@ -306,6 +306,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await test.end()
             }
         case .tuneResults(let id): openTuneResults(id)
+        case .rerunTune(let id):
+            guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
+            pauseTunes()
+            if record.source == .dictations { tuneEngine.rerun(id); openTune(); return }
+            // A voice test runs its set's kept takes again in its own window, from the introduction.
+            let ready = Set(Setup.speechModels(dictation.models.catalog).filter { dictation.models.isReady($0) }.map(\.id))
+            guard let new = try? dictation.store.rerunTune(id, models: record.models.filter(ready.contains)) else { return }
+            dictation.refreshTunes()
+            openVoiceTest(record.language, tune: dictation.tunes.first { $0.id == new })
         case .setup: openSetup()
         case .setupAgain: openSetup(again: true)
         case .recordTraining: openTraining()
@@ -396,7 +405,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A window is for one set, and a mix's for the languages it opened with.
         let mix = record?.languages ?? (language == Language.mixed ? dictation.languages : [])
         let set = record?.set ?? dictation.currentSet(language, languages: mix)
-        if let open = voiceTests[language], open.test.languages != mix || set != nil && open.test.setID != set { open.window.close(); voiceTests[language] = nil }
+        if let open = voiceTests[language], open.test.languages != mix || set != nil && open.test.setID != set || record.map({ !$0.finished && $0.id != open.test.tuneID }) == true {
+            open.window.close(); voiceTests[language] = nil
+        }
         if voiceTests[language] == nil {
             do {
                 let test = try voiceTestEngine(language: language, tune: record)
@@ -576,7 +587,7 @@ private final class DictationPanel: NSPanel {
     /// model's download (`download`), the explainer, or How Fennec works.
     enum Destination: Hashable {
         case home, dictations, toCheck, models, tuning, training, service, settings, keys, setup, setupAgain, recordTraining, collect, download, explainer
-        case newTune(String, TuneRecord.Source), startTune(String, TuneRecord.Source, newTakes: Bool), continueTune(String), endTune(String), tuneResults(String)
+        case newTune(String, TuneRecord.Source), startTune(String, TuneRecord.Source, newTakes: Bool), continueTune(String), endTune(String), tuneResults(String), rerunTune(String)
     }
     /// Opens the destination's window and brings Fennec forward.
     static func to(_ destination: Destination) { (NSApp?.delegate as? AppDelegate)?.open(destination) }

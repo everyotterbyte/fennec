@@ -570,3 +570,24 @@ import Testing
     try await wait { again.showingResults }
     #expect(f.app.tunes.first?.finished == true && f.app.tunes.first?.compared == 3 && f.app.tunes.count == 2)
 }
+
+@Test @MainActor func aVoiceTestRunAgainAsksEveryModelAgainOnItsKeptTakes() async throws {
+    let f = try SetupFixture(); defer { f.cleanup() }
+    f.voiceTest.startVoiceTest()
+    for _ in phrases { try await f.recordAndKeep() }
+    try await wait { !f.voiceTest.evaluating && !f.app.backfilling && f.voiceTest.standing.phrases == 3 }
+    f.voiceTest.showResults(); f.voiceTest.leaveResults()
+    let first = try #require(f.app.tunes.first), before = f.attempts, spent = f.voiceTest.spent
+    // Run again: a new tune on the same set; its window opens on it and asks every model again on each kept take.
+    let id = try f.store.rerunTune(first.id, models: first.models); f.app.refreshTunes()
+    let record = try #require(f.app.tunes.first { $0.id == id })
+    #expect(record.set == first.set && record.rerunOf == first.id && !record.finished)
+    let again = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), tune: record)
+    again.opensResults = true
+    #expect(again.tuneID == id && again.keptCount == 3 && again.standing.phrases == 0 && again.spent == 0)
+    again.startVoiceTest()
+    try await wait { again.showingResults }
+    for model in ["best", "twin", "diverse", "bad", "flaky"] { #expect(f.attempts[model] == (before[model] ?? 0) + 3) }
+    #expect(again.standing.phrases == 3 && abs(again.spent - spent) < 0.000_1)
+    #expect(f.app.tunes.first { $0.id == id }?.finished == true && f.app.tunes.first { $0.id == id }?.compared == 3)
+}

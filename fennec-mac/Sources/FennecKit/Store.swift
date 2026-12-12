@@ -294,6 +294,10 @@ public final class Store {
                     """)
             }
         }
+        // Run again: the tune it runs again, and the newest answer when it started; only answers after it count.
+        let tuneColumns = try query("PRAGMA table_info(tunes)", row: { Self.string($0, 1) })
+        if !tuneColumns.contains("rerun_of") { try run("ALTER TABLE tunes ADD COLUMN rerun_of TEXT") }
+        if !tuneColumns.contains("answers_after") { try run("ALTER TABLE tunes ADD COLUMN answers_after INTEGER") }
         // A guess Try again with context made; its context itself is never stored.
         if try !query("PRAGMA table_info(consolidations)", row: { Self.string($0, 1) }).contains("with_context") {
             try run("ALTER TABLE consolidations ADD COLUMN with_context INTEGER NOT NULL DEFAULT 0")
