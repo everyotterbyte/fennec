@@ -162,7 +162,7 @@ let benchmark = "openrouter:mai-transcribe-2"
     /// model that answers at once is heard.
     var expired = false
     func deadlineByHand() {
-        app.openRouter = OpenRouterLimit(sleep: { @MainActor [unowned self] _ in while !expired { try await Task.sleep(for: .milliseconds(10)) } })
+        app.openRouter = OpenRouterLimit(sleep: { @MainActor [weak self] _ in while self?.expired == false { try await Task.sleep(for: .milliseconds(10)) } })
     }
     /// Keeps the next take and lets the deadline pass once the models that answer have: `answers` results in the set.
     func keepPastDeadline(answers: Int) async throws {
