@@ -189,3 +189,19 @@ import Testing
     try await wait { tune.screen == .results }
     #expect(tune.ranking.queue.isEmpty && tune.standing.phrases == tune.compared.count)
 }
+
+@Test func anAnswerAfterRunAgainCountsEvenWhenTheNewestDictationWasDeleted() throws {
+    let f = try DataFixture(); defer { f.cleanup() }
+    let old = try f.dictation([("seed", "hello world")], final: "hello world"), new = try f.dictation([("seed", "hello world")], final: "hello world")
+    let tune = try f.store.createTune(language: Language.english, source: .dictations, models: ["a"])
+    try f.store.addTuneItem(tune, recording: new.id)
+    var standing = VoiceRanking.Standing(models: ["a"]); standing.phrases = 1
+    try f.store.finishTune(tune, standing: standing, inUse: [], prices: [:])
+    let record = try #require(try f.store.tune(tune)), again = try f.store.rerunTune(record, models: ["a"])
+    // The newest answers go with their dictation; a new answer still comes after the rerun's cutoff.
+    try f.store.deleteConfirmed([new.id])
+    let processed = try #require(try f.store.latestProcessed(old.id)).id
+    _ = try f.store.addTranscript(recordingID: old.id, processedID: processed, model: "a", text: "heard", error: nil, startedAt: "now", latency: 1)
+    let after = try f.store.tune(again)?.answersAfter
+    #expect(try f.store.resulted([old.id], succeeded: true, after: after)[old.id] == ["a"])
+}

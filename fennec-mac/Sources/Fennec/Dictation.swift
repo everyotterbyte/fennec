@@ -32,7 +32,8 @@ final class Dictation: ObservableObject {
     /// The active session on Fennec server, for Home's suggestions (Train sets it).
     @Published var serverSession = Suggestions.Session() { didSet { if serverSession != oldValue { updateSuggestions() } } }
     var busy: Bool { !inFlight.isEmpty }
-    @Published private(set) var backfilling = false { didSet { if oldValue, !backfilling { idleSince = Date() } } }
+    /// A batch of past dictations, or Tune's requests, is out.
+    @Published var backfilling = false { didSet { if oldValue, !backfilling { idleSince = Date() } } }
     /// The speaker's own model being run on its held-out dictations, and how far it got.
     @Published private(set) var comparing: (model: String, done: Int, of: Int)?
     private var comparison: Task<Void, Never>?

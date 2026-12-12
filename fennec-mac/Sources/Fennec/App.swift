@@ -396,7 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Setup is open, English's is Setup's.
     private func openVoiceTest(_ language: String, newTakes: Bool = false, fresh: Bool = false, tune record: TuneRecord? = nil) {
         guard !Language.unspaced.contains(language) else { return }
-        if language == Language.english, setupWindow != nil { return openSetup() }
+        if language == Language.english, setupWindow?.isVisible == true { return openSetup() }
         // A window is for one set, and a mix's for the languages it opened with.
         let mix = record?.languages ?? (language == Language.mixed ? dictation.languages : [])
         let set = record?.set ?? dictation.currentSet(language, languages: mix)

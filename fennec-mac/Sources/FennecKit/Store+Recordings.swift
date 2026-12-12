@@ -86,13 +86,16 @@ extension Store {
     }
 
     /// `unreachable`: the failure was the network or OpenRouter, not the model; its status is `unreachable`, not `error`.
+    /// Its ID is above every answer's and every rerun's cutoff (`tunes.answers_after`), so a deleted dictation's IDs are
+    /// never given again to an answer a tune run again would then miss.
     /// `timedOut`: the voice test stopped waiting for the model; its status is `timeout`. `language`: what the recording
     /// was being heard as when the model was asked, a code or Mixed.
     public func addTranscript(recordingID: String, processedID: Int64, model: String, text: String?, error: String?, startedAt: String, latency: Double, cost: Double = 0, raw: String? = nil, params: String = "{\"locale\":\"en-US\"}", unreachable: Bool = false, timedOut: Bool = false, language: String = Language.english) throws -> Int64 {
         guard (text != nil) != (error != nil) else { throw FennecError("A transcription needs text or an error.") }
         try run("""
-            INSERT INTO transcriptions (recording_id, processed_audio_id, model_id, params, status, text, error, started_at, latency, cost, raw_response, language)
-            SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM processed_audio WHERE id = ? AND recording_id = ?
+            INSERT INTO transcriptions (id, recording_id, processed_audio_id, model_id, params, status, text, error, started_at, latency, cost, raw_response, language)
+            SELECT MAX((SELECT COALESCE(MAX(id), 0) FROM transcriptions), (SELECT COALESCE(MAX(answers_after), 0) FROM tunes)) + 1,
+            ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM processed_audio WHERE id = ? AND recording_id = ?
             """, [.text(recordingID), .text(model), .text(params), .text((error == nil ? Transcript.Status.ok : unreachable ? .unreachable : timedOut ? .timeout : .error).rawValue), text.map(Value.text) ?? .null,
                   error.map(Value.text) ?? .null, .text(startedAt), .number(latency), .number(cost), raw.map(Value.text) ?? .null, .text(language), .integer(processedID), .text(recordingID)])
         guard sqlite3_changes(db) == 1 else { throw FennecError("The transcript does not match its recording.") }

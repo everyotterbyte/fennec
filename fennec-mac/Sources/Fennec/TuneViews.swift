@@ -8,7 +8,7 @@ struct TuneView: View {
     @ObservedObject var dictation: Dictation
     var body: some View {
         switch tune.screen {
-        case .start where !tune.resumed && tune.usable.count < VoiceRanking.minimum: TuneFew(tune: tune)
+        case .start where !tune.resumed && tune.again == nil && tune.usable.count < VoiceRanking.minimum: TuneFew(tune: tune)
         case .start: TuneStart(tune: tune, dictation: dictation)
         case .models: TuneModels(tune: tune)
         case .comparing: TuneComparing(tune: tune, dictation: dictation)
