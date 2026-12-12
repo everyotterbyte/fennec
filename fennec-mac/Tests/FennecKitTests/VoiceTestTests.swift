@@ -579,7 +579,7 @@ import Testing
     f.voiceTest.showResults(); f.voiceTest.leaveResults()
     let first = try #require(f.app.tunes.first), before = f.attempts, spent = f.voiceTest.spent
     // Run again: a new tune on the same set; its window opens on it and asks every model again on each kept take.
-    let id = try f.store.rerunTune(first.id, models: first.models); f.app.refreshTunes()
+    let id = try f.store.rerunTune(first, models: first.models); f.app.refreshTunes()
     let record = try #require(f.app.tunes.first { $0.id == id })
     #expect(record.set == first.set && record.rerunOf == first.id && !record.finished)
     let again = try VoiceTest(dictation: f.app, defaults: f.defaults, recorder: FakeCapture(), tune: record)

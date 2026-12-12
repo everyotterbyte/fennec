@@ -47,13 +47,12 @@ extension Store {
     }
     /// Run again: a new, unfinished tune of the same language or mix, source and set, on `models`, counting only answers
     /// from now on.
-    public func rerunTune(_ id: String, models: [String]) throws -> String {
-        guard let tune = try tune(id) else { throw FennecError("That tune is gone.") }
+    public func rerunTune(_ tune: TuneRecord, models: [String]) throws -> String {
         let new = UUID().uuidString
         try run("""
             INSERT INTO tunes (id, language, languages, source, set_id, started_at, models, rerun_of, answers_after)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(id), 0) FROM transcriptions))
-            """, [.text(new), .text(tune.language), try Self.each(tune.languages), .text(tune.source.rawValue), tune.set.map(Value.text) ?? .null, .text(now()), try Self.each(models), .text(id)])
+            """, [.text(new), .text(tune.language), try Self.each(tune.languages), .text(tune.source.rawValue), tune.set.map(Value.text) ?? .null, .text(now()), try Self.each(models), .text(tune.id)])
         return new
     }
     /// The models a tune compares, while unfinished.

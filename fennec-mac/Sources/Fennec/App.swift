@@ -307,14 +307,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         case .tuneResults(let id): openTuneResults(id)
         case .rerunTune(let id):
-            guard let record = dictation.tunes.first(where: { $0.id == id }) else { return }
-            pauseTunes()
-            if record.source == .dictations { tuneEngine.rerun(id); openTune(); return }
-            // A voice test runs its set's kept takes again in its own window, from the introduction.
-            let ready = Set(Setup.speechModels(dictation.models.catalog).filter { dictation.models.isReady($0) }.map(\.id))
-            guard let new = try? dictation.store.rerunTune(id, models: record.models.filter(ready.contains)) else { return }
-            dictation.refreshTunes()
-            openVoiceTest(record.language, tune: dictation.tunes.first { $0.id == new })
+            // A new tune, opened as Continue opens it.
+            guard let record = dictation.tunes.first(where: { $0.id == id }), let new = dictation.rerunTune(record) else { return }
+            open(.continueTune(new.id))
         case .setup: openSetup()
         case .setupAgain: openSetup(again: true)
         case .recordTraining: openTraining()

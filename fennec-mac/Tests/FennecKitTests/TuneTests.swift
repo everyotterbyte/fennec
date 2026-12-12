@@ -144,8 +144,8 @@ import Testing
 
     // Run again: a new tune of the same source on its dictations, in order, and its models, nothing sent before Start.
     let before = f.attempts
-    tune.rerun(first.id)
-    let again = try #require(f.app.tunes.first { $0.rerunOf == first.id })
+    let again = try #require(f.app.rerunTune(first))
+    tune.resume(again.id)
     #expect(tune.tuneID == again.id && !again.finished && again.answersAfter != nil && again.models == first.models)
     #expect(tune.remaining.map(\.id) == items && (tune.estimate?.durationCost ?? 0) > 0 && f.attempts == before)
     tune.start()

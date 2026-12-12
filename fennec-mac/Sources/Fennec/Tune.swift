@@ -66,7 +66,9 @@ final class Tune: ObservableObject {
     private var accepting = false
     /// OpenRouter or the connection ended a batch.
     private var halted = false
-    /// Wakes the comparison when a dictation's batch is done or an answer is in.
+    /// The dictations recorded as compared on the tune's card.
+    private var recorded = Set<String>()
+    /// Wakes the comparison when a dictation's batch is done.
     private var wake: AsyncStream<Void>.Continuation?
     private var observation: AnyCancellable?
     private let defaults: UserDefaults
@@ -83,19 +85,9 @@ final class Tune: ObservableObject {
         guard id != tuneID, let items = try? dictation.store.tuneItems(id), let tune = try? dictation.store.tune(id) else { return }
         reset()
         let byID = Dictionary(uniqueKeysWithValues: usable.map { ($0.id, $0) })
-        tuneID = tune.id; running = tune.models; compared = items.compactMap { byID[$0] }; from = min(tune.from, compared.count)
+        tuneID = tune.id; running = tune.models; compared = items.compactMap { byID[$0] }; from = min(tune.from, compared.count); recorded = Set(items)
         if let original = tune.rerunOf { again = ((try? dictation.store.tuneItems(original)) ?? [], tune.answersAfter) }
         load()
-    }
-    /// Run again on its card: a new tune on the dictations it compared, with its models the key can still use, every
-    /// model asked again; another one running is paused first.
-    func rerun(_ id: String) {
-        guard let tune = try? dictation.store.tune(id) else { return }
-        reset()
-        let ready = Set(models.map(\.id)), kept = tune.models.filter(ready.contains)
-        guard !kept.isEmpty, let new = try? dictation.store.rerunTune(id, models: kept) else { return }
-        dictation.refreshTunes()
-        resume(new)
     }
     /// New tune…: a fresh tune; an unfinished one stays paused on its card.
     func startNew() { reset() }
@@ -166,20 +158,21 @@ final class Tune: ObservableObject {
     }
     /// Up to five dictations are out at once, each its own batch through the app's OpenRouter limit, so a slow model
     /// holds up only its own dictation; each is a pill until every chosen model has answered it, and the next goes out.
-    private func compare() async {
+    /// Without `more` (Try again on Results), only the compared dictations are asked again, and nothing stops.
+    private func compare(more: Bool = true) async {
         guard let models = running else { return }
         let (events, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         self.wake = wake; accepting = true; halted = false
         // What is compared already is ranked first, so only dictations not yet scored count as out.
         refresh(); await ranking.task?.value
-        var finished = events.makeAsyncIterator(), idle = false
+        var done = events.makeAsyncIterator(), idle = false
         while !Task.isCancelled {
-            // Nothing new went out last time: the next answer or batch is waited for.
-            if idle { guard await finished.next() != nil, !Task.isCancelled else { return } }
+            // Nothing new went out last time: a dictation's batch finishing is waited for.
+            if idle { guard await done.next() != nil, !Task.isCancelled else { return } }
             waiting = dictation.phase != .idle
             if waiting { try? await Task.sleep(for: .milliseconds(500)); continue }
             // A model the key can no longer use: the key's trouble.
-            guard let moved = send(models) else { trouble = dictation.keyProblem ?? .rejected; return halt() }
+            guard let moved = send(models, more: more) else { trouble = dictation.keyProblem ?? .rejected; return halt() }
             // A dictation every model had answered before is ranked at once.
             idle = !moved && !sending.isEmpty
             refresh(); await ranking.task?.value
@@ -187,6 +180,7 @@ final class Tune: ObservableObject {
             if halted || ranking.unreachable { trouble = dictation.keyProblem ?? .offline; return halt() }
             if !ranking.failed.isEmpty { gaveUp = (ranking.failed, compared.count) }
             recordScored()
+            guard more else { if sending.isEmpty { return } else { continue } }
             if again == nil, standing.phrases > from, settled { stopped = .settled; break }
             if sending.isEmpty, standing.phrases == compared.count, compared.count >= Self.maximum || remaining.isEmpty {
                 stopped = compared.count >= Self.maximum ? .maximum : .out
@@ -212,27 +206,17 @@ final class Tune: ObservableObject {
     func tryAgain() {
         retry = true; gaveUp = nil
         if screen == .comparing { return start() }
-        // On Results: the compared dictations only, ranked again once their answers are in.
-        guard let models = running else { return }
-        accepting = true
-        Task {
-            let (events, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-            self.wake = wake
-            guard send(models, more: false) != nil else { return }
-            var finished = events.makeAsyncIterator()
-            while !sending.isEmpty, await finished.next() != nil {}
-            refresh(); await ranking.task?.value
-            if !ranking.failed.isEmpty { gaveUp = (ranking.failed, compared.count) }
-        }
+        task?.cancel()
+        task = Task { await compare(more: false) }
     }
-    /// Sends each compared dictation to the models with no answer on it, then, with `more`, the next dictations while
-    /// fewer than five are out. Whether a dictation was added or sent; nil when the key can no longer use a model.
-    @discardableResult private func send(_ models: [String], more: Bool = true) -> Bool? {
-        let before = compared.count
-        while more, compared.filter({ !ranking.scored.contains($0.id) }).count < Self.out, let next = remaining.first {
-            compared.append(next); refresh()
-        }
-        guard let plan = try? dictation.backfillPlan(compared.filter { !sending.contains($0.id) }, selected: Set(models), retry: retry, after: after) else { return nil }
+    /// Sends each compared dictation to the models with no answer on it (with `retry`, also those that failed), then,
+    /// with `more`, the next dictations while fewer than five are out. Whether a dictation was added or sent; nil when
+    /// the key can no longer use a model.
+    private func send(_ models: [String], more: Bool) -> Bool? {
+        let before = compared.count, out = compared.filter { !ranking.scored.contains($0.id) }.count
+        if more { compared += remaining.prefix(max(0, Self.out - out)) }
+        let unsent = compared.filter { !sending.contains($0.id) && (retry || !ranking.scored.contains($0.id)) }
+        guard let plan = try? dictation.backfillPlan(unsent, selected: Set(models), retry: retry, after: after) else { return nil }
         retry = false
         if !plan.jobs.isEmpty { dictation.askKeyAgain() }
         for job in plan.jobs {
@@ -244,8 +228,9 @@ final class Tune: ObservableObject {
                     compared.removeAll { $0.id == job.take.id }; usable.removeAll { $0.id == job.take.id }
                     return
                 }
+                // Each answer fills its pill; the comparison goes on once the dictation's batch is done.
                 let ended = try? await dictation.transcribe(job.models, input: input, language: Language.english, wanted: { @MainActor [self] _ in accepting },
-                                                            each: { transcript, _ in spent += transcript.cost; wake?.yield() })
+                                                            each: { transcript, _ in spent += transcript.cost; refresh() })
                 if ended == true { halted = true; accepting = false }
             }
         }
@@ -258,7 +243,9 @@ final class Tune: ObservableObject {
     /// Every chosen model has answered it: a dictation counts as compared, for its card.
     private func recordScored() {
         guard let tuneID else { return }
-        for take in compared where ranking.scored.contains(take.id) { try? dictation.store.addTuneItem(tuneID, recording: take.id) }
+        let new = compared.filter { ranking.scored.contains($0.id) && !recorded.contains($0.id) }
+        guard !new.isEmpty else { return }
+        for take in new { try? dictation.store.addTuneItem(tuneID, recording: take.id); recorded.insert(take.id) }
         dictation.refreshTunes()
     }
     /// Compared are the dictations every chosen model has answered; the ones still out go back in line.
@@ -295,7 +282,7 @@ final class Tune: ObservableObject {
     var canCompareMore: Bool { !remaining.isEmpty }
     private func reset() {
         halt()
-        compared = []; running = nil; tuneID = nil; from = 0; again = nil; stopped = nil; trouble = nil; gaveUp = nil; spent = 0; screen = .start
+        compared = []; running = nil; tuneID = nil; from = 0; again = nil; recorded = []; stopped = nil; trouble = nil; gaveUp = nil; spent = 0; screen = .start
         load()
     }
 }

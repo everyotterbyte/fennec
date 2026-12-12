@@ -207,13 +207,14 @@ enum Gallery {
         let ranAgain = try rerun.dictation.store.createTune(language: Language.english, source: .dictations, models: finished.models)
         for take in try rerun.dictation.store.testRecordings(sets: [TestSet.dictationsID]).prefix(11) { try rerun.dictation.store.addTuneItem(ranAgain, recording: take.id) }
         try rerun.dictation.store.finishTune(ranAgain, standing: standing, inUse: inUse, prices: finished.prices)
+        rerun.dictation.refreshTunes()
         let tuning = { AnyView(LibraryView(dictation: app, section: .tuning, detail: AnyView(TuningView(dictation: app, newTune: .constant(nil)))).frame(width: 1_000, height: 680)) }
         return [("tune-1-start", screen(start) { start.screen = .start }), ("tune-2-models", screen(start) { start.screen = .models }),
                 ("tune-3-comparing", screen(comparing)), ("tune-4-results", screen(results)),
                 ("tune-5-results-from-card", { AnyView(StoredResults(dictation: app, tune: finished, close: {}).frame(width: 880, height: 720)) }),
                 ("window-tuning", tuning), ("tuning-2-new-tune", { AnyView(NewTuneSheet(dictation: app, choice: NewTune()).modifier(FennecTheme())) }),
                 ("tuning-3-new-voice-test", { AnyView(NewTuneSheet(dictation: app, choice: NewTune(source: .voiceTest)).modifier(FennecTheme())) }),
-                ("tune-6-run-again", screen(rerun) { if rerun.again == nil { rerun.rerun(ranAgain) } })]
+                ("tune-6-run-again", screen(rerun) { if rerun.again == nil, let record = rerun.dictation.tunes.first(where: { $0.id == ranAgain }), let new = rerun.dictation.rerunTune(record) { rerun.resume(new.id) } })]
     }
     /// The dictation panel in each of the Design 2.0 prototype's states, with its example models and
     /// dictation. The marks are computed from the example transcripts, as after a real dictation; nothing is recorded or sent.
