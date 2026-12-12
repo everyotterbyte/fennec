@@ -94,9 +94,12 @@ import Testing
     f.app.refreshHistory(); f.app.keyChecked(.works(left: nil))
     let tune = Tune(dictation: f.app, defaults: f.defaults)
     // A tune paused at 2 compared, then a fresh one that runs to Results: the first stays paused on its card.
+    // Bad doesn't answer the first phrase meanwhile, so four of the twelve stay out: however fast the runner, fewer
+    // than ten are compared at the pause.
+    f.slow = ["bad p1"]
     tune.start()
     try await wait { (f.app.tunes.first?.compared ?? 0) >= 2 }
-    tune.pause()
+    tune.pause(); f.slow = []
     let short = try #require(f.app.tunes.first?.id)
     tune.startNew()
     #expect(tune.tuneID == nil && !tune.resumed)
